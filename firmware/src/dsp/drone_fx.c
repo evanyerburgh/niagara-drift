@@ -174,7 +174,8 @@ static float dly_ms_now(void)
 /* the read: 8 taps of a windowed sinc (Kaiser, beta 6, cut at 0.46 of the half rate: flat to ~8 kHz, as far as the
  * half-band lets through), the nearest of 128 phases (its timing within 0.18 us: its error > 60 dB under at 1 kHz).
  * A cubic rolled off above ~5 kHz, again with each repeat */
-#include "dly_kernel.h"                 /* dly_k: fixed numbers, in the firmware (2026-10-26: 4 KB of RAM back) */
+#include "dly_kernel.h"                 /* dly_k: fixed numbers; in RAM on the FM-1 (2026-11-30: from the flash, 8 % of the
+                                         * main core's cache misses, ~1 point of a block in fm1-emu) */
 static inline int32_t dly_wrap(int32_t i) { return i < 0 ? i + (int32_t)DLY_N : i >= (int32_t)DLY_N ? i - (int32_t)DLY_N : i; }
 static inline float dly_read(const int16_t *b, float d)   /* d full-rate samples back */
 {
@@ -259,22 +260,36 @@ typedef struct {
     float size, pre_ms, mod, lowcut, width;   /* the lines' lengths x; pre-delay; the swing, samples at 22.05 kHz;
                                                * the input's low cut, Hz; 0 mono .. 1 */
     float gain;                               /* the wet's level: the types as loud as each other (measured) */
+    float inf;                                /* at Inf, the wet's power a side at most (#123): -3 dB; -6 for
+                                               * the two whose peaks run higher (heard on all 16 Presets) */
 } rv_type_t;
 static const rv_type_t RV_TYPE[RV_NTYPES] = {
-    {0.35f, 4.0f, 2.0f, 120.0f, 0.8f, 0.80f},    /* ROOM: small, close */
-    {0.75f, 18.0f, 5.0f, 90.0f, 0.9f, 0.93f},    /* HALL */
-    {1.00f, 42.0f, 7.0f, 60.0f, 0.85f, 1.00f},   /* CATHEDRAL: the largest, the furthest */
-    {0.85f, 24.0f, 18.0f, 90.0f, 1.0f, 1.45f},   /* CHORUS HALL: a hall whose lines swing wide (they cancel a little) */
-    {0.75f, 18.0f, 5.0f, 90.0f, 0.9f, 0.93f},    /* SHIMMER: the Hall, its input an octave up (sh_tick), so a switch
-                                                 * between them changes only the halo */
+    {0.35f, 4.0f, 2.0f, 120.0f, 0.8f, 0.80f, 0.5f},     /* ROOM: small, close */
+    {0.75f, 18.0f, 5.0f, 90.0f, 0.9f, 0.93f, 0.5f},     /* HALL */
+    {1.00f, 42.0f, 7.0f, 60.0f, 0.85f, 1.00f, 0.5f},    /* CATHEDRAL: the largest, the furthest */
+    {0.85f, 24.0f, 18.0f, 90.0f, 1.0f, 1.45f, 0.25f},   /* CHORUS HALL: a hall whose lines swing wide (they cancel a
+                                                         * little) */
+    {0.75f, 18.0f, 5.0f, 90.0f, 0.9f, 0.93f, 0.25f},    /* SHIMMER: the Hall, its input an octave up (sh_tick), so a
+                                                         * switch between them changes only the halo */
 };
 #define RV_FS (DR_SR * 0.5f)
 /* the eight lines at size 1, samples at 22.05 kHz (57 .. 125 ms; primes, ~1.12 from one to the next:
  * ChoralRoot's), each in its own stretch of one array with room for the swing and the interpolator */
 static const uint16_t RV_LEN[8] = {1259, 1433, 1607, 1801, 2003, 2221, 2477, 2767};
 #define RV_GUARD 24u
+#define RV_WET 0.55f                     /* the wet's level: 0.1's reverb's at the same mix, 1 dB under (its peaks) */
 #define RV_XSTEP (1.0f / (0.2f * RV_FS))    /* a new type's crossfade: 200 ms (50 jumped up to 6 dB leaving the
                                              * Cathedral, v0.3) */
+#ifndef RV_CEIL_X
+#define RV_CEIL_X 8.0f                  /* away from Inf, the ceiling this much higher (power: 9 dB; Evan,
+                                          * 2026-11-30, of 3, 6 and 9: the clip's edge kept, only the loudest
+                                          * washes trimmed) */
+#endif
+#define RV_KEEP_S 4.0f                  /* the level keeper, after a new type: held while the tail settles (twice its
+                                          * decay time, 2 .. 8 s: the swings outlast one), then let go over 4 s */
+#define RV_KSET_S 4.5f                  /* ... once its ratio has been steady this long (3 of its follower's 1.5 s) */
+#define RV_KSTEADY 1.995f               /* ... steady: the ratio's two followers within 3 dB */
+#define RV_KINF_S 20.0f                 /* ... at Inf, what it expects follows the send as a 20 s tail would */
 #define RV_CAP (1259u + 1433u + 1607u + 1801u + 2003u + 2221u + 2477u + 2767u + 8u * RV_GUARD)
 static float rv_mem[RV_CAP] DR_POOL;
 #define RV_PRE_N 2048u                   /* the pre-delay: 92 ms at 22.05 kHz */
@@ -287,14 +302,35 @@ static struct {
     float *line[8], *ap[4];
     uint32_t cap[8], pos[8], app[4], pw;
     float cur[8];                        /* each line's length now (its size) */
+    float xs, xc, dxs, dxc;              /* the crossfade's equal-power weights, sqrt(xf) and sqrt(1 - xf), ramped
+                                          * over the block from its two ends (rv_block): not two roots a tick */
     float xd[8], pxd, xf;                /* a new type: each line's old length less its new, the pre-delay's; the
                                           * crossfade from the old reads to the new, 0..1 (1: done) */
     float d[8], dd[8], pdd;              /* this block: each line's read now and its step a tick (the glide and
                                           * the swing, worked out once a block), the pre-delay's step */
     float lp[8], g[8], dk, ig;           /* the damping's states, the lines' gains, damp's k, the input gain */
+    float dc[8];                         /* at Inf, each line's DC (followed under 1 Hz) and taken out */
+    int dcb;                             /* ... while at Inf */
     float h0, h1, lk;                    /* the low cut (two poles) and its k */
+    float wp, og, dog;                   /* Inf's ceiling: the wet's power summed over a block; the wet's gain where
+                                          * this block starts, its step a sample */
+    uint32_t wn;                         /* the ticks wp was summed over */
+    float dp;                            /* the dry kept beside the wash (the echoes alone in): its power summed over a
+                                          * block, both sides, at the full rate (2 wn samples) */
     float pre, mod, width, gain;         /* the pre-delay now (samples), the swing, the width, the level: gliding */
     float mph[4];                        /* the four swings' phases */
+    float pq[2], pin;                    /* the wet's power each side and the send's, summed over a block (the level
+                                          * keeper) */
+    float kim, kpf[2], kps[2], kpm[2], kref[2];   /* the level keeper (ledger 149): the wet's power to expect, from the
+                                          * send (its power followed at the tail's own decay); each side's wet power,
+                                          * followed quickly (~50 ms); its ratio to the expected, followed slowly
+                                          * (~1.5 s) and in ~0.3 s; the ratio it holds to */
+    float ka;                            /* ... the seconds that ratio has been steady (it holds only once settled) */
+    float rte;                           /* the decay time the lines have now, s (0: Inf) */
+    int kl, kd;                          /* the Length and the Damp as the last block had them */
+    float kg[2], dkg[2];                 /* ... its gain each side where this block starts, and its step a sample */
+    float kt, kh;                        /* ... the seconds it has left (0: off, the gain 1), of which it holds the level
+                                          * for the first kh, then lets it go */
     hb_t dn, up[2];
     float hold[2];                       /* an odd block's last sample: the wet of the one before */
     int ready;
@@ -336,6 +372,13 @@ static float rv_rt60(int v)              /* LENGTH -> seconds; 100: Inf (0) */
 }
 static float onepole_k(float hz, float fs) { return 1.0f - fm_exp2f(-6.2831853f * 1.442695f * hz / fs); }
 
+/* THE EFFECTS LFO (0.4, ledger 30; LFO's third page, FX LFO): the LFO on Mods' tap (P_DLY_LFO) moves each effect by
+ * its own depth, squared as the other depths, at Movement 50 %: the delay's time +-25 % (P_DLY_LFO_DEPTH, as always),
+ * the reverb's mix +-1 (dry .. all wet), its tone (Damp) +-100, the delay's repeats +-85 (each half squeezed so the
+ * sweep turns at 85, where they'd run away, and at 0: it never sits at an end, and never howls: the clip test) */
+static float fxt_dmp, fxt_mix, fxt_rpm;          /* this block's move of Damp (rv_coefs), of the reverb's mix; the
+                                                  * repeats with theirs */
+static void fxt_snap(void) { fxt_dmp = fxt_mix = 0.0f; }
 static float fx_g[5];                            /* the repeats' and mixes' gains where the last block ended */
 /* REPEATS: the loop's gain, 1.15 at 100 before its losses (the soft clip, the tone, the 80 Hz cut); over 85,
  * where the screen says "runaway", a little more, so the top sings into runaway on a low drone too */
@@ -362,12 +405,21 @@ static void rv_coefs(float ease)
         rt = fsec;
         inf = 0;
     }
+    if (inf && !rv.dcb)                  /* (#123) a type's crossfade adds a DC up to 1.4x each time round (equal power: the
+                                          * two reads alike), and a freeze never lets it go: turning through the types
+                                          * built it up to most of the lines' level, unheard (the 12 Hz cut) but taking
+                                          * their headroom. At Inf it's taken out of the loop, under 1 Hz: a 40 Hz note
+                                          * there would take ~35 min to fall 60 dB */
+        for (i = 0; i < 8u; i++)
+            rv.dc[i] = 0.0f;
+    rv.dcb = inf;
+    rv.rte = inf ? 0.0f : rt;
     for (i = 0; i < 8u; i++) {           /* g = 10^(-3 L / (RT60 fs)) */
         float g = inf ? 0.99988f : fm_exp2f(-9.965784f * rv.cur[i] / (rt * RV_FS));
         rv.g[i] += (g - rv.g[i]) * ease;
     }
     {
-        float v = (float)par[P_REV_DAMP], k = v <= 0.0f || inf ? 1.0f
+        float v = fm_clampf((float)par[P_REV_DAMP] + fxt_dmp, 0.0f, 100.0f), k = v <= 0.0f || inf ? 1.0f
                                                     : onepole_k(12000.0f * fm_exp2f(-v * 0.0418f), RV_FS);
         rv.dk += (k - rv.dk) * ease;
     }
@@ -395,6 +447,7 @@ static void rv_clear(void)
             rv.cur[i] = rv.d[i] = (float)(uint32_t)((float)RV_LEN[i] * t->size);
             rv.pos[i] = 0;
             rv.lp[i] = 0.0f;
+            rv.dc[i] = 0.0f;
             rv.g[i] = 0.0f;
         }
         rv.pre = t->pre_ms * 0.001f * RV_FS;
@@ -416,6 +469,18 @@ static void rv_clear(void)
         rv.dn = rv.up[0] = rv.up[1] = z;
     }
     rv.hold[0] = rv.hold[1] = 0.0f;
+    rv.wp = 0.0f;
+    rv.wn = 0;
+    rv.dp = 0.0f;
+    rv.og = 1.0f;
+    rv.dog = 0.0f;
+    rv.kg[0] = rv.kg[1] = 1.0f;
+    rv.dkg[0] = rv.dkg[1] = 0.0f;
+    rv.kt = 0.0f;
+    rv.kl = par[P_REV_LEN];
+    rv.kd = par[P_REV_DAMP];
+    rv.pq[0] = rv.pq[1] = rv.pin = rv.kim = 0.0f;
+    rv.kps[0] = rv.kps[1] = rv.kpf[0] = rv.kpf[1] = rv.kpm[0] = rv.kpm[1] = rv.ka = 0.0f;
     rv_coefs(1.0f);
     rv.ready = 1;
 }
@@ -429,6 +494,43 @@ static void rv_block(uint32_t nt, float dt)
     static const float MR[4] = {0.31f, 0.43f, 0.57f, 0.71f};   /* the swings, Hz */
     const float inv = nt ? 1.0f / (float)nt : 0.0f, pt = t->pre_ms * 0.001f * RV_FS;
     uint32_t i;
+    {   /* INF's ceiling (#123): a freeze keeps all it holds while the drones go on feeding it, so it sat 5-8 dB over
+         * the longest tail, into the output's clip (Chorus hall worst). The freeze is left as it is (what it holds,
+         * its balance: a cut input or a tail let go made it a long reverb, thinner, Sonar's bass gone); at Inf its
+         * wet is turned down once it passes its type's ceiling, quickly (~0.1 s), and back up slowly (~3 s). Stopped,
+         * it holds (the fade only goes down). Left for another length, it comes back as the old freeze falls: 20 dB
+         * over the new length's decay (the tail falls 60), so no burst and no swell lasting longer than the tail
+         * (the review: it had crept back over ~25 s). Under the ceiling, and away from Inf, the gain is 1: sample
+         * for sample */
+        /* The echoes alone in: the drones and their echoes stay dry beside the wash, so there the fader rides them
+         * too, the two together held at the ceiling (Evan, 2026-11-26: that route came out 1-3 dB over the others once
+         * the wash had built, "a little jarring" switching in a performance) */
+        const float p = rv.wn ? (rv.wp * rv.gain * rv.gain + rt_w[1] * rv.dp * (0.25f / (RV_WET * RV_WET))) / (float)rv.wn
+                              : 0.0f, c = t->inf;
+        float o = 1.0f, e;
+        if (fade_target <= 0.0f)
+            e = rv.og;                   /* stopped: held (Evan, 2026-11-26: coming back up under a stop's fade, the
+                                          * tail jumped) */
+        else if (par[P_REV_LEN] >= 100) {
+            if (p * rv.og * rv.og > c)
+                o = fm_sqrtf(c / p);
+            e = rv.og + (o - rv.og) * (o < rv.og ? 0.05f : 0.002f);
+        } else {                         /* EVERY LENGTH's ceiling too (ledger 130): a long tail fully wet on a heavy
+                                          * sound passed it as Inf's did (Tape on a 40 s Chorus hall: a third of its
+                                          * samples in the output's clip). Down as at Inf; back up no faster than the
+                                          * tail falls (20 dB over its decay), so leaving Inf brings no burst; under
+                                          * the ceiling at 1, it stays 1 (sample for sample) */
+            o = p > RV_CEIL_X * c ? fm_sqrtf(RV_CEIL_X * c / p) : 1.0f;
+            e = o < rv.og ? rv.og + (o - rv.og) * 0.05f
+                          : fm_minf(rv.og * fm_exp2f(3.321928f * (float)(2u * nt) / (DR_SR * rv_rt60(par[P_REV_LEN]))), o);
+        }
+        if (e > 0.9999f)
+            e = 1.0f;
+        rv.dog = nt ? (e - rv.og) * (0.5f * inv) : 0.0f;   /* (the wet is mixed at the full rate: 2 nt samples) */
+        rv.wp = 0.0f;
+        rv.dp = 0.0f;
+        rv.wn = nt;
+    }
     for (i = 0; i < 4u; i++)
         rv.mph[i] = advance(rv.mph[i], MR[i] * dt);
     if (rv.xf >= 1.0f && fm_fabsf((float)(uint32_t)((float)RV_LEN[0] * t->size) - rv.cur[0]) > 0.5f) {
@@ -441,6 +543,80 @@ static void rv_block(uint32_t nt, float dt)
         rv.pxd = rv.pre - pt;
         rv.pre = pt;
         rv.xf = 0.0f;
+        /* the level keeper, for the type alone: not in a scene's glide or a Preset's, nor with the Length or the
+         * Damp changed with it (they change the wet for what goes in: holding it would undo what the sound does) */
+        /* Nor before it knows the level it would hold (the review, #157): the ratio settled for RV_KSET_S (a switch
+         * soon after PLAY, a Preset's new drones or a Length left had held a ratio still on its way, the wet ducked
+         * 5 dB or lifted 8), nor at Inf (a freeze is held at its type's ceiling instead) */
+        if (!swf_left && par[P_REV_LEN] == rv.kl && par[P_REV_DAMP] == rv.kd && rv.rte > 0.0f
+            && (rv.kt > 0.0f || rv.ka >= RV_KSET_S)) {
+            if (rv.kt <= 0.0f) {             /* as it was before (a switch while it's still holding keeps what it holds) */
+                rv.kref[0] = rv.kps[0];
+                rv.kref[1] = rv.kps[1];
+            }
+            rv.kh = fm_clampf(2.0f * rv.rte, 2.0f, 8.0f);
+            rv.kt = rv.kh + RV_KEEP_S;
+        } else if (rv.kt > RV_KEEP_S)
+            rv.kt = RV_KEEP_S;               /* (already holding: lets go from here) */
+    }
+    const int kchg = par[P_REV_LEN] != rv.kl || par[P_REV_DAMP] != rv.kd;
+    if (rv.kt > RV_KEEP_S && kchg)
+        rv.kt = RV_KEEP_S;                   /* the Length or the Damp turned while it holds: it lets go from here */
+    rv.kl = par[P_REV_LEN];
+    rv.kd = par[P_REV_DAMP];
+    {   /* THE LEVEL KEEPER (ledger 149; Evan, 2026-11-29: "From shimmer to chorus hall got louder"). On a held drone the
+         * wet is a few steady tones, and a new type rebuilds the tail's whole pattern of them: for about a decay time
+         * it swings up or down (on the host up to +7 dB into Chorus hall, -7 into Room) before it settles at the new
+         * type's own level, which on a given drone can sit a few dB from the old, more on one side. So each side's wet
+         * is held where it was, for what goes in, and let go to the new type's own over RV_KEEP_S: a setting switched
+         * while playing lands at about the same level (CLAUDE.local.md), and changes only slowly after. "For what goes
+         * in": the wet expected is the send's power followed at the tail's decay (a reverb's power falls 60 dB over
+         * RT60), so what the sound itself does (a Preset's new drones, PLAY's fade, a freeze) still comes through as it
+         * did, only the type's own swing is evened out. Off (the gain 1, sample for sample) until a type changes;
+         * stopped, it only turns down */
+        const float inv2 = nt ? 0.5f / (float)nt : 0.0f, kf = fm_minf(dt * (1.0f / 0.05f), 1.0f),
+                    ks = fm_minf(dt * (1.0f / 1.5f), 1.0f), km = fm_minf(dt * (1.0f / 0.3f), 1.0f),
+                    ki = fm_minf(dt * 13.815511f / (rv.rte <= 0.0f ? RV_KINF_S : rv.rte), 1.0f);   /* ln(10^6) */
+        int steady = rv.kt <= 0.0f && !kchg && !swf_left && rv.rte > 0.0f;
+        uint32_t q;
+        rv.kim += ((nt ? rv.pin / (float)nt : 0.0f) - rv.kim) * ki;
+        rv.pin = 0.0f;
+        for (q = 0; q < 2u; q++) {
+            const float pw = nt ? rv.pq[q] / (float)nt * rv.gain * rv.gain : 0.0f;
+            const float ex = rv.kim > 1e-12f ? rv.kim : 0.0f;
+            float e = 1.0f;
+            rv.pq[q] = 0.0f;
+            rv.kpf[q] += (pw - rv.kpf[q]) * kf;
+            if (rv.kt > 0.0f) {
+                /* the ratio held lets go to the wet's own, a little each block: all of it by the end */
+                if (rv.kt <= RV_KEEP_S && ex > 0.0f)
+                    rv.kref[q] += (rv.kpf[q] / ex - rv.kref[q]) * fm_minf(dt / rv.kt, 1.0f);
+                e = rv.kpf[q] > 1e-12f && ex > 0.0f ? fm_clampf(fm_sqrtf(rv.kref[q] * ex / rv.kpf[q]), 0.5f, 2.0f)
+                                                    : 1.0f;
+                if (fade_target <= 0.0f)
+                    e = fm_minf(e, rv.kg[q]);    /* stopped: only down */
+            } else if (ex > 0.0f) {          /* (followed only while it isn't holding) */
+                rv.kps[q] += (rv.kpf[q] / ex - rv.kps[q]) * ks;
+                rv.kpm[q] += (rv.kpf[q] / ex - rv.kpm[q]) * km;
+                if (rv.kpm[q] > rv.kps[q] * RV_KSTEADY || rv.kps[q] > rv.kpm[q] * RV_KSTEADY)
+                    steady = 0;              /* (the ratio on its way: the two followers apart) */
+            }
+            if (ex <= 0.0f)
+                steady = 0;
+            rv.dkg[q] = (e - rv.kg[q]) * inv2;   /* (the wet is mixed at the full rate: 2 nt samples) */
+        }
+        rv.ka = steady ? rv.ka + dt : 0.0f;
+        if (rv.kt > 0.0f) {
+            rv.kt -= dt;
+            if (rv.kt <= 0.0f) {             /* done: the gain 1 from the next block */
+                rv.kt = 0.0f;
+                rv.kps[0] = rv.kpm[0] = rv.kref[0];   /* (where it let go to: a later switch holds that) */
+                rv.kps[1] = rv.kpm[1] = rv.kref[1];
+                rv.ka = RV_KSET_S;
+                rv.dkg[0] = (1.0f - rv.kg[0]) * inv2;
+                rv.dkg[1] = (1.0f - rv.kg[1]) * inv2;
+            }
+        }
     }
     for (i = 0; i < 8u; i++) {
         float e = rv.cur[i] + ((i & 1u) ? rv.mod * fm_sin_turns(rv.mph[i >> 1]) : 0.0f);
@@ -450,6 +626,13 @@ static void rv_block(uint32_t nt, float dt)
         rv.dd[i] = (e - rv.d[i]) * inv;
     }
     rv.pdd = 0.0f;
+    if (rv.xf < 1.0f) {                      /* the weights at the block's start and its end, a line between */
+        const float xe = fm_minf(rv.xf + (float)nt * RV_XSTEP, 1.0f);
+        rv.xs = fm_sqrtf(rv.xf);
+        rv.xc = fm_sqrtf(1.0f - rv.xf);
+        rv.dxs = (fm_sqrtf(xe) - rv.xs) * inv;
+        rv.dxc = (fm_sqrtf(1.0f - xe) - rv.xc) * inv;
+    }
 }
 
 /* the soft limit in the lines: itself up to 2, a gentle knee above, 4 at most (a freeze with Feedback) */
@@ -467,6 +650,7 @@ static inline void rv_tick(float x, float *ol, float *or_)
 {
     float r[8], v[8];
     uint32_t i;
+    rv.pin += x * x;                     /* (the level keeper's: rv_block) */
     /* the low cut, two poles, then the pre-delay (a new type's: crossfaded from the old) */
     rv.h0 += (x - rv.h0) * rv.lk;
     x -= rv.h0;
@@ -505,6 +689,7 @@ static inline void rv_tick(float x, float *ol, float *or_)
     }
     x *= rv.ig;
     /* the lines' reads: each at its length, a ramp over the block (rv_block) */
+    const float xs = rv.xs, xc = rv.xc;   /* (read only while rv.xf < 1) */
     for (i = 0; i < 8u; i++) {
         float p, f;
         uint32_t n = rv.cap[i], k;
@@ -525,22 +710,34 @@ static inline void rv_tick(float x, float *ol, float *or_)
             k = (uint32_t)p;
             f = p - (float)k;
             ro = rv.line[i][k] * (1.0f - f) + rv.line[i][k + 1u < n ? k + 1u : 0u] * f;
-            r[i] = ro + (r[i] - ro) * rv.xf;
+            r[i] = ro * xc + r[i] * xs;     /* equal power: the two reads differ, so a straight blend loses up to
+                                             * 3 dB each time round the loop */
         }
     }
-    if (rv.xf < 1.0f)
+    if (rv.xf < 1.0f) {
         rv.xf = fm_minf(rv.xf + RV_XSTEP, 1.0f);
+        rv.xs += rv.dxs;
+        rv.xc += rv.dxc;
+    }
     {
         float l = r[0] - r[1] + r[4] - r[5], rr = r[2] - r[3] + r[6] - r[7], m = (l + rr) * 0.5f;
         float s = (l - rr) * 0.5f * rv.width;
         *ol = m + s;
         *or_ = m - s;
+        rv.wp += m * m + s * s;          /* (the wet's power a side: every Length's ceiling, rv_block) */
+        rv.pq[0] += *ol * *ol;           /* (the level keeper's: rv_block) */
+        rv.pq[1] += *or_ * *or_;
     }
     for (i = 0; i < 8u; i++) {           /* the damping and the gains (x 1/sqrt 8: the Hadamard's scale) */
         rv.lp[i] += (r[i] - rv.lp[i]) * rv.dk;
         rv.lp[i] = fm_flush(rv.lp[i]);
         v[i] = rv.lp[i] * rv.g[i] * 0.35355339f;
     }
+    if (rv.dcb)
+        for (i = 0; i < 8u; i++) {
+            rv.dc[i] += (rv.lp[i] - rv.dc[i]) * 2.85e-4f;   /* 1 Hz at 22.05 kHz */
+            v[i] -= rv.dc[i] * rv.g[i] * 0.35355339f;
+        }
     {   /* Hadamard: three stages of butterflies */
         float a0 = v[0] + v[1], a1 = v[0] - v[1], a2 = v[2] + v[3], a3 = v[2] - v[3];
         float a4 = v[4] + v[5], a5 = v[4] - v[5], a6 = v[6] + v[7], a7 = v[6] - v[7];
@@ -575,6 +772,7 @@ static void fx_clear(void)
     dly_ga = DLY_TYPE[dly_pt].grain;
     dly_sa = DLY_TYPE[dly_pt].self;
     rt_snap();
+    fxt_snap();
     rv_clear();
     fx_gains();
     fx_quiet = 0;
@@ -590,13 +788,37 @@ static void fx_rest(void)
     dly_ga = DLY_TYPE[dly_pt].grain;
     dly_sa = DLY_TYPE[dly_pt].self;
     rt_snap();
+    fxt_snap();
     fx_gains();
 }
 
-#define RV_WET 0.55f                     /* the wet's level: 0.1's reverb's at the same mix, 1 dB under (its peaks) */
 
 /* the effects, in place on the stereo block l, r (n frames) */
 /* fx_run runs from RAM (drone.c, DR_RAM_CODE): what it does once a block stays in the flash, called through pointers */
+/* a setting at b moved by the LFO's d (as far as a either way at the LFO's peak), each half squeezed into lo..hi:
+ * the sweep turns at the ends, never sits there ("every part of a sweep should be heard") */
+static float fxt_sq(float b, float d, float a, float lo, float hi)
+{
+    const float room = d > 0.0f ? fm_maxf(hi - b, 0.0f) : fm_maxf(b - lo, 0.0f);
+    if (a > room)
+        d *= room / a;
+    return fm_clampf(b + d, lo, hi);
+}
+/* (in the flash, once a block: fx_run's RAM is full) the effects LFO's moves this block */
+static void fxt_block(float n)                   /* (a float: a type of its own for the stack count) */
+{
+    const float mv = pfs[P_MOVE] * 0.02f, lf = lfo_at(dly_rt, 0), pk = dly_rt == DR_LFO_BOTH ? 2.0f : 1.0f;
+    const float dm = depth_amt(par[P_FXL_REVMIX]) * mv, dt = 100.0f * depth_amt(par[P_FXL_REVTONE]) * mv,
+                dr = 85.0f * depth_amt(par[P_FXL_REPEATS]) * mv, rm = pfs[P_REV_MIX] * 0.01f;
+    (void)n;
+    fxt_mix = dm != 0.0f ? fxt_sq(rm, dm * lf, fm_fabsf(dm) * pk, 0.0f, 1.0f) - rm : 0.0f;
+    fxt_dmp = dt != 0.0f ? fxt_sq((float)par[P_REV_DAMP], dt * lf, fm_fabsf(dt) * pk, 0.0f, 100.0f) - (float)par[P_REV_DAMP]
+                         : 0.0f;
+    /* the repeats: their top at 85 (where they'd run away), or where the knob is past it */
+    fxt_rpm = dr != 0.0f ? fxt_sq(pfs[P_DLY_REPEATS], dr * lf, fm_fabsf(dr) * pk, 0.0f, fm_maxf(pfs[P_DLY_REPEATS], 85.0f))
+                         : pfs[P_DLY_REPEATS];
+}
+DR_FAR_FN(void, fxt_block, (float))
 DR_FAR_FN(float, dly_ms_now, (void))
 DR_FAR_FN(void, rv_clear, (void))
 DR_FAR_FN(void, rv_coefs, (float))
@@ -607,10 +829,12 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
      * last one ended: read raw (par), each detent was a step, a click on a soft sound */
     /* stopped or stopping, the repeats can't run away: they ring out (QA 2026-10-20: at 90+ the howl went on after
      * PLAY, with "PLAY to start" on the screen) */
+    DR_FAR(fxt_block)((float)n);
+    const float rpm = fxt_rpm;
     const float ms = DR_FAR(dly_ms_now)(),
-                fbg1 = fade_target <= 0.0f ? fm_minf(rep_g(pfs[P_DLY_REPEATS]), 0.85f) : rep_g(pfs[P_DLY_REPEATS]);
+                fbg1 = fade_target <= 0.0f ? fm_minf(rep_g(rpm), 0.85f) : rep_g(rpm);
     const float dm = pfs[P_DLY_MIX] * 0.01f, dry1e = fm_sqrtf(1.0f - dm), wet1e = fm_sqrtf(dm);
-    const float rm = pfs[P_REV_MIX] * 0.01f, dry2e = fm_sqrtf(1.0f - rm), wet2e = fm_sqrtf(rm);
+    const float rm = fm_clampf(pfs[P_REV_MIX] * 0.01f + fxt_mix, 0.0f, 1.0f), dry2e = fm_sqrtf(1.0f - rm), wet2e = fm_sqrtf(rm);
     const float dn = 1.0f / (float)(n ? n : 1u);
     float fbg = fx_g[0], dry1 = fx_g[1], wet1 = fx_g[2], dry2 = fx_g[3], wet2 = fx_g[4];
     const float dfb = (fbg1 - fbg) * dn, dd1 = (dry1e - dry1) * dn, dw1 = (wet1e - wet1) * dn;
@@ -656,6 +880,8 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
     DR_FAR(rv_coefs)(ease);
     dr_dly_ms = dly_t * (1000.0f / DR_SR);
     /* DELAY */
+    float w = 0.0f;                      /* the wow: its phases move once every CR samples, so its sines too (and j
+                                          * starts at 0: worked out first thing in each call) */
     for (j = 0; j < n; j++) {
         float x, yl, yr, fl, fr, t, wa, wq, pp = dly_c.ping;
         fbg += dfb;
@@ -682,9 +908,10 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
         if (!(j % CR)) {
             dly_ph1 = advance(dly_ph1, 0.55f * (float)CR / DR_SR);
             dly_ph2 = advance(dly_ph2, 3.3f * (float)CR / DR_SR);
+            w = 0.75f * fm_sin_turns(dly_ph1) + 0.25f * fm_sin_turns(dly_ph2);
         }
         {
-            float w = 0.75f * fm_sin_turns(dly_ph1) + 0.25f * fm_sin_turns(dly_ph2), m = 0.0f, e = 0.0f;
+            float m = 0.0f, e = 0.0f;
             /* GRAIN, SELF: its own echoes move its time. What they follow runs whatever the type (Evan, 2026-10-25:
              * switched to Self, it lurched for a second, its loudness's mean starting from where it was left) */
             self_s += (dly_olp[0] - self_s) * 0.04f;
@@ -811,16 +1038,29 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
         rv.hold[1] = sr[n - 1u];
     }
     {
-        float w1 = rw0[1];
-        for (j = 0; j < n; j++) {             /* the echoes alone in: the dry kept whole, the wash added */
-            float d;
+        float w1 = rw0[1], og = rv.og, g, pd = 0.0f, kl = rv.kg[0], kr = rv.kg[1];
+        for (j = 0; j < n; j++) {             /* the echoes alone in: the dry kept whole, the wash added (at Inf over
+                                               * its ceiling, both turned down: rv_block) */
+            float d, a, b, k;
             dry2 += dd2;
             wet2 += dw2;
             w1 += drw[1];
             d = dry2 + (1.0f - dry2) * w1;
-            l[j] = l[j] * d + sl[j] * RV_WET * rv.gain * wet2;
-            r[j] = r[j] * d + sr[j] * RV_WET * rv.gain * wet2;
+            og += rv.dog;
+            g = rv.gain * og;
+            k = 1.0f - w1 * (1.0f - og);
+            a = l[j] * d;
+            b = r[j] * d;
+            pd += a * a + b * b;
+            kl += rv.dkg[0];
+            kr += rv.dkg[1];
+            l[j] = a * k + sl[j] * RV_WET * g * wet2 * kl;
+            r[j] = b * k + sr[j] * RV_WET * g * wet2 * kr;
         }
+        rv.og = og;
+        rv.kg[0] = rv.kt > 0.0f || fm_fabsf(kl - 1.0f) > 1e-6f ? kl : 1.0f;   /* (back to exactly 1: the same samples) */
+        rv.kg[1] = rv.kt > 0.0f || fm_fabsf(kr - 1.0f) > 1e-6f ? kr : 1.0f;
+        rv.dp = pd;
     }
     fx_g[0] = fbg1;
     fx_g[1] = dry1e;

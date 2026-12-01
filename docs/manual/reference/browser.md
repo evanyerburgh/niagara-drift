@@ -38,7 +38,8 @@ A key held down holds the control, as a finger would.
 
 ## Good to know
 
-- **No pressure in a browser:** a scene key only taps (glides to its scene); holding it doesn't crossfade. A gesture
+- **No pressure in a browser:** a scene key tapped moves to its scene; held 0.4 s or more, it visits it and goes back
+  to the sound before when you let go. It never crossfades by pressure. A gesture
   key 9–12 held climbs all the way at the gesture's own time, and falls when you let go. On the FM-1 those keys follow
   how hard you press.
 - **SAVE** keeps your sound in that browser.

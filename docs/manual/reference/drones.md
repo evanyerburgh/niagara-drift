@@ -55,14 +55,15 @@ Low-pass (LP), band-pass (BP) or high-pass (HP), on a black key: [[A#3]] for dro
 
 ## Good to know
 
-- **Under 27 Hz** a drone becomes a pulse of clicks; the speaker can't play that low, so listen on headphones.
+- **Below A0** (27.5 Hz) the pitch shows in Hz, and under about 20 Hz a drone becomes a pulse of clicks. The speaker
+  can't play the hum under them, but the clicks still reach it; headphones play both.
 - **Pitch glides** from note to note, so a steady turn is one slide.
 - **A quick turn with SEL** glides freely, off the Tuning's notes; slow down for single cents. Where you stop is the
   fine offset.
 - **A fine offset stays** (with SEL, +3 cents stays +3 from note to note) until you change the Tuning; "fine +3" shows
   it.
-- **The pictures:** on Drones, each filter's curve, its level in dB under it, its note at the right; a silent drone is
-  a thin gray curve. On Pitch, drone I's wave above drone II's on one time line, so you
+- **The pictures:** on Drones, each filter's curve, its level in dB under it, its note at the right; a drone that's out
+  or silent is a thin gray curve, and a quiet one dims. Every page that draws the drones does the same. On Pitch, drone I's wave above drone II's on one time line, so you
   see their pitches side by side: at a fifth drone II runs three cycles to drone I's two, at an octave four.
 - **The ticks** above and below the waves mark where each cycle starts: drone I's under its wave, drone II's over
   its own, so the two rows face each other. Count them to see the interval (two of drone I's to three of drone II's

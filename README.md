@@ -2,11 +2,15 @@
 
 **A drone synth for the M-VAVE FM-1.**
 
-Two drones that breathe and drift, and you play them: levels, filters and pitch under your hands, gestures and
-scenes that move a whole sound at once. A journey on headphones, alone or with other instruments. Lyra vibes, made for
-the FM-1.
+Two drones you play by shaping them, each with an optional partner and sub, on a virtual-analog wave or one of six
+Mutable Instruments Plaits engines. An LFO with two waves keeps them unfolding, Swell breathes them, and Drift never
+lets them sit still. Around them, a delay, a reverb and strings that ring in sympathy, after Mutable Instruments
+Rings.
 
-It isn't a groovebox: the keys don't play melodies, there's no sequencer, and it doesn't compose for you.
+The white keys aren't a piano: each holds a whole sound, not a note. You move between those sounds and play gestures
+over them. There's no sequencer, and it isn't generative: it moves on its own, but you shape every part of it.
+
+A journey on headphones, alone or with other instruments. Lyra vibes, made for the FM-1.
 
 ![The FM-1 with what every control does in Niagara Drift written on it](docs/img/panel.png)
 
@@ -14,13 +18,14 @@ It isn't a groovebox: the keys don't play melodies, there's no sequencer, and it
 teal drone II, lilac the LFO. The black keys are switches (lit = on; on the LFO pages they set the
 LFO's routing, and cross-mod lets drone I move drone II's filter, or the drones and their sound bend each other's pitch); white keys 1–8 hold scenes, in
 eight banks you pick with SEL and the gesture keys; keys 9–12 and the top four are gestures. The page buttons' pages, each tap the next: HOME
-Drones, Pitch · ENV Life, Tone · EDIT Osc, Sub · Drive · SEQ Partner, Pitch moves · LFO LFO sends, Mods · ARP Swell ·
-FX Space, Details · GLO Setup 1, 2.*
+Drones, Pitch · ENV Noise, Noise setup, Life · EDIT Osc, Sub · Drive · SEQ Partner, Pitch moves · LFO LFO sends, FX LFO, Mods · ARP Swell ·
+FX Space, Details, Strings · GLO Setup 1, 2, MIDI.*
 
-**Status: 0.3.1.** It runs on the FM-1 and in the browser:
+**Status: 0.4.** It runs on the FM-1 and in the browser:
 [try it](https://evanyerburgh.github.io/niagara-drift/) without an FM-1, the same code with sound.
 
 This manual describes the newest version; its pages are in [docs/manual](docs/manual/index.md). Older versions:
+[0.3.1](https://github.com/evanyerburgh/niagara-drift/blob/v0.3.1/README.md),
 [0.3](https://github.com/evanyerburgh/niagara-drift/blob/v0.3/README.md),
 [0.2.1](https://github.com/evanyerburgh/niagara-drift/blob/v0.2.1/README.md),
 [0.1 beta](https://github.com/evanyerburgh/niagara-drift/blob/v0.1-beta/README.md).
@@ -28,33 +33,39 @@ This manual describes the newest version; its pages are in [docs/manual](docs/ma
 ## What it does
 
 - **16 presets** to start from, each a different side of the instrument and each moving over a minute: Niagara,
-  Embers, Vespers, Dreamhouse, Abyss, Seance, Sonar and Sibyl on keys 1–8 of the presets bank; Howl, Cistern, Piston,
-  Ashram, Telegraph, Tape, Falling and Bare on keys 1–8 of the second.
+  Embers, Ethership, Dreamhouse, Abyss, Seance, Sonar and Sibyl on keys 1–8 of the presets bank; Howl, Cistern,
+  Caravan, Ashram, Enigma, Thrum, Falling and Bare on keys 1–8 of the second.
 - **Eight gestures**, each several settings moving together on top of your sound: **Weight**, **Shift**, **Clean** and
   **Wash** on the top keys, in while you hold and out as slowly as you held; **Tick**, **Chord**, **Snarl** and
-  **Stutter** on keys 9–12, as deep as you press. Tap any of them in to stay.
-- **Scenes**: 8 on the white keys in each of six banks (48 of yours), plus the presets' two, recalled gliding over the
+  **Stutter** on keys 9–12, as deep as you press. Tap any of them in to stay, or hold one and turn SELECT to latch it
+  at any amount.
+- **Scenes**: 8 on the white keys in each of six banks (48 of yours), plus the presets' two, recalled slowly over the
   Scene time, or **crossfaded into by pressing the key harder**; a **motion loop** that records your knob moves, gestures and scenes.
+- **Strings**: eight strings ringing in sympathy with the drones, tuned to a chord on drone I (Mutable Instruments
+  Rings' sympathetic strings, on the FM-1's second core), on FX's third page.
 - **It moves on its own**: the LFO, the Swell, **Drift**, **Wander** (drone II's slow random melody on a scale) and
   **Age** (tape wear) keep it breathing without a hand on it.
-- **Two drones**, each a main oscillator that blends sine → triangle → saw → square (X-WAVE), a
+- **Two drones**, each a main oscillator that blends sine → triangle → saw → square (Wave) or one of six engines
+  from Mutable Instruments Plaits (Analog, Wavetable, Additive, Formant, String machine, Swarm), a
   partner oscillator at an interval (tempered or just) with detune, a sub one to four octaves down
-  (the lowest two click under a low drone) or a subharmonic (⅓, ⅕ of the pitch), and a white or pink noise, into its own self-oscillating
-  filter (low-, band- or high-pass) with drive. Pitch is free between notes, from 2 Hz to 1.6 kHz.
+  (the lowest two click under a low drone) or a subharmonic (⅓, ⅕ of the pitch), and a noise (white to pink, or Plaits' Filtered or Particle noise, tuned to
+  the drone; turned past 100 the noise alone), into its own self-oscillating
+  filter (low-, band- or high-pass) with drive; Filtered and Particle join after the filter. Pitch is free between notes, from 2 Hz to 1.6 kHz.
 - **Microtonal**: eleven Tunings the pitch knobs move through, 12-tone and ten microtonal ones (quarter tones,
   19-, 31- and 53-tone, just intonation, the harmonic series, the shrutis, La Monte Young's, Lou Harrison's and Harry
   Partch's 43 notes), the interval between the drones named in each one's own terms; A tuned from 427 to 453 Hz.
 - **Links** between them: pitch link, hard sync, and cross-mod: drone I's sound moving drone II's cutoff, or each
   drone's sound bending the other's pitch (cross-FM, as on the Lyra-8).
 - **The Ultra LFO**, after the DS-2's: one rate, two waves of ten shapes each (one of them truly
-  random, two the Lyra-8's stepped AND and OR), routed to each drone's pitch or X-WAVE and cutoff or resonance, alone or summed. It can
+  random, two the Lyra-8's stepped AND and OR), routed to each drone's pitch or wave and cutoff or resonance, alone or summed. It can
   move its own rate and lock to the Swell.
 - **Movement** (ALGORITHM): all the LFO's depths down or up together, from still to double.
 - **The Swell**: both drones breathing in time, from a slow soft swell to a hard rhythmic gate, with swing.
 - **Effects**: a stereo delay of six types (Clean, Wide, Ping-pong, Tape, and the Lyra-8-like Grain and Self, whose
-  own echoes move their time; the LFO can warble it too), a drive
+  own echoes move their time), a drive
   after it (the drones and their echoes distorted together, as on the Lyra-8), into a reverb of five (Room, Hall,
-  Cathedral, Chorus hall, Shimmer) whose length goes to Inf, a freeze.
+  Cathedral, Chorus hall, Shimmer) whose length goes to Inf, a freeze. On FX LFO the LFO moves the delay's time and
+  repeats, and the reverb's mix and Damp.
 - **Feedback** (the finished sound fed back into the drones) and **Character** (clean to vintage).
 - **Drift**: the drones are never quite still; pitch, cutoff, timbre, level and detune slowly wander.
 - **Morph**: buttons and keys never jump: the sound moves to a new setting over a time you set.
@@ -69,7 +80,7 @@ This manual describes the newest version; its pages are in [docs/manual](docs/ma
    or the FM-1 until it says Done. Then press PLAY.
 
 Or from a terminal, with the file from the [releases](https://github.com/evanyerburgh/niagara-drift/releases):
-`pip3 install mido python-rtmidi`, then `python3 tools/fm1_install.py niagara-drift-0.3.1.fwsc`.
+`pip3 install mido python-rtmidi`, then `python3 tools/fm1_install.py niagara-drift-0.4.fwsc`.
 
 **What it replaces:** Niagara Drift takes the place of M-VAVE's firmware, so the FM-1's own sounds and
 sequencer are gone until you go back (below).

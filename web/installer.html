@@ -34,7 +34,7 @@ progress { width: 100%; height: 6px; margin-top: 1rem; accent-color: var(--pale)
 pre { color: var(--muted); font: 500 .75rem/1.5 var(--mono); white-space: pre-wrap; margin: 1rem 0 0; max-height: 12rem; overflow: auto; }
 pre:empty { display: none; }
 /* a file to choose: a label over it, its button a pale outline as the site's other buttons */
-.pick { display: grid; gap: 6px; margin: 0 0 .9rem; color: var(--ink); font-size: .95rem; }
+.pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 .9rem; color: var(--ink); font-size: .95rem; }   /* the file picker shrinks to a phone (its own width is 284 px) */
 input[type=file] { font: 400 .9rem "Inter Tight", sans-serif; color: var(--muted); max-width: 100%; }
 input[type=file]::file-selector-button { font: 600 .95rem "Inter Tight", sans-serif; color: var(--pale); background: transparent;
   border: 1.5px solid var(--pale); border-radius: 999px; padding: .4em 1.1em; margin-right: .8em; cursor: pointer; }
@@ -58,6 +58,7 @@ input[type=file]::file-selector-button:hover { background: var(--black); }
   <div class="card first">
     <h2 data-t="installh"></h2>
     <p class="small" data-t="savefirst"></p>
+    <p class="small"><span data-t="leaving"></span> <a href="#backup" data-t="leavinglink"></a></p>
     <ol>
       <li data-t="step1"></li>
       <li data-t="step2"></li>
@@ -80,12 +81,18 @@ input[type=file]::file-selector-button:hover { background: var(--black); }
       <p class="small" id="reportstatus" role="status"></p>
     </div>
   </div>
-  <div class="card">
+  <div class="card" id="backup">
     <h2 data-t="soundsh"></h2>
     <p class="small" data-t="soundswhy"></p>
+    <ol class="small">
+      <li data-t="back1"></li>
+      <li data-t="back2"></li>
+      <li data-t="back3"></li>
+    </ol>
     <p><button id="backupgo" disabled data-t="backupnow"></button></p>
     <label class="pick"><span data-t="restore1"></span><input type="file" id="restorefile" accept=".json,application/json"></label>
     <p><button id="restorego" disabled data-t="restorenow"></button></p>
+    <p class="small" data-t="soundsmore"></p>
   </div>
   <div class="card" id="risks">
     <h2 data-t="riskh"></h2>
@@ -122,6 +129,8 @@ input[type=file]::file-selector-button:hover { background: var(--black); }
     </ol>
     <p class="small"><span data-t="trubmore"></span>
       <a href="https://github.com/jvitkauskas/m-flasher/blob/main/docs/usage.md" target="_blank" rel="noopener" data-t="trubmorelink"></a></p>
+    <p class="small"><span data-t="trubdark"></span>
+      <a href="https://quixotic7.github.io/MvaveFM1Unbricker/" target="_blank" rel="noopener" data-t="trubdarklink"></a></p>
   </div>
 </main>
 <p class="foot">Niagara Drift is free, open-source firmware (GPL-3.0, no warranty), not made or endorsed by M-VAVE. This installer
@@ -135,7 +144,7 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   en: {
     installh: "In three steps",
-    savefirst: "Your sounds and scenes are saved to a file first, into your downloads, when the FM-1 runs Niagara Drift.",
+    savefirst: "Already on Niagara Drift? Your sounds and scenes are saved to your downloads first.",
     step1: "Open this page in Chrome or Edge (they can talk to the FM-1 over USB; Safari and Firefox can't).",
     step2: "Connect the FM-1 straight to the computer with a USB data cable (no hub) and switch it on. Close any other app that uses MIDI.",
     step3: "Press Install and allow MIDI when the browser asks. It takes about two minutes: don't unplug or touch the FM-1 until it says Done.",
@@ -143,11 +152,13 @@ const TEXT = {
     riskh: "Before you start",
     riskline: "At your own risk. If anything goes wrong, this page can put M-VAVE's firmware back.",
     risklink: "Before you start",
+    leaving: "Trying another firmware?",
+    leavinglink: "Back up your sounds first",
     helpline: "Questions, or something not right:",
     helplink: "Help",
     beta: "Installing is at your own risk: no one involved can be responsible if your FM-1 is damaged or misbehaves.",
     safe: "If it ever fails to start twice in a row, it comes up in safe mode (no sound, USB on), where this page can install again or put the stock firmware back.",
-    brick: "If an FM-1 won't start at all, it can still be put back on M-VAVE's firmware:",
+    brick: "If an FM-1 won't start at all, it can almost always be brought back:",
     bricklink: "an FM-1 that won't start",
     stockh: "Back to M-VAVE's firmware",
     stockwhy: "This writes M-VAVE's own FM-1 firmware (V16 or V15) back, over the same cable, from Niagara Drift or its safe mode. Your Niagara Drift sounds and scenes are saved to a file first, then replaced.",
@@ -174,6 +185,8 @@ const TEXT = {
     trub6: "Come back to this page and press Install.",
     trubmore: "More on each step:",
     trubmorelink: "M-Flasher's guide",
+    trubdark: "An FM-1 that won't start, its screen dark: a free guide asks what it shows and gives you the steps:",
+    trubdarklink: "Unbrick my FM-1",
     nomidi: "This browser can't do it. Open the page in Chrome or Edge.", loadfail: "Couldn't load the firmware: ",
     start: "Starting", verify: "Checking", loader: "Switching to update mode", write: "Writing",
     reboot: "Restarting", done: "Done: the FM-1 runs Niagara Drift. Press PLAY.", stopped: "Stopped. Replug the USB cable and press Install again. If it stops again, see \"Trouble installing?\" below.",
@@ -194,10 +207,14 @@ const TEXT = {
     savedto: "Your sounds and scenes were saved first, to ",
     savedhint: " (in your downloads). If any are missing afterwards, put them back:",
     putback: "Put the backup back",
-    soundsh: "Your sounds and scenes",
-    soundswhy: "Every install saves them to a file first, when the FM-1 runs Niagara Drift (not the knobs' calibration, which belongs to each FM-1). You can also save them, or put a saved file back, here: the FM-1 restarts with it. The terminal installer makes and reads the same files.",
-    backupnow: "Save them to a file",
-    restore1: "Or choose a backup file to put back:",
+    soundsh: "Back up your sounds",
+    soundswhy: "Before you try another firmware, save your sounds, scenes and settings to a file here. Other firmwares' tools can't save them.",
+    back1: "Connect the FM-1 while it runs Niagara Drift, as for an install.",
+    back2: "Press Save to a file. A file named backup-(date).json goes into your downloads: keep it.",
+    back3: "Coming back: install Niagara Drift above, then choose that file below and press Put this backup back. On the FM-1, press SEL.",
+    backupnow: "Save to a file",
+    restore1: "Coming back? Choose your backup file:",
+    soundsmore: "Every install over Niagara Drift saves one first too. A backup leaves out the knobs' calibration, which belongs to each FM-1, so it can go onto another FM-1. The terminal installer makes and reads the same files.",
     restorenow: "Put this backup back",
     restoring: "Putting the backup back",
     restored: "Done: the FM-1 restarts with the backup's sound and scenes.",
@@ -222,6 +239,7 @@ const TEXT = {
   },
   ja: {
     installh: "3つの手順で",
+    savefirst: "すでにNiagara Driftをお使いですか？　サウンドとシーンは、まずダウンロード・フォルダーに保存されます。",
     step1: "このページをChromeまたはEdgeで開きます（USBでFM-1と通信できます。SafariとFirefoxではできません）。",
     step2: "USBデータ・ケーブルでFM-1をパソコンに直接つなぎ（ハブは使わない）、電源を入れます。MIDIを使う他のアプリは閉じてください。",
     step3: "インストールを押し、ブラウザーにたずねられたらMIDIを許可します。約2分かかります。「完了」と表示されるまで、ケーブルを抜いたりFM-1に触れたりしないでください。",
@@ -229,11 +247,13 @@ const TEXT = {
     riskh: "始める前に",
     riskline: "自己責任で行ってください。問題が起きても、このページでM-VAVEのファームウェアに戻せます。",
     risklink: "始める前に",
+    leaving: "他のファームウェアを試しますか？",
+    leavinglink: "先にサウンドをバックアップ",
     helpline: "質問や、おかしなことがあれば：",
     helplink: "ヘルプ",
     beta: "インストールは自己責任です。FM-1が壊れたり、おかしな動作をしたりしても、関係者は責任を負えません。",
     safe: "2回続けて起動に失敗すると、セーフ・モード（音は出ず、USBは使える）で立ち上がります。そこから、このページでもう一度インストールするか、元のファームウェアに戻せます。",
-    brick: "FM-1がまったく起動しなくても、M-VAVEのファームウェアに戻せます：",
+    brick: "FM-1がまったく起動しなくても、ほとんどの場合は元に戻せます：",
     bricklink: "FM-1が起動しない",
     stockh: "M-VAVEのファームウェアに戻す",
     stockwhy: "M-VAVE純正のFM-1ファームウェア（V16またはV15）を、同じケーブルで、Niagara Driftまたはそのセーフ・モードから書き戻します。サウンドとシーンは先にファイルに保存され、その後置き換えられます。",
@@ -260,6 +280,8 @@ const TEXT = {
     trub6: "このページに戻り、インストールを押します。",
     trubmore: "各手順の詳細：",
     trubmorelink: "M-Flasherのガイド（英語）",
+    trubdark: "FM-1が起動せず、画面が暗いまま：無料のガイドが、画面に何が出ているかをたずね、手順を示します：",
+    trubdarklink: "Unbrick my FM-1（英語）",
     nomidi: "このブラウザーではできません。ChromeまたはEdgeで開いてください。", loadfail: "ファームウェアを読み込めませんでした：",
     start: "開始中", verify: "確認中", loader: "アップデート・モードに切り替え中", write: "書き込み中",
     reboot: "再起動中", done: "完了：FM-1はNiagara Driftで動いています。PLAYを押してください。", stopped: "止まりました。USBケーブルを差し直し、もう一度インストールを押してください。また止まる場合は、下の「インストールがうまくいかない？」を見てください。",
@@ -280,10 +302,14 @@ const TEXT = {
     savedto: "サウンドとシーンは先に保存されました：",
     savedhint: "（ダウンロード・フォルダー）。後で足りないものがあれば、元に戻せます：",
     putback: "バックアップを元に戻す",
-    soundsh: "サウンドとシーン",
-    soundswhy: "FM-1でNiagara Driftが動いていれば、インストールのたびに先にファイルに保存されます（ノブのキャリブレーションは除く。FM-1ごとのものです）。ここで保存したり、保存したファイルを戻したりもできます：FM-1はそれで再起動します。ターミナル版インストーラーも同じファイルを作り、読めます。",
+    soundsh: "サウンドをバックアップする",
+    soundswhy: "他のファームウェアを試す前に、ここでサウンド、シーン、設定をファイルに保存します。他のファームウェアのツールでは保存できません。",
+    back1: "Niagara Driftが動いている状態で、インストールと同じようにFM-1をつなぎます。",
+    back2: "「ファイルに保存」を押します。backup-（日付）.jsonというファイルがダウンロード・フォルダーに入ります。大切に保管してください。",
+    back3: "戻ってきたら：上でNiagara Driftをインストールし、下でそのファイルを選んで「このバックアップを戻す」を押します。FM-1でSELを押します。",
     backupnow: "ファイルに保存",
-    restore1: "または、戻すバックアップ・ファイルを選びます：",
+    restore1: "戻ってきたら、バックアップ・ファイルを選びます：",
+    soundsmore: "Niagara Driftの上にインストールするときも、毎回先に保存されます。バックアップにはノブのキャリブレーション（FM-1ごとのもの）は含まれないので、別のFM-1にも戻せます。ターミナル版インストーラーも同じファイルを作り、読めます。",
     restorenow: "このバックアップを戻す",
     restoring: "バックアップを戻しています",
     restored: "完了：FM-1はバックアップのサウンドとシーンで再起動します。",

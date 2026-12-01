@@ -43,6 +43,7 @@ CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-fu
 FPU = ["-mcpu=r3", "-mfprev1", "-ffp-contract=off"]
 # the instrument: a separate unit at -O2
 O2_UNITS = ["dsp/drone.c"]
+IR_FILES = []                       # (build_app: the units' IR, for the stack check)
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
@@ -106,6 +107,8 @@ def tc(tool, *args):
     rel = [str(Path(a).resolve().relative_to(SRC)) if isinstance(a, Path) else a for a in args]
     if tool == "cc":                # the toolchain's cc wrapper needs python3; call clang directly
         tool, rel = "pi32v2/bin/clang", ["-target", "pi32v2", *rel]
+    elif tool == "cxx":             # C++ (the engines: Mutable Instruments' code)
+        tool, rel = "pi32v2/bin/clang++", ["-target", "pi32v2", *rel]
     if use_docker():
         cmd = ["docker", "exec", "-w", "/work", builder(), f"/opt/jieli/{tool}", *rel]
     else:
@@ -204,22 +207,39 @@ def build_loader():
 
 # ---- app
 
+# The engines' code that runs from RAM (IN_RAM, flattened: every helper inlined; .app_ram), checked there by name: the
+# second core's heaviest path (both drones on the String machine with Particle noise), ~4.6 KB
+PL_RAM = ["pl_eng_render", "_ZN6plaits19StringMachineEngine6RenderERKNS_16EngineParametersEPfS4_mPb",
+          "_ZN12_GLOBAL__N_110PlParticle6RenderERKN6plaits16EngineParametersEPfS5_mPb"]
+RT_LEN = int(re.search(r"RAMTEXT \(rwx\): ORIGIN = 0x01C00000, LENGTH = (0x[0-9A-Fa-f]+)",
+                       (FW / "app.ld").read_text()).group(1), 16)   # the RAM code region (app.ld's RAMTEXT)
+
+
 def build_app():
     flags = [*CFLAGS, *FPU, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
-    for flag in ("OM_CDC", "OM_CLOCK_TEST", "OM_RAM_CODE", "OM_CPU2", "OM_RAILS"):
+    for flag in ("OM_CDC", "OM_CLOCK_TEST", "OM_RAM_CODE", "OM_CPU2", "OM_RAILS", "OM_PLAITS", "OM_PL_EARLY"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/main.c
         if flag == "OM_RAM_CODE" and v is None:
             v = "1"                 # the audio's hot loops run from RAM (drone.c); OM_RAM_CODE=0: from the flash, to compare
+        if flag == "OM_PLAITS" and v is None:
+            v = "1"                 # the drones' Plaits engines (drone_plaits.c); OM_PLAITS=0: X-Wave alone, to compare
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    hz = os.environ.get("OM_INPUT_HZ")   # the panel scan's rate (fm1_input.h FM1_INPUT_HZ): 5000 (unset) or 10000
+    if hz in ("10000", "5000"):
+        flags.append(f"-DFM1_INPUT_HZ={hz}u")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DOM_VERSION="{VERSION}"')
+    c1 = []                         # the second core's job stack (fm1_cpu1.h, fm1_cpu1.S): the drones' engines go
+    if os.environ.get("OM_PLAITS", "1") == "1":   # deeper than the strings' 480 B (1,040 faulted past the 1,280's guard)
+        c1 = ["-DFM1_CPU1_USTACK_BYTES=2304"]
+        flags += c1
     o2 = [f if f != "-Os" else "-O2" for f in flags]
     units = [("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
              ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
              ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
-             ("cc", "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o"),
+             ("cc", *c1, "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o"),
              ("cc", *flags, "-c", FW / "src" / "main.c", "-o", OUT / "main.o")]
     objs = [OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "fm1_cpu1.o", OUT / "main.o"]
     (OUT / "o2").mkdir(parents=True, exist_ok=True)
@@ -227,6 +247,26 @@ def build_app():
         o = OUT / "o2" / (u.replace("/", "_")[:-2] + ".o")
         units.append(("cc", *o2, "-c", FW / "src" / u, "-o", o))
         objs.append(o)
+    if os.environ.get("OM_PLAITS", "1") == "1":   # the engines: Mutable Instruments' C++ (firmware/third_party/mutable)
+        mi = FW / "third_party" / "mutable"
+        cxx = [*o2, "-fdata-sections", "-std=c++11", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
+               "-DTEST", "-DPLAITS_NO_AUX", "-DPLAITS_TUNED", "-Ifirmware/third_party/compat", "-Ifirmware/third_party/mutable", "-Ifirmware/src/dsp"]
+        (OUT / "pl").mkdir(parents=True, exist_ok=True)
+        for f in [FW / "src" / "dsp" / "drone_plaits.cc", mi / "plaits/dsp/engine/additive_engine.cc",
+                  mi / "plaits/dsp/engine2/string_machine_engine.cc", mi / "plaits/dsp/chords/chord_bank.cc",
+                  mi / "plaits/dsp/engine/virtual_analog_engine.cc", mi / "plaits/dsp/engine/swarm_engine.cc",
+                  mi / "plaits/dsp/engine/wavetable_engine.cc", mi / "plaits/dsp/engine/grain_engine.cc", mi / "plaits/dsp/engine/noise_engine.cc",
+                  mi / "plaits/resources.cc", mi / "stmlib/dsp/units.cc", mi / "stmlib/utils/random.cc"]:
+            o = OUT / "pl" / (f.stem + ".o")
+            units.append(("cxx", *cxx, "-c", f, "-o", o))
+            objs.append(o)
+    IR_FILES.clear()                # each C / C++ unit's optimised IR (the backend's input) beside its object: the stack
+    for u in list(units):           # check follows the indirect calls on it (tools/stack_ir.py, fm1-base's)
+        src = next((a for a in u if isinstance(a, Path) and a.suffix in (".c", ".cc")), None)
+        if src is not None:
+            ir = Path(str(u[-1])).with_suffix(".opt.ll")
+            units.append((u[0], "-S", "-emit-llvm", *u[1:-1], ir))
+            IR_FILES.append(ir)
     tc_all(*units)
     elf = OUT / "omni.elf"
     # unreferenced functions (each in its own section: -ffunction-sections) are dropped: the DSP keeps
@@ -234,13 +274,15 @@ def build_app():
     tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", "-T", FW / "app.ld", *objs, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin"):
         (OUT / sect).unlink(missing_ok=True)
-    *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
-                               ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
-                               ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
-                               ("common/bin/objdump", "-t", elf),
-                               ("common/bin/objdump", "-d", elf),
-                               ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
-    (OUT / "omni.dis").write_text(dis)
+    *_, syms, dis, rt, r3 = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
+                                   ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
+                                   ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
+                                   ("common/bin/objdump", "-t", elf),
+                                   ("common/bin/objdump", "-d", elf),
+                                   ("common/bin/objdump", "-d", "-j", ".ram_text", elf),
+                                   ("common/bin/objdump", "-d", "-mcpu=r3", elf))   # (the stack check's: r3 decodes
+    (OUT / "omni.dis").write_text(dis)                                            # the FPU's and the tables' ends)
+    (OUT / "omni_r3.dis").write_text(r3)
 
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
@@ -302,8 +344,12 @@ def check(img, syms, dis, rt):
     else:
         notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls outside "
                      f".app_ram ({ar[1] - ar[0]} B of RAM code for speed)")
-    if symv_safe(syms, "_rt_end") - 0x01C00000 > 0x8000:
-        errors.append("RAM code past its 32 KB region")
+    if symv_safe(syms, "_rt_end") - 0x01C00000 > RT_LEN:
+        errors.append(f"RAM code past its {RT_LEN // 1024} KB region")
+    if os.environ.get("OM_PLAITS", "1") == "1" and os.environ.get("OM_RAM_CODE", "1") == "1":
+        far = [n for n in PL_RAM if not ar[0] <= symv_safe(syms, re.escape(n)) < ar[1]]
+        if far:
+            errors.append(f"engine code not in RAM (a name changed?): {far}")
     for ln in dis.splitlines():     # nothing may call or load an address in the chip ROM
         mm = LINE.match(ln)
         if not mm:
@@ -324,16 +370,64 @@ def check(img, syms, dis, rt):
     def sym(name):
         mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
         return int(mm.group(1), 16) if mm else 0
-    bss = sym("_bss_end") - 0x01C08000
+    regions = memory_regions((FW / "app.ld").read_text())
+    ram_org, ram_max = regions["RAM"]
+    pool_max = regions["POOL"][1]
+    bss = sym("_bss_end") - ram_org
     pool = sym("_pool_end") - sym("_pool_start")
-    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of 98304; pool {pool} B of {0x54000}")
+    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of {ram_max}; pool {pool} B of {pool_max}")
+    # NOINIT's spare room (plat.h OM_SPARE): what's past the reset-kept records; the linker refuses an overflow
+    spare = sym("_spare_end") - sym("_spare_start")
+    spare_max = sum(regions["NOINIT"]) - sym("_spare_start") if sym("_spare_start") else 0
+    notes.append(f"spare room {spare} B of {spare_max}")
     # the numbers a PR's budget line compares with main's (tools/budget.py)
-    (OUT / "budget.json").write_text(json.dumps({"image": len(img), "ram": bss, "ram_max": 96 * 1024,
-                                                 "pool": pool, "pool_max": 0x54000}) + "\n")
-    if bss > 96 * 1024:
+    (OUT / "budget.json").write_text(json.dumps({"image": len(img), "ram": bss, "ram_max": ram_max,
+                                                 "pool": pool, "pool_max": pool_max,
+                                                 "spare": spare, "spare_max": spare_max}) + "\n")
+    if bss > ram_max:
         errors.append("RAM region overflow")
-    if 0x54000 - pool < 8192:                     # keep >= 8 KiB of the pool spare
-        errors.append(f"pool headroom {0x54000 - pool} B < 8192 B")
+    # OM_TRY=1: a test build only (Evan, 2026-11-21, the Plaits try), never a release or a PR to main
+    pool_min = 1024 if os.environ.get("OM_TRY") == "1" else 8192
+    if pool_max - pool < pool_min:                # keep >= 8 KiB of the pool spare
+        errors.append(f"pool headroom {pool_max - pool} B < {pool_min} B")
+    st_errors, st_notes = stack_check(sym)
+    return errors + st_errors, notes + st_notes
+
+
+def memory_regions(script):
+    """a linker script's MEMORY regions: {name: (origin, length)} (lengths in hex, decimal or K; fm1-base's)"""
+    block = re.search(r"\bMEMORY\s*\{(.*?)\}", script, re.S)
+
+    def num(v):
+        return int(v[:-1]) * 1024 if v.endswith("K") else int(v, 0)
+    return {m.group(1): (num(m.group(2)), num(m.group(3))) for m in re.finditer(
+        r"^\s*(\w+)\s*\([a-z]+\)\s*:\s*ORIGIN\s*=\s*(\w+)\s*,\s*LENGTH\s*=\s*(\w+)", block.group(1), re.M)}
+
+
+def stack_check(sym):
+    """CPU0's two stacks (app.ld): their static worst (fm1-base's tools/stack_depth.py: the deepest call path's frames,
+    the interrupts nested at their worst) with its margin (the worst and 25 % or 1 KiB, the larger) against their
+    sizes. Anything it cannot bound (a recursion, a variable frame, an indirect call it cannot follow, a table read
+    as code) fails the build, as in fm1-base."""
+    import stack_depth
+    irs = [p.read_text(errors="replace") for p in IR_FILES]
+    if not irs:
+        return ["stack check: no optimised IR"], []
+    r = stack_depth.analyse((OUT / "omni_r3.dis").read_text(), stack_depth.elf_words(OUT / "omni.elf"), irs)
+    errors, notes = [], []
+    bad = {k: v for k, v in r["notes"].items() if v and k in ("recursion", "var", "indirect, all taken")}
+    if stack_depth.STRADDLE:
+        bad["tables' ends"] = stack_depth.STRADDLE[:8]
+    for k, v in bad.items():
+        errors.append(f"stack check: {k}: {', '.join(sorted(v)[:8])} (not bounded: tools/stack_depth.py)")
+    for what, d, path, size in (("main", r["main"][0], r["main"][1], sym("_ustack_top") - sym("_ustack_lo")),
+                                ("interrupt", r["irq_total"], [p[2][-1] for p in r["irq"] if p[2]],
+                                 sym("_sstack_top") - sym("_sstack_lo"))):
+        line = f"{what} stack: {d:,} B at most (static) of {size:,} ({' > '.join(path[-4:])})"
+        if stack_depth.need(d) > size:
+            errors.append(f"{line}: {stack_depth.need(d):,} B wanted with the margin (app.ld)")
+        else:
+            notes.append(line)
     return errors, notes
 
 
@@ -421,6 +515,10 @@ def main():
         raise SystemExit("build: checks failed")
     pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT)
     (OUT / name).write_bytes(pkg)
+    if a.release:   # the tree it came from, for tools/publish_release.sh ("dirty": uncommitted changes went into it)
+        git = lambda *c: subprocess.run(["git", "-C", str(SRC), *c], capture_output=True, text=True).stdout.strip()
+        tree = "dirty" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
+        (OUT / f"{name}.tree").write_text(tree + "\n")
     print(f"app      {OUT / 'omni.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")
     print(f"package  {OUT / name}  {len(pkg)} B, identity {PRODUCT}")

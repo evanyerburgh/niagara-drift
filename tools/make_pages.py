@@ -122,7 +122,48 @@ def main(pkg, version, out):
     (out / "ja" / "install").mkdir(parents=True)
     (out / "ja" / "install" / "index.html").write_text(ja, encoding="utf-8")
     (out / ".nojekyll").write_text("")
+    seo(out, label)
     print(f"site: {out}: index.html (the emulator), install/ ({product}), firmware/{name} ({len(raw)} B)")
+
+
+SITE = "https://evanyerburgh.github.io/niagara-drift/"
+
+
+def seo(out, label):
+    """For search engines (2026-12-01): each page names its own address (canonical) and its twin in the other language
+    (hreflang, whole addresses, as Google asks; English the default), the front pages say what Niagara Drift is
+    (schema.org SoftwareApplication), and sitemap.xml lists every page. No robots.txt: a project site's isn't read
+    (only evanyerburgh.github.io/robots.txt is); the sitemap is given to Google Search Console by hand."""
+    pages = []
+    for p in sorted(out.rglob("index.html")):
+        rel = p.parent.relative_to(out).as_posix()
+        rel = "" if rel == "." else rel + "/"
+        text = p.read_text(encoding="utf-8")
+        if 'http-equiv="refresh"' in text or "</head>" not in text:
+            continue                                   # a page that only forwards (manual/recipes/) isn't listed
+        pages.append(rel)
+        en = rel[3:] if rel.startswith("ja/") else rel
+        ja = "ja/" + en
+        head = f'<link rel="canonical" href="{SITE}{rel}">'
+        if (out / en / "index.html").exists() and (out / ja / "index.html").exists():
+            text = re.sub(r'<link rel="alternate" hreflang="[a-z-]+" href="[^"]*">', "", text)
+            head += (f'<link rel="alternate" hreflang="en" href="{SITE}{en}"><link rel="alternate" hreflang="ja" '
+                     f'href="{SITE}{ja}"><link rel="alternate" hreflang="x-default" href="{SITE}{en}">')
+        if rel in ("", "ja/"):
+            app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Niagara Drift",
+                   "applicationCategory": "MultimediaApplication",
+                   "operatingSystem": "M-VAVE FM-1 (firmware); any modern browser (emulator)",
+                   "description": re.search(r'<meta name="description" content="([^"]*)"', text).group(1),
+                   "softwareVersion": label, "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+                   "url": SITE, "downloadUrl": SITE + "install/", "codeRepository": REPO,
+                   "author": {"@type": "Person", "name": "Evan Yerburgh"},
+                   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+                   "inLanguage": "ja" if rel else "en"}
+            head += '<script type="application/ld+json">' + json.dumps(app, ensure_ascii=False) + "</script>"
+        p.write_text(text.replace("</head>", head + "</head>", 1), encoding="utf-8")
+    (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                     + "".join(f"<url><loc>{SITE}{r}</loc></url>\n" for r in pages) + "</urlset>\n",
+                                     encoding="utf-8")
 
 
 if __name__ == "__main__":

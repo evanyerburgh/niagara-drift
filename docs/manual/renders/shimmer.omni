@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # A recipe's render (tools/make_manual.py --renders): from P15, headphones, Pitch lock off, Scene time 0.
 # "# @" marks the listening times (tools/make_manual.py --times).
+plainstart   # a new FM-1 on the sound before 0.4 started on P1: the render as picked
 notips
 phones 1
 set 74 0
@@ -31,10 +32,10 @@ press SEL
 turn K4 1 300
 release SEL
 expect par64 4
-expect par99 1
 tap FX
 turn K4 25 40
 wait 9000
+expect par99 1
 shot shimmer-0.png
 tap FX
 wait 400

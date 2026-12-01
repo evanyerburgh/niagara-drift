@@ -33,12 +33,12 @@ AIで翻訳したページです。英語版：[LFO](../../reference/lfo.md)
 | Movementがスケールするもの | Movementが変えないもの |
 |---|---|
 | **LFO sends：**4つすべて | **Mods：Speed mod** |
-| **Mods：Delay mod**（ディレイの揺れ） | **Mods：X-mod**（クロス・モジュレーション：LFOではなく音そのもの） |
+| **FX LFO：**4つすべて（ディレイとリバーブ） | **Mods：X-mod**（クロス・モジュレーション：LFOではなく音そのもの） |
 | | レート、波形、波の行き先 |
 
 ### 波形（OCT−とOCT+） {#shapes-oct-and-oct}
 
-LFO IとLFO IIの波：タップで次の波形へ。
+LFO IとLFO IIの波：タップで次の波形へ。LFOは止めたところの波形になります。
 
 | LFO I | LFO II |
 |---|---|

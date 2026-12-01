@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The manual's drawings of the LFO's routing (docs/manual/media/lfo-*.svg, committed): one send's chain top to bottom
-for phones, the whole map and Mods' three pieces, each wide and tall (tools/make_manual.py shows the tall one on a
+for phones, the whole map, Mods' two pieces and FX LFO, each wide and tall (tools/make_manual.py shows the tall one on a
 phone), MIDI in (midi-in), the screen reader (reader) and the emulator's computer keys (emu-keys). In the site's colors, as lfo-chain.svg (drawn by hand). Run from the repo: python3 tools/make_diagrams.py
 
   python3 tools/make_diagrams.py ja     the Japanese manual's copies (NAME-ja.svg, NAME-ja-tall.svg): the same drawings,
@@ -12,23 +12,25 @@ LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
 JA = {
     "WHICH LFO": "どのLFO", "HOW MUCH": "量", "SCALED BY": "倍率", "MOVES": "動かすもの",
     "I, II or both": "I、II、または両方", "KNOB 1 · middle: none": "KNOB 1 · 真ん中でゼロ",
-    "Movement (ALGORITHM)": "Movement（ALGORITHM）", "pitch or X-Wave": "ピッチかX-Wave",
+    "Movement (ALGORITHM)": "Movement（ALGORITHM）", "pitch or wave": "ピッチか波形",
     "I pitch": "I ピッチ", "key off": "キー・オフ", "key on": "キー・オン",
     "CLOCK": "クロック", "WAVES": "波", "Clock": "クロック", "SELECT: rate": "SELECT：レート",
     "OCT− shape": "OCT−：波形", "OCT+ shape": "OCT+：波形", "Speed mod (Mods KNOB 1 · 2)": "Speed mod（ModsのKNOB 1 · 2）",
-    "I pitch · X-Wave": "I ピッチ · X-Wave", "I cutoff · resonance": "I カットオフ · レゾナンス",
-    "II pitch · X-Wave": "II ピッチ · X-Wave", "II cutoff · resonance": "II カットオフ · レゾナンス",
-    "Delay time": "ディレイ・タイム", "Mods KNOB 3": "ModsのKNOB 3", "× Movement (ALGORITHM)": "× Movement（ALGORITHM）",
+    "I pitch · wave": "I ピッチ · 波形", "I cutoff · resonance": "I カットオフ · レゾナンス",
+    "II pitch · wave": "II ピッチ · 波形", "II cutoff · resonance": "II カットオフ · レゾナンス",
+    "Delay time": "ディレイ・タイム", "Delay and reverb": "ディレイとリバーブ", "FX LFO KNOB 1–4": "FX LFOのKNOB 1–4",
+    "Repeats": "リピート", "Reverb mix": "リバーブのミックス", "Damp": "Damp",
+    "KNOB 1 Time · ±25%": "KNOB 1 Time · ±25%", "KNOB 2 Repeat · ±85": "KNOB 2 Repeat · ±85",
+    "KNOB 3 Mix · dry to all wet": "KNOB 3 Mix · ドライからウェットまで", "KNOB 4 Damp · ±100": "KNOB 4 Damp · ±100", "× Movement (ALGORITHM)": "× Movement（ALGORITHM）",
     "CROSS-MOD · NOT THE LFO": "CROSS-MOD · LFOではない",
     "KNOB 1: how far, ±3 octaves": "KNOB 1：幅、±3オクターブ", "KNOB 2: which LFO, I, II or both": "KNOB 2：どのLFO（I、II、両方）",
-    "KNOB 3: how far, ±25%": "KNOB 3：幅、±25%", "× Movement; heard with delay mix": "× Movement、ディレイのMixで聞こえる",
     "I moves II's cutoff": "IがIIのカットオフを動かす", "bend each other (cross-FM)": "互いのピッチを曲げる（クロスFM）",
     "Snarl: the sound bends both": "Snarl：音が両方を曲げる", "KNOB 4: how deep": "KNOB 4：深さ",
     "DAW, drum machine": "DAW、ドラム・マシン", "or a keyboard": "またはキーボード",
-    "Notes, channel 1": "ノート、ch 1", "Notes, channel 2": "ノート、ch 2",
+    "Below the split": "スプリット下", "Split and up": "スプリット上",
     "drone I's pitch": "ドローン Iのピッチ", "drone II's pitch, or the interval": "ドローン IIのピッチ、または音程",
     "Swell, LFO, delay, Wander, Scene time": "Swell、LFO、ディレイ、Wander、Scene time",
-    "Sync on (Setup 1, KNOB 4)": "Syncがオン（Setup 1、KNOB 4）",
+    "Sync on (the MIDI page, GLO)": "Syncがオン（MIDIページ、GLO）",
     "PLUG IN": "つなぐ", "OPEN, CONNECT": "開いてCONNECT", "LISTEN": "聴く", "Chrome or Edge": "ChromeかEdge",
     "its own voice": "内蔵の音声", "your screen reader": "お使いのスクリーン・リーダー", "your screen": "お使いの",
     "reader": "スクリーン・リーダー",
@@ -116,19 +118,19 @@ s.arrow("M54 51 C54 70 110 64 110 84", end=False); s.arrow("M166 51 C166 70 110 
 s.key(110, 98, "F#3"); s.step(172, 93, "WHICH LFO", "start"); s.text(172, 112, "I, II or both", 14)
 s.arrow("M110 112 V148"); s.knob(110, 178); s.step(172, 173, "HOW MUCH", "start"); s.text(172, 192, "KNOB 1 · middle: none", 14)
 s.arrow("M110 203 V234"); s.times(110, 256); s.step(172, 251, "SCALED BY", "start"); s.text(172, 270, "Movement (ALGORITHM)", 14)
-s.arrow("M110 274 V306"); s.key(110, 320, "G#3"); s.step(172, 315, "MOVES", "start"); s.text(172, 334, "pitch or X-Wave", 14)
+s.arrow("M110 274 V306"); s.key(110, 320, "G#3"); s.step(172, 315, "MOVES", "start"); s.text(172, 334, "pitch or wave", 14)
 s.arrow("M110 334 C110 362 60 356 60 384", D1); s.arrow("M110 334 C110 362 200 356 200 384", D1, dash=True)
 s.text(60, 408, "I pitch", 16, D1, "middle", 600); s.text(60, 426, "key off", 12.5, MUTED, "middle")
-s.text(200, 408, "I X-Wave", 16, D1, "middle", 600); s.text(200, 426, "key on", 12.5, MUTED, "middle")
+s.text(200, 408, "I wave", 16, D1, "middle", 600); s.text(200, 426, "key on", 12.5, MUTED, "middle")
 s.save()
 
 
 # ---- 2. the whole map: one clock, two waves, five places ------------------------------------------------------------
-TARGETS = [("I pitch · X-Wave", D1, "F#3", "G#3", "KNOB 1"), ("I cutoff · resonance", D1, "A#3", "C#4", "KNOB 2"),
-           ("II pitch · X-Wave", D2, "F#4", "G#4", "KNOB 3"), ("II cutoff · resonance", D2, "A#4", "C#5", "KNOB 4"),
-           ("Delay time", PALE, "D#5", "", "Mods KNOB 3")]
+TARGETS = [("I pitch · wave", D1, "F#3", "G#3", "KNOB 1"), ("I cutoff · resonance", D1, "A#3", "C#4", "KNOB 2"),
+           ("II pitch · wave", D2, "F#4", "G#4", "KNOB 3"), ("II cutoff · resonance", D2, "A#4", "C#5", "KNOB 4"),
+           ("Delay and reverb", PALE, "D#5", "", "FX LFO KNOB 1–4")]
 
-s = Svg("lfo-map", 760, 380, "The whole LFO: one clock, two waves, the five places they go (LFO sends, Mods).")
+s = Svg("lfo-map", 760, 380, "The whole LFO: one clock, two waves, the five places they go (LFO sends, FX LFO).")
 s.step(84, 34, "CLOCK"); s.step(250, 34, "WAVES"); s.step(452, 34, "× MOVEMENT"); s.step(624, 34, "MOVES")
 s.pill(84, 190, "Clock", LFO, 96); s.text(84, 162, "SELECT: rate", 13, MUTED, "middle")
 s.pill(250, 140, "LFO I"); s.text(250, 176, "OCT− shape", 13, MUTED, "middle")
@@ -177,17 +179,6 @@ def speed(s, x, y):
     s.text(x + 112, y + 218, "KNOB 2: which LFO, I, II or both", 13, MUTED, "middle")
 
 
-def delay(s, x, y):
-    s.step(x + 112, y + 24, "DELAY MOD")
-    s.pill(x + 112, y + 64, "LFO I · II", LFO, 110)
-    s.arrow(f"M{x + 112} {y + 81} V{y + 96}", end=False)
-    s.key(x + 112, y + 110, "D#5")
-    s.arrow(f"M{x + 112} {y + 124} V{y + 137}")
-    s.text(x + 112, y + 160, "Delay time", 16, PALE, "middle", 600)
-    s.text(x + 112, y + 200, "KNOB 3: how far, ±25%", 13, MUTED, "middle")
-    s.text(x + 112, y + 218, "× Movement; heard with delay mix", 13, MUTED, "middle")
-
-
 def cross(s, x, y):
     s.step(x + 112, y + 24, "CROSS-MOD · NOT THE LFO")
     s.pill(x + 56, y + 64, "I", D1, 64); s.pill(x + 168, y + 64, "II", D2, 64)
@@ -199,22 +190,51 @@ def cross(s, x, y):
     s.text(x + 112, y + 210, "KNOB 4: how deep", 13, MUTED, "middle")
 
 
-s = Svg("lfo-mods", 760, 240, "Mods' three knobs: Speed mod, Delay mod and Cross-mod.")
-for i, f in enumerate((speed, delay, cross)):
-    s.box(16 + i * 248, 10, 232, 220, dash=(f is cross))
-    f(s, 20 + i * 248, 4)
+s = Svg("lfo-mods", 760, 240, "Mods' two things: Speed mod and Cross-mod.")
+for i, f in enumerate((speed, cross)):              # the two in the middle, as wide as the other drawings
+    s.box(140 + i * 248, 10, 232, 220, dash=(f is cross))
+    f(s, 144 + i * 248, 4)
 s.save()
 
-s = Svg("lfo-mods-tall", 360, 720, "Mods' three pieces, top to bottom (the phone's lfo-mods.svg).")
-for i, f in enumerate((speed, delay, cross)):
+s = Svg("lfo-mods-tall", 360, 484, "Mods' two things, top to bottom (the phone's lfo-mods.svg).")
+for i, f in enumerate((speed, cross)):
     s.box(16, 10 + i * 236, 328, 222, dash=(f is cross))
     f(s, 68, 6 + i * 236)
 s.save()
+
+
+# ---- 3b. FX LFO: the LFO on the effects, a depth each --------------------------------------------------------------
+FX = [("Delay time", "KNOB 1 Time · ±25%"), ("Repeats", "KNOB 2 Repeat · ±85"), ("Reverb mix", "KNOB 3 Mix · dry to all wet"),
+      ("Damp", "KNOB 4 Damp · ±100")]
+
+s = Svg("lfo-fx", 760, 220, "FX LFO: LFO I, II or both (D#5), scaled by Movement, on the delay's time and repeats and the reverb's mix and Damp.")
+s.step(80, 34, "WAVES"); s.step(200, 34, "WHICH LFO"); s.step(380, 34, "× MOVEMENT"); s.step(560, 34, "MOVES")
+s.pill(80, 116, "LFO I · II", LFO, 110)
+s.arrow("M135 116 H170", end=False); s.key(200, 116, "D#5"); s.text(200, 152, "I, II or both", 13, MUTED, "middle")
+s.arrow("M228 116 H358"); s.times(380, 116); s.text(380, 152, "Movement", 13, MUTED, "middle"); s.text(380, 168, "ALGORITHM", 11, MUTED, "middle", mono=True)
+for i, (name, what) in enumerate(FX):
+    y = 46 + i * 46
+    s.arrow(f"M398 116 C422 116 422 {y} 440 {y}", PALE)
+    s.text(450, y + 4, name, 15, PALE, weight=600)
+    s.text(450, y + 21, what, 12.5)
+s.save()
+
+s = Svg("lfo-fx-tall", 360, 470, "FX LFO, top to bottom (the phone's lfo-fx.svg).")
+s.pill(180, 34, "LFO I · II", LFO, 110)
+s.arrow("M180 51 V84", end=False); s.key(180, 98, "D#5"); s.text(214, 103, "I, II or both", 13)
+s.arrow("M180 112 V146"); s.times(180, 168); s.text(206, 173, "Movement (ALGORITHM)", 13)
+s.add(f'<path d="M180 186 V204 M24 204 H180 M24 204 V418" fill="none" stroke="{PALE}" stroke-width="2"/>')
+for i, (name, what) in enumerate(FX):
+    y = 238 + i * 60
+    s.arrow(f"M24 {y} H44", PALE)
+    s.text(52, y + 5, name, 15, PALE, weight=600)
+    s.text(52, y + 25, what, 12.5)
+s.save()
 # ---- 4. MIDI in: what arrives, and where it goes --------------------------------------------------------------------
-MIDI_ROWS = [("Notes, channel 1", "drone I's pitch", D1), ("Notes, channel 2", "drone II's pitch, or the interval", D2),
+MIDI_ROWS = [("Below the split", "drone I's pitch", D1), ("Split and up", "drone II's pitch, or the interval", D2),
              ("Clock", "Swell, LFO, delay, Wander, Scene time", LFO)]
 
-s = Svg("midi-in", 760, 210, "MIDI in: notes on channels 1 and 2 tune the drones; a clock, with Sync on, sets the time.")
+s = Svg("midi-in", 760, 210, "MIDI in: notes tune the drones, below the split note drone I, from it up drone II; a clock, with Sync on, sets the time.")
 s.pill(100, 105, "DAW, drum machine", PALE, 172); s.text(100, 141, "or a keyboard", 13, MUTED, "middle")
 s.key(254, 105, "USB · TRS", 96)
 s.step(254, 74, "IN")
@@ -224,7 +244,7 @@ for y, (what, to, col) in zip((50, 105, 160), MIDI_ROWS):
     dx = -26 if LANG == "ja" else 0               # Japanese: its short left labels make room for the longer right ones
     s.arrow(f"M{476 + dx} {y} H{500 + dx}", col)
     s.text(508 + dx, y + 5, to, 13.5, INK)
-s.text(350, y + 24, "Sync on (Setup 1, KNOB 4)", 12.5)
+s.text(350, y + 24, "Sync on (the MIDI page, GLO)", 12.5)
 s.save()
 
 s = Svg("midi-in-tall", 360, 420, "MIDI in, top to bottom (the phone's midi-in.svg).")
@@ -244,7 +264,7 @@ for y, (what, to, col) in zip((180, 260, 340), MIDI_ROWS):
     rows.append(line)
     for j, r in enumerate(rows):
         s.text(52, y + 26 + j * 17, r, 13.5, INK)
-s.text(52, 404, "Sync on (Setup 1, KNOB 4)", 12.5)
+s.text(52, 404, "Sync on (the MIDI page, GLO)", 12.5)
 s.save()
 # ---- 5. Hearing your screen: the FM-1, a web page, a voice ---------------------------------------------------------
 s = Svg("reader", 760, 180, "The screen reader: the FM-1 over USB to the Screen Reader page, which speaks or hands the words on.")

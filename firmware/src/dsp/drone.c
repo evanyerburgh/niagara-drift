@@ -13,7 +13,7 @@
  * flash chip through a small cache, and a loop bigger than the cache keeps waiting for the flash. The drones' loop
  * (render_group) and the effects' (fx_run, drone_fx.c) are copied to RAM at power-on (section .app_ram, in the RAM
  * code region beside the flash driver: app.ld) and run there: the same code, the same samples, less time. Measured on
- * the FM-1 with a heavy sound (Thomas Loop's, 2026-11-17), the drones' loop alone: 83-88 % average and blocks to 94 %
+ * the FM-1 with a heavy sound (a player's, 2026-11-17), the drones' loop alone: 83-88 % average and blocks to 94 %
  * became 74-78 % and 85 %. The build sets OM_RAM_CODE=1; OM_RAM_CODE=0 ./build.sh leaves both in the flash (to
  * compare); the host and the emulator have no such section. */
 #ifndef OM_RAM_CODE
@@ -26,11 +26,14 @@
 #define DR_FAR(fn) fn##_far                    /* a call from RAM to a function left in the flash: through a pointer
                                                 * (once a block, never a sample) */
 #define DR_FAR_FN(ret, fn, args) static ret (*volatile const fn##_far) args = fn;
+#define DR_RAM_DATA __attribute__((section(".data")))   /* a table read every sample, in RAM, not the flash: a const
+                                                         * static stays in .rodata unless placed (2026-11-24) */
 #else
 #define DR_RAM_CODE
 #define DR_INL
 #define DR_FAR(fn) fn
 #define DR_FAR_FN(ret, fn, args)
+#define DR_RAM_DATA
 #endif
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
@@ -47,14 +50,14 @@ static const char *const INTERVAL_NAME[DR_NINTERVALS] = {"-Oct", "-5th", "-5th j
 
 /* ------------------------------------------------------------ parameters --- */
 #define VOICE_PARAMS(pitch, wave, ival, mix, cut, level, olfo, flfo, fdep)                                           \
-    {"Pitch", DR_PITCH_LO, DR_PITCH_HI, pitch}, {"X-Wave", 0, 100, wave}, {"Width", 0, 100, 30},               \
+    {"Pitch", DR_PITCH_LO, DR_PITCH_HI, pitch}, {"Wave", 0, 100, wave}, {"Width", 0, 100, 30},               \
         {"Interval", 0, DR_NINTERVALS - 1, ival}, {"Detune", 0, 100, 12}, {"Osc/Sub", 0, 100, mix},            \
         {"Sub oct", 1, 6, 1}, {"Cutoff", 0, 1000, cut}, {"Reso", 0, 1000, 250}, {"Mode", DR_LP, DR_HP, DR_LP},    \
         {"Drive", 0, 100, 20}, {"Level", 0, 100, level}, {"Partner", 0, 1, 1},                                 \
         {"Osc LFO", DR_LFO_OFF, DR_LFO_BOTH, olfo}, {"Osc depth", -100, 100, 0},                                \
         {"Osc LFO to", DR_TO_PITCH, DR_TO_XWAVE, DR_TO_PITCH}, {"Filter LFO", DR_LFO_OFF, DR_LFO_BOTH, flfo},     \
         {"Filt depth", -100, 100, fdep}, {"Filt LFO to", DR_TO_CUTOFF, DR_TO_RESO, DR_TO_CUTOFF},           \
-        {"Noise", 0, 100, 0}, {"Color", 0, 100, 100}
+        {"Noise", 0, 200, 0}, {"Color", 0, 100, 100}
 
 /* THE STARTING SOUND (2026-10-17, Evan: Lyra-like; measured against two Lyra-8 recordings: changes mostly slower
  * than one every two seconds, ~16 dB of slow loudness swell, ~1.6 octaves of brightness): each voice's LFO taps
@@ -87,6 +90,18 @@ static const dr_param_t PARAMS[DR_NPARAMS] = {
     {"Sub wave", 0, DR_NSUBW - 1, DR_SUBW_SQUARE}, {"Sub wave", 0, DR_NSUBW - 1, DR_SUBW_SQUARE},
     {"Tuning", 0, DR_NTUNING - 1, DR_TUN_12},
     {"Sync", 0, 1, 1},
+    {"Mix", 0, 100, 0}, {"Chord", 0, 100, 25}, {"Tone", 0, 100, 50}, {"Length", 0, 100, 70}, {"Hollow", 0, 100, 60},
+    {"Engine", 0, DR_NENG - 1, 0}, {"Engine", 0, DR_NENG - 1, 0}, {"Harmonics", 0, 100, 50}, {"Harmonics", 0, 100, 50},
+    {"Source", 0, DR_NNZ - 1, DR_NZ_OURS}, {"Source", 0, DR_NNZ - 1, DR_NZ_OURS},   /* each drone's noise source (0.4) */
+    {"Reso", 0, 100, 40}, {"Reso", 0, 100, 40}, {"Density", 0, 100, 68}, {"Density", 0, 100, 68},
+    {"Octave", 0, 3, 1}, {"Octave", 0, 3, 1}, {"Clock", 0, 100, 80}, {"Clock", 0, 100, 80},
+    {"Filter", 0, 100, 50}, {"Filter", 0, 100, 50}, {"Ring", 0, 100, 20}, {"Ring", 0, 100, 20},
+    {"Scatter", 0, 100, 30}, {"Scatter", 0, 100, 30},
+    {"Channel", 1, 16, 1}, {"Notes", DR_MIDI_OFF, DR_MIDI_MULTI, DR_MIDI_SPLIT},   /* MIDI in's notes (0.4): a new FM-1
+                                                                                 * Split on 1; saves before, Multi 1-2 */
+    {"Split at", 24, 108, 60},                                                   /* the split note, C4 to start */
+    {"Rev mix mod", -100, 100, 0}, {"Rev tone mod", -100, 100, 0}, {"Repeats mod", -100, 100, 0},   /* the effects LFO */
+    {"Noise send", -100, 100, 85}, {"Noise send", -100, 100, -85},   /* each drone's noise send (0.4), as its cutoff send */
 };
 const char *const DR_REV_NAME[DR_NREV] = {"Room", "Hall", "Cathedral", "Chorus hall", "Shimmer"};
 const char *const DR_DIV_NAME[DR_NDIV] = {"32 bars", "16 bars", "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4"};
@@ -120,6 +135,9 @@ static float ext_beats(void)
 }
 const char *const DR_ROUTE_NAME[DR_NROUTE] = {"Both", "Echoes", "Drones"};
 const char *const DR_SUBW_NAME[DR_NSUBW] = {"Square", "Sine", "Triangle", "Saw"};
+const char *const DR_NZ_NAME[DR_NNZ] = {"White-pink", "Filtered", "Particle"};
+const char *const DR_ENG_NAME[DR_NENG] = {"Wave", "Additive", "Str mach", "Analog", "Swarm", "Wavetable",
+                                          "Formant"};
 const char *const DR_TUNING_NAME[DR_NTUNING] = {"12-tone", "Quarter", "19-tone", "31-tone", "53-tone", "Just", "Harmonics",
                                                 "LMY", "Harrison", "Shruti", "Partch"};
 /* THE TUNINGS' notes (the pitch knobs', Wander's and Chord's; Evan, 2026-10-30): equal ones by their size; the rest
@@ -459,7 +477,7 @@ void dr_param_text(int i, int v, char *b)
     else if (gp == GP_FLFO_DEST)
         copy_s(b, v ? "Reso" : "Cutoff");
     else if (gp == GP_OLFO_DEST)
-        copy_s(b, v ? "X-Wave" : "Pitch");
+        copy_s(b, v ? "Wave" : "Pitch");
     else if (i == P_LFO_W1)
         copy_s(b, DR_LFO_W1_NAME[(unsigned)v < DR_LFO_NSHAPES ? v : 0]);
     else if (i == P_LFO_W2)
@@ -493,10 +511,24 @@ void dr_param_text(int i, int v, char *b)
         copy_s(b, DR_ROUTE_NAME[(unsigned)v < DR_NROUTE ? v : 0]);
     else if (i == P_SUBW_0 || i == P_SUBW_1)
         copy_s(b, DR_SUBW_NAME[(unsigned)v < DR_NSUBW ? v : 0]);
+    else if (i == P_PL_ENG_0 || i == P_PL_ENG_1)
+        copy_s(b, DR_ENG_NAME[(unsigned)v < DR_NENG ? v : 0]);
+    else if (i == P_NZ_SRC_0 || i == P_NZ_SRC_1)
+        copy_s(b, DR_NZ_NAME[(unsigned)v < DR_NNZ ? v : 0]);
     else if (i == P_TUNING)
         copy_s(b, DR_TUNING_NAME[(unsigned)v < DR_NTUNING ? v : 0]);
     else if (i == P_CLK_SYNC)
         copy_s(b, v ? "On" : "Off");
+    else if (i == P_MIDI_MODE)                /* "Off", "Split", "Multi" */
+        copy_s(b, v == DR_MIDI_MULTI ? "Multi" : v == DR_MIDI_SPLIT ? "Split" : "Off");
+    else if (i == P_MIDI_SPLIT) {             /* a MIDI note by name: "C4" (60), "F#2" */
+        static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+        copy_s(b, NN[(unsigned)v % 12u]);
+        while (*b)
+            b++;
+        *b++ = (char)('0' + (v / 12 - 1));
+        *b = 0;
+    }
     else if (i == P_TUNE) {                   /* A in Hz: "432Hz", "432.5Hz" */
         const int d = 4400 + v;
         itoa_s(d / 10, b);
@@ -650,18 +682,22 @@ void dr_param_text(int i, int v, char *b)
     } else if (gp == GP_SUBOCT)
         copy_s(b, v == 6 ? "-4 oct" : v == 5 ? "-3 oct" : v == 4 ? "1/5" : v == 3 ? "1/3" : v == 2 ? "-2 oct" : "-1 oct");
     else {
-        if ((i == P_PLINK_OFF || i == P_DLY_LFO_DEPTH || i == P_LFO_RMOD || gp == GP_OLFO_DEPTH || gp == GP_FLFO_DEPTH) && v > 0)
+        if ((i == P_PLINK_OFF || i == P_DLY_LFO_DEPTH || i == P_LFO_RMOD || gp == GP_OLFO_DEPTH || gp == GP_FLFO_DEPTH ||
+             i == P_FXL_REVMIX || i == P_FXL_REVTONE || i == P_FXL_REPEATS || i == P_NZ_LFO_0 || i == P_NZ_LFO_1) && v > 0)
             *b++ = '+';
         itoa_s(v, b);
     }
 }
 
 /* -------------------------------------------------------------- commands --- */
-enum { C_SET, C_PLAY, C_VOICE, C_PANIC, C_SLIDE, C_LFO_RESET, C_PSLIDE, C_SEED, C_DUCK, C_GEST };
+enum { C_SET, C_PLAY, C_VOICE, C_PANIC, C_SLIDE, C_LFO_RESET, C_PSLIDE, C_SEED, C_DUCK, C_GEST, C_SWF, C_IVB };
 /* a load (boot, project_apply) posts every value at once, before the render drains any: the queue holds
  * them all (at 64 the last values of a saved sound were dropped at start-up, the macros among them) */
-#define QN 128u
-typedef char qn_holds_a_load[DR_NPARAMS + 16 <= QN ? 1 : -1];
+#define QN 256u                                   /* (160 until 0.4's effects LFO target: a power-on's burst, every
+                                                   * value and the drones' cutoffs and levels again, reached 161 with 140
+                                                   * values, and drone II's level was dropped: the first sound after a
+                                                   * power-on wasn't the one saved) */
+typedef char qn_holds_a_load[DR_NPARAMS + 64 <= QN ? 1 : -1];
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
 static void post(uint32_t c, int a, int b)
@@ -683,9 +719,17 @@ void dr_pslide(int param, int ms) { post(C_PSLIDE, param, ms); }
 void dr_lfo_reset(void) { post(C_LFO_RESET, 0, 0); }
 void dr_seed(uint32_t s) { post(C_SEED, (int)(s >> 16 & 0xFFu), (int)(s & 0xFFFFu)); }
 void dr_gesture(int g, int amt) { post(C_GEST, g, amt); }
+void dr_switch_fade(float s) { post(C_SWF, 0, (int)fm_minf(s * 100.0f + 0.5f, 32767.0f)); }
+void dr_iv_blend(int g, int from, int to, float x)
+{
+    post(C_IVB, (g & 1) | (to & 31) << 1, x < 0.0f ? -1 : (from & 31) << 10 | (int)(fm_minf(x, 1.0f) * 1000.0f + 0.5f));
+}
 
 /* ----------------------------------------------------------------- state --- */
 volatile float dr_level[DR_NGROUPS];
+static float morph_t = 2.0f;                     /* this block's switch time, s (morph_s, dr_render) */
+static float swf_s;                              /* a scene's switch time, s (dr_switch_fade) ... */
+static uint32_t swf_left;                        /* ... for this many samples more (each glide's frame renews it) */
 volatile float dr_fade;
 volatile float dr_duck_level = 1.0f;
 volatile float dr_tail;
@@ -738,6 +782,9 @@ typedef struct {
     int ovon;
     float ivs;                                    /* the partner's interval on the Tuning, gliding (dr_partner_semi) */
     int ivi;                                      /* ... the interval it's for (-1: none yet) */
+    int ivb_from, ivb_to;                         /* a scene on its way between two intervals (dr_iv_blend) ... */
+    float ivb_x;                                  /* ... this far, 0..1 (-1: none): the partner slides there in pitch */
+    int ivb_tail;                                 /* ... ended: the rest of the way slid, not snapped */
     float sg, sdiv;                               /* the sub's swap: its gain (down, swap, up), the octave */
     uint8_t sw;                                   /* ... and its wave (P_SUBW_*, swapped as the octave is) */
     float sy;                                     /* hard sync's swap (drone II): its gain */
@@ -748,6 +795,8 @@ typedef struct {
     uint32_t ns;                                  /* ... its noise */
     uint32_t nn;                                  /* NOISE: its generator */
     float nz[NZ_N], nh;                           /* ... its colour's shelves, its low cut */
+    float ne[NZ_N], neh;                          /* ... the same for an engine's noise alone, while it fades with ours */
+    uint8_t nef;                                  /* ... that fade ran last tick */
     float nc;                                     /* ... its colour, 0 white .. 1 pink (the switch, crossfading) */
     float fbh;                                    /* FEEDBACK: its low cut's state */
     float fbe, fsh, fsc, fse;                     /* SING: the loop's level (~3 Hz); SNARL: its lows' state (~10 Hz), the
@@ -883,6 +932,30 @@ static float hpc[2][2], hpc_x;
 static float pfs[DR_NPARAMS], pfstep[DR_NPARAMS];        /* the value now; its step a sample */
 static uint16_t pslide_ms[DR_NPARAMS];
 static grp_t grp[DR_NGROUPS];
+
+/* the partner's interval now, semitones (render_group, once a block; in the flash: the RAM code is full). On a Tuning
+ * the interval follows the drone's note (dr_partner_semi): when the drone's pitch moves under it, it glides there (~20
+ * ms) as the pitch does, no step; a new interval switches at once, as it always has (and on 12-tone and Quarter it
+ * never moves). A scene on its way slides between its two intervals in pitch (0.4: it stepped through every interval
+ * between them, heard as notes), over ~0.25 s, so a Tuning switched under it slides too */
+static float partner_glide(int g, int iv, uint32_t n)
+{
+    grp_t *v = &grp[g];
+    float it = dr_partner_semi(g, iv);
+    if (v->ivb_x >= 0.0f) {
+        const float f = dr_partner_semi(g, v->ivb_from);
+        it = f + (dr_partner_semi(g, v->ivb_to) - f) * v->ivb_x;
+    }
+    if ((v->ivi != iv && v->ivb_x < 0.0f && !v->ivb_tail) || fm_fabsf(it - v->ivs) < 1e-4f) {
+        v->ivs = it;
+        v->ivb_tail = 0;
+    } else
+        v->ivs += (it - v->ivs) * fm_minf((float)n * (v->ivb_x >= 0.0f || v->ivb_tail ? 1.0f / (0.25f * DR_SR)
+                                                                                    : 1.0f / (0.02f * DR_SR)), 1.0f);
+    v->ivi = iv;
+    return v->ovon ? v->ov : v->ivs;
+}
+DR_FAR_FN(float, partner_glide, (int, int, uint32_t))
 static float fade, fade_target;
 volatile float dr_lfo[2];
 volatile float dr_pulse = 1.0f;
@@ -931,6 +1004,7 @@ static float fade_rate(void)                      /* per sample: 0.05 s * 1200^(
 
 static void fx_clear(void);                      /* drone_fx.c, included below */
 static void macro_reset(void);                   /* the macros' moves at rest (below) */
+static void st_init(void);                       /* the strings (drone_strings.c, included below) */
 
 void dr_init(void)
 {
@@ -961,6 +1035,7 @@ void dr_init(void)
     }
     fade = fade_target = 0.0f;
     dr_fade = 0.0f;
+    st_init();
     rng = 0x12345678u;                           /* the random ones from the same start: every init sounds the same */
     lfo_seed = 0x9E3779B9u;
     lfo_ph = lfo_s[0] = lfo_s[1] = 0.0f;
@@ -1192,7 +1267,12 @@ int dr_wander_degs(float *deg) { return wander_degs(deg); }
 static void wander_run(uint32_t n)
 {
     float a = (float)base[P_WANDER] * 0.01f, gs;
-    if (a > 0.0f && base[P_WANDER] > wand_v && wand_n > n) {   /* turned up: no waiting out the slower gap drawn
+    if (a > 0.0f && wand_v == 0) {               /* from off: wait a gap before the first note (Evan, 2026-11-18:
+                                                  * turned on, it played one at once) */
+        float lo, hi;
+        wander_gap(base[P_WANDER], &lo, &hi);
+        wand_n = (uint32_t)((lo + (hi - lo) * mac_rand()) * DR_SR);
+    } else if (a > 0.0f && base[P_WANDER] > wand_v && wand_n > n) {   /* turned up: no waiting out the slower gap drawn
                                                                 * before (QA 2026-10-20: 26 s from off to 100) */
         float lo, hi;
         wander_gap(base[P_WANDER], &lo, &hi);
@@ -1364,6 +1444,8 @@ static void macro_apply(uint32_t n)              /* the offsets again, n samples
         wander_run(n);
         pm[1] += wand_st;
         mv_moving = 1;
+    } else {
+        wand_v = 0;                              /* off and home: the next turn on starts from off */
     }
     mac_p[0] = pm[0];
     mac_p[1] = pm[1];
@@ -1434,6 +1516,15 @@ static void drain(void)
                     pfstep[a] = fm_maxf(fm_fabsf((float)par[a] - pfs[a]) * 1000.0f / (ms * DR_SR), 1e-7f);
                     pslide_ms[a] = 0;
                 }
+                if (a < P_XMOD && a % GP_N == GP_INTERVAL) {   /* an interval set: a scene's slide of it ends there */
+                    grp_t *v = &grp[a / GP_N];
+                    if (v->ivb_x >= 0.0f) {
+                        v->ivi = base[a];      /* (no snap: the rest of the way slides) */
+                        v->ivb_tail = 1;
+                    } else
+                        v->ivb_tail = 0;       /* a knob's turn: at once, as always */
+                    v->ivb_x = -1.0f;
+                }
                 if (a < P_XMOD && a % GP_N == GP_PITCH) {   /* a pitch: a slide asked for (the Glide after it) */
                     grp_t *v = &grp[a / GP_N];
                     float d = fm_fabsf((float)par[a] * 0.01f - v->st);
@@ -1464,6 +1555,22 @@ static void drain(void)
             if (a < DR_NPARAMS)
                 pslide_ms[a] = (uint16_t)(b < 1 ? 1 : b > 30000 ? 30000 : b);
             break;
+        case C_SWF:                              /* a scene gliding: its switches over this, s / 100, a fade's time on */
+            swf_s = (float)(b < 0 ? 0 : b) * 0.01f;
+            swf_left = (uint32_t)(swf_s * DR_SR);
+            break;
+        case C_IVB: {
+            grp_t *v = &grp[a & 1];
+            const int to = a >> 1, from = b >> 10 & 31;
+            v->ivb_to = to < DR_NINTERVALS ? to : DR_IV_UNISON;
+            v->ivb_from = from < DR_NINTERVALS ? from : DR_IV_UNISON;
+            if (b < 0) {
+                v->ivb_tail = v->ivb_x >= 0.0f;
+                v->ivb_x = -1.0f;
+            } else
+                v->ivb_x = fm_minf((float)(b & 1023) * 0.001f, 1.0f);
+            break;
+        }
         case C_SLIDE:
             if (a < DR_NGROUPS)
                 grp[a].slide_ms = (uint16_t)(b < 1 ? 1 : b > 30000 ? 30000 : b);
@@ -1600,6 +1707,9 @@ static float mixl[BLK], mixr[BLK];
 
 /* ------------------------------------------------------------ the LFO --- */
 static float lfo_tick[2][BLK / CR + 1];          /* each tap's value at each control tick of the block */
+/* ... and each tap a quarter cycle on, for an engine's second knob (0.4, row 30(b): the LFO on "wave" moves an engine's
+ * knob 1 and, a quarter cycle on, its knob 2, so the two circle; Evan, 2026-11-29, picked from three renders) */
+static float lfo_sq[2];                           /* (the engines read their knobs once a block: worked out once a block) */
 /* what drone I leaves for drone II each block: its sound, its oscillator's restarts, its pitch a tick */
 static float xbuf[BLK], ptick[BLK / CR + 1];
 static float ybuf[BLK];                           /* drone II's sound, for drone I's cross-FM in the next block */
@@ -1732,6 +1842,17 @@ float dr_lfo_rmod_k(float rm, int src, int w1, int w2)
     return rm != 0.0f ? rmod_k(rm, src, w, 1) : 1.0f;
 }
 
+/* a tap's shape a quarter cycle on (an engine's second knob). Random can't look ahead (the next level isn't drawn yet),
+ * so it looks a quarter back instead, from the cycle before where it must: the same circling, the other way round */
+static float lfo_quarter(int tap, int shape, float ph)
+{
+    if (shape == DR_LFO_RANDOM) {
+        const float f = fr(ph);
+        return f >= 0.25f ? rnd_shape(tap, 1, f - 0.25f) : rnd_shape(tap, 0, f + 0.75f);
+    }
+    return lfo_shape(tap, shape, ph + 0.25f);
+}
+
 /* the LFO for the n frames ahead, one value a control tick; a light slew (~0.7 ms) so its squares
  * don't click */
 static void lfo_run(uint32_t n)
@@ -1750,6 +1871,9 @@ static void lfo_run(uint32_t n)
     const int rsrc = par[P_LFO_RMOD_SRC];
     const float rk = rm != 0.0f ? rmod_k(rm, rsrc, lfo_wc, 0) : 1.0f;
     uint32_t t, nt = (n + CR - 1u) / CR;
+    /* the quarter-cycle taps only while a drone's oscillator LFO goes (or glides) to "wave": none else reads them */
+    const int qon = grp[0].dw[0] > 0.0f || grp[1].dw[0] > 0.0f || par[DR_GP(0, GP_OLFO_DEST)] == DR_TO_XWAVE ||
+                    par[DR_GP(1, GP_OLFO_DEST)] == DR_TO_XWAVE;
     int i;
     for (i = 0; i < 2; i++)                      /* a new shape (PRESETS / ALGORITHM): from the old one, over the */
         if (w[i] != lfo_wc[i]) {                 /* Morph, as a switch (it jumped: 2.4 semitones at depth 30) */
@@ -1796,6 +1920,15 @@ static void lfo_run(uint32_t n)
         lfo_q += (uint32_t)(int32_t)(0.005f * e * 4294967296.0f);
         lfo_ph = (float)(lfo_q >> 8) * (1.0f / 16777216.0f);
     }
+    if (qon)                                     /* the quarter-cycle taps, once a block (all the engines read) */
+        for (i = 0; i < 2; i++) {
+            float aq = lfo_quarter(i, lfo_wc[i], lfo_ph);
+            if (lfo_wx[i] < 1.0f) {
+                float bq = lfo_quarter(i, lfo_wp[i], lfo_ph);
+                aq = bq + (aq - bq) * lfo_wx[i];
+            }
+            lfo_sq[i] = aq;
+        }
     dr_lfo[0] = lfo_s[0];
     dr_lfo[1] = lfo_s[1];
     dr_lfo_ph = lfo_ph;
@@ -1822,6 +1955,20 @@ static float depth_amt(int d)
 }
 
 #include "drone_fx.c"                    /* the effects: they use the LFO, sat() and depth_amt() above */
+/* THE ROOT the strings ring on (Evan, 2026-11-23: "fix the strings gap"): drone I's pitch; once drone I has faded under
+ * half (HOME + PLAY, a scene), drone II's main pitch, Wander left out (Evan: "hold the main pitch"), gliding over a
+ * second; back the same way when drone I returns; with both out, where it was */
+static float root_h;                         /* 0 drone I .. 1 drone II */
+static void root_run(uint32_t n)
+{
+    const float to = grp[0].gf >= 0.5f ? 0.0f : grp[1].gf >= 0.5f ? 1.0f : root_h, s = (float)n * (1.0f / DR_SR);
+    root_h = to > root_h ? fm_minf(root_h + s, to) : fm_maxf(root_h - s, to);
+}
+float dr_root_note(void) { return grp[0].ps2 + (grp[1].ps2 - grp[0].ps2) * root_h; }
+
+static float mw_now(int g);                      /* an engine's second knob as heard (after route_n, below) */
+#include "drone_plaits.c"                /* the drones' engines (Plaits'): on the second core beside the strings */
+#include "drone_strings.c"               /* the strings: the second core's job */
 
 /* the X-WAVE: wave wi blended with the next by wf (0..1) */
 static inline float xosc(int wi, float wf, float ph, float dt, float pw)
@@ -1837,7 +1984,10 @@ static inline float xosc(int wi, float wf, float ph, float dt, float pw)
  * The filter mode crossfades, the partner and cross-mod fade, the pulse deepens or eases out, an LFO route
  * crossfades from its old wave to its new one, a destination from one to the other; the sub's octave and
  * hard sync, which can't blend, dip out and come back changed. Stopped, all of it is where it's set. */
-static float morph_s(void) { return dr_time_s(P_MORPH, par[P_MORPH]); }    /* 30 s at 100 */
+/* ... and in a scene's glide over the longer of the Morph and a third of the Scene time (dr_switch_fade), so its
+ * switches never snap at a short Morph (Evan, 2026-11-26: P1 to P6 at Morph 0, "suddenly louder ... something dropping
+ * out"); the Morph still sets how fast a key or button switches. Worked out once a block (dr_render) */
+static float morph_s(void) { return morph_t; }   /* 30 s at 100 */
 static inline float toward(float x, float t, float step)
 {
     return x < t ? fm_minf(x + step, t) : fm_maxf(x - step, t);
@@ -1860,6 +2010,8 @@ static void morph_snap(int g)                    /* all of a drone's switches wh
     v->ov = 0.0f;
     v->ig = 1.0f;
     v->ivi = -1;
+    v->ivb_x = -1.0f;
+    v->ivb_tail = 0;
     v->nc = (float)p[GP_NCOLOR] * 0.01f;
     v->sg = 1.0f;
     v->sdiv = sub_div(p[GP_SUBOCT]);
@@ -1946,6 +2098,49 @@ static inline float lfo_fit(float b, float o, float s)
         return fm_clampf(fm_clampf(b, s, 1.0f - s) + o, 0.0f, 1.0f);
     return fm_clampf(0.5f + o * (0.5f / s), 0.0f, 1.0f);   /* wider than the range: fills it */
 }
+/* the filter LFO on the resonance moves it by how much it rings (row 30(b)(ii); Evan, 2026-11-29: "moving the resonance
+ * doesn't change the sound much"): the ring's height 1/k (k = 2 - 2.1 r) is nearly all in the knob's top fifth, so a
+ * sweep in the knob's units sat where nothing rings. In u the peak rises evenly, -6 dB at 0 to +26 dB (k 0.05) at 0.9,
+ * then on to the top (self-oscillation) in a straight line; the knob itself is unchanged */
+#define RW_KA 0.05f
+#define RW_RA ((2.0f - RW_KA) * (1.0f / 2.1f))
+#define RW_L 5.321928f                                  /* log2(2 / RW_KA) */
+static inline float rw_u(float r)
+{
+    const float k = 2.0f - 2.1f * r;
+    return k >= RW_KA ? 0.9f * fm_log2f(2.0f / k) * (1.0f / RW_L) : 0.9f + 0.1f * (r - RW_RA) * (1.0f / (1.0f - RW_RA));
+}
+static inline float rw_r(float u)
+{
+    return u <= 0.9f ? (2.0f - 2.0f * fm_exp2f(-u * (RW_L / 0.9f))) * (1.0f / 2.1f)
+                     : RW_RA + (u - 0.9f) * 10.0f * (1.0f - RW_RA);
+}
+/* the resonance with its LFO, as heard: r0 the knob, o and s as lfo_fit's, in rw_u's terms. Left in the flash and called
+ * through a pointer only while the filter LFO goes to the resonance (in render_group's RAM code it overflowed .ram_text) */
+static float reso_lfo(float r0, float o, float s)
+{
+    return rw_r(lfo_fit(rw_u(r0), o, s));
+}
+DR_FAR_FN(float, reso_lfo, (float, float, float))
+/* an engine's second knob (Width on the Osc page: Morph) as heard, its oscillator LFO a quarter cycle on (row 30(b): the
+ * two knobs circle), as render_group works out X-Wave; the engines read their knobs once a block (Plaits glides them
+ * across it), so it's worked out once a block, from the quarter taps lfo_run left (lfo_sq) and the route's switches */
+static inline float lfo_atq(int tap)
+{
+    return tap == DR_LFO_BOTH ? lfo_sq[0] + lfo_sq[1] : tap ? lfo_sq[tap - 1] : 0.0f;
+}
+static float mw_now(int g)
+{
+    const grp_t *v = &grp[g];
+    const float *pv = &pfs[DR_GP(g, 0)];
+    if (!(v->dw[0] > 0.0f))
+        return lfo_fit(pv[GP_WIDTH] * 0.01f, 0.0f, 0.0f);   /* (Width alone, exactly) */
+    const float mv = pfs[P_MOVE] * 0.02f;
+    const float oamt = depth_amtf(pv[GP_OLFO_DEPTH]) * mv, xwamt = 0.5f * oamt;
+    const float b = lfo_atq(v->rt[0]);
+    const float omq = (v->rw[0] >= 1.0f ? b : lfo_atq(v->rp[0]) + (b - lfo_atq(v->rp[0])) * v->rw[0]) * oamt;
+    return lfo_fit(pv[GP_WIDTH] * 0.01f, 0.5f * v->dw[0] * omq, v->dw[0] * fm_fabsf(xwamt) * route_n(v, 0));
+}
 static inline float route_at(const grp_t *v, int i, uint32_t t)
 {
     float b = lfo_at(v->rt[i], t);
@@ -1957,14 +2152,45 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
     grp_t *v = &grp[g];
     const int16_t *p = &par[DR_GP(g, 0)];
     const float *pv = &pfs[DR_GP(g, 0)];          /* the continuous settings, as they glide */
+    /* THE ENGINES (drone_plaits.c): the engine's samples the earlier jobs made, in place of the oscillators */
+    /* pl_ok: this block's engine samples are there. By design they always are while an engine sounds: each block's
+     * job renders one block ahead into a two-block ring, read here a block later; the only gaps (no second core to
+     * hand the job to, or it retired) go through pl_off, which returns the drone to Wave at once and on purpose (the
+     * review of #130 asked) */
+    const int pl_ok = pl_fill[g] >= n;
+#if OM_PLAITS
+    const int16_t *plr = pl_ring[g];
+    const uint32_t plp = pl_r[g];
+    const float plt = pl_sel(g) && pl_ok ? 1.0f : 0.0f, pls = pl_fs[g], plg = PL_GMAX / 32768.0f;
+#endif
+    float plx = pl_ok ? pl_x[g] : 0.0f, pln = pl_note[g];
+#if OM_PLAITS
+    /* THE DRONE'S NOISE SOURCE (drone_plaits.c, slot 2 + g): its samples in place of our random numbers as far as nza
+     * (a step a block: the RAM code's room) */
+    const int nz_ok = pl_fill[2 + g] >= n;
+    const int16_t *nzr = pl_ring[2 + g];
+    const uint32_t nzp = pl_r[2 + g];
+    const float nza = nz_ok ? pl_nzx1[g] : 0.0f, nzw = pl_nzw;
+#endif
     const float pw = 0.5f - 0.45f * pv[GP_WIDTH] * 0.01f;
     /* OSC MIX: an equal-power crossfade from the oscillators (main + partner) to the sub */
     const float mix = pv[GP_MIX] * 0.01f;
-    const float omix = fm_sqrtf(1.0f - mix), sub = 0.8f * fm_sqrtf(mix);
+    /* NOISE ONLY (0.4, Evan, 2026-11-22: "the possibility of turning off a drone and just playing the noise"): past
+     * 100 the Noise knob fades the drone's oscillators, partner and sub (and an engine) out, to its noise alone at 200;
+     * a block's gain, squared over the turn (half way, -12 dB) */
+    const float nof = fm_clampf(2.0f - pv[GP_NOISE] * 0.01f, 0.0f, 1.0f), nog = nof * nof;
+    const float omix = fm_sqrtf(1.0f - mix) * nog, sub = 0.8f * fm_sqrtf(mix) * nog;
     /* NOISE: a level added to the oscillators, as a synth's mixer (they stay as they are): 100 is as loud as
      * they are, 50 -6 dB, 25 -12 (a straight level: heard all along the knob); its colour's shelves
      * (g) and the loudness made up for them. White from the generator is +-1, RMS 1/sqrt 3 */
-    const float nmix = pv[GP_NOISE] * 0.01f;
+#if OM_PLAITS
+    /* ... an engine source waking from Noise 0 (drone_plaits.c): silent until its first samples are there (ours in their
+     * place would be a burst of white noise on a quick turn), one or two blocks */
+    const float nmix = (nz_slept[g] || nz_wake[g]) && par[P_NZ_SRC_0 + g] != DR_NZ_OURS ? 0.0f
+                     : fm_minf(pv[GP_NOISE], 100.0f) * 0.01f;
+#else
+    const float nmix = fm_minf(pv[GP_NOISE], 100.0f) * 0.01f;
+#endif
     const float ncol = 0.5f * v->nc, nsh = fm_exp2f(-2.0f * ncol);
     const float namp = nmix * NZ_TOP * NZ_RMS * 1.7320508f * nz_gain(ncol) * (1.0f / 2147483648.0f);
     /* the LFO: how much each route moves (its waves and destinations crossfade on a switch: morph_tick) */
@@ -2041,18 +2267,7 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
     const int iv = (unsigned)p[GP_INTERVAL] < DR_NINTERVALS ? p[GP_INTERVAL] : DR_IV_UNISON;
     /* the partner's interval: tempered, or just (pure ratios, so a fifth or a third doesn't beat; Detune
      * still adds beating on purpose); on another Tuning, the Tuning's (dr_partner_semi) */
-    float ival;
-    {   /* on a Tuning the interval follows the drone's note (dr_partner_semi): when the drone's pitch moves under it, it
-         * glides there (~20 ms) as the pitch does, no step; a new interval switches at once, as it always has (and on
-         * 12-tone and Quarter it never moves) */
-        const float it = DR_FAR(dr_partner_semi)(g, iv);
-        if (v->ivi != iv || fm_fabsf(it - v->ivs) < 1e-4f)
-            v->ivs = it;
-        else
-            v->ivs += (it - v->ivs) * fm_minf((float)n * (1.0f / (0.02f * DR_SR)), 1.0f);
-        v->ivi = iv;
-        ival = v->ovon ? v->ov : v->ivs;
-    }
+    const float ival = DR_FAR(partner_glide)(g, iv, n);
     const float detune = pv[GP_DETUNE] * 0.003f;            /* semitones: 30 cents at 100 */
     /* Unison with no Detune is one fat oscillator: the partner is pulled into phase with the main (~25 ms),
      * so it can't sit half a cycle out and cancel it (it did: -20 dB, depending on what came before), and
@@ -2096,9 +2311,24 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         int wi, sync, sw = v->sw;
         float ic1 = v->ic1, ic2 = v->ic2, bc = v->bc, gf = v->gf, peak = v->peak, bk;
         float z0 = v->nz[0], z1 = v->nz[1], z2 = v->nz[2], z3 = v->nz[3], z4 = v->nz[4], z5 = v->nz[5], nh = v->nh;
-        uint32_t nn = v->nn;                    /* the noise's states, kept in registers through the tick */
+        uint32_t nn = v->nn;                    /* the noise's states */
+        float nzb[CR];
         uint32_t j, je = j0 + CR < n ? j0 + CR : n;
         int i;
+#if OM_PLAITS
+        /* a fade between our noise and an engine's (0 < nza < 1): the engine's samples coloured alone too (nze), so
+         * ours goes in before the drone's filter and the engine's after it, as each does alone (2026-12-01, the 0.4
+         * QA: the blend's share after the filter carried our white-pink unfiltered, a hiss mid-change); its states
+         * start from the blend's, which is the engine's at 1 and close at 0 */
+        const int nef = nmix > 0.0f && nza > 0.0f && nza < 1.0f;
+        float nze[CR], e0, e1, e2, e3, e4, e5, eh;
+        if (nef && !v->nef) {
+            for (i = 0; i < NZ_N; i++)
+                v->ne[i] = v->nz[i];
+            v->neh = v->nh;
+        }
+        e0 = v->ne[0], e1 = v->ne[1], e2 = v->ne[2], e3 = v->ne[3], e4 = v->ne[4], e5 = v->ne[5], eh = v->neh;
+#endif
         /* control rate: glide, drift, pitch, cutoff, fade. A knob's detents slide (dr_slide: a straight line at
          * the rate asked for), and the Glide follows the slide, so it smooths knob turns, scenes and the motion
          * loop as well as MIDI notes (the slide replaced it: knob turns arrived at once at any Glide) */
@@ -2173,7 +2403,10 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         om = route_at(v, 0, j0 / CR) * oamt;
         fl = route_at(v, 1, j0 / CR);
         fmod = (1.0f - v->dw[1]) * fl * famt * 5.0f;
-        r = lfo_fit(r0, v->dw[1] * fl * ramt, v->dw[1] * fm_fabsf(ramt) * route_n(v, 1));
+        if (v->dw[1] > 0.0f)                     /* moved by how much it rings (rw_u) */
+            r = DR_FAR(reso_lfo)(r0, v->dw[1] * fl * ramt, v->dw[1] * fm_fabsf(ramt) * route_n(v, 1));
+        else                                     /* (the knob alone, exactly) */
+            r = lfo_fit(r0, 0.0f, 0.0f);
         dr_reso[g] = r * 1000.0f;                /* as it sounds, with the LFO (the screen) */
         k = 2.0f - 2.1f * r;
         rin = 1.0f - 0.6f * r * r;
@@ -2197,6 +2430,7 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         if (chr > 0.0f)                          /* the jitter: noise, low-passed to ~20 Hz */
             v->jit += (rnd() - v->jit) * 0.045f;
         inc = note_inc(v->ps2 + tune + pmod + v->drift[0] * drift_c + chr * (CHR_JIT * v->jit + mm) + mac_p[g]);
+        pln = v->ps2 + tune + pmod + v->drift[0] * drift_c + mac_p[g];   /* the engine's note (a block later) */
         pinc = note_inc(v->ps2 + tune + pmod + mac_p[g] + ival + detune + dw * 0.1f * v->wn[3] + v->drift[1] * drift_c +
                         chr * (CHR_JIT * v->jit + mm));
         const int tick = tick_d[g] > 0.0f || tick_u[g] > 0.0f;
@@ -2248,6 +2482,49 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         gstep = (gend - gf) * (1.0f / (float)CR);
         lend = lv + (lvl * fm_exp2f(dw * 0.4f * v->wn[2]) - lv) * 0.06f;   /* ~6 ms: a Level turn never clicks */
         lstep = (lend - lv) * (1.0f / (float)CR);
+        if (nmix > 0.0f)                         /* NOISE, coloured: the tick's samples ahead, outside the oscillators'
+                                                 * and the filter's loop (after Styves Goupil's Frasil: its six states
+                                                 * not held through that loop) */
+            for (j = j0; j < je; j++) {
+                float w;
+                nn = nn * 1664525u + 1013904223u;
+                w = (float)(int32_t)nn;
+#if OM_PLAITS
+                const float e = (float)nzr[(nzp + j) & (PL_RING - 1u)] * nzw;
+                w += nza * (e - w);                                              /* the noise source */
+                if (nef) {                                                       /* ... and the engine's alone */
+                    float u = e;
+                    e0 += (u - e0) * NZ_A[0];
+                    u = e0 + nsh * (u - e0);
+                    e1 += (u - e1) * NZ_A[1];
+                    u = e1 + nsh * (u - e1);
+                    e2 += (u - e2) * NZ_A[2];
+                    u = e2 + nsh * (u - e2);
+                    e3 += (u - e3) * NZ_A[3];
+                    u = e3 + nsh * (u - e3);
+                    e4 += (u - e4) * NZ_A[4];
+                    u = e4 + nsh * (u - e4);
+                    e5 += (u - e5) * NZ_A[5];
+                    u = e5 + nsh * (u - e5);
+                    eh += (u - eh) * NZ_HP;
+                    nze[j - j0] = u - eh;
+                }
+#endif
+                z0 += (w - z0) * NZ_A[0];
+                w = z0 + nsh * (w - z0);
+                z1 += (w - z1) * NZ_A[1];
+                w = z1 + nsh * (w - z1);
+                z2 += (w - z2) * NZ_A[2];
+                w = z2 + nsh * (w - z2);
+                z3 += (w - z3) * NZ_A[3];
+                w = z3 + nsh * (w - z3);
+                z4 += (w - z4) * NZ_A[4];
+                w = z4 + nsh * (w - z4);
+                z5 += (w - z5) * NZ_A[5];
+                w = z5 + nsh * (w - z5);
+                nh += (w - nh) * NZ_HP;
+                nzb[j - j0] = w - nh;
+            }
         for (j = j0; j < je; j++) {
             float ci = inc, cp = pinc, cs = sinc, x, y, v1, v2, v3, a;
             if (fnk > 0.0f && g == 1) {         /* SNARL on drone II: drone I's bend, the same sound's */
@@ -2291,7 +2568,10 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
                 cp *= q;
                 cs *= q;
             }
-            x = xosc(wi, wf, ph, ci, pw);
+            x = xosc(wi, wf, ph, ci, pw);   /* (computed under an engine too: skipping it there, the review of
+                                             * #130 asked, cost a Wave-only sound ~35 host instructions a sample
+                                             * for ~13 saved on an engine; the version that saved ~96 overflowed
+                                             * the RAM code by 828 B. Not kept, 2026-11-22) */
             if (sync) {                         /* band-limit the restart (a polyBLEP of its jump) */
                 x += v->sync_next;
                 v->sync_next = 0.0f;
@@ -2306,31 +2586,31 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
                     v->sync_next = -(d - nat) * f * f * 0.5f;
                 }
             }
+#if OM_PLAITS
+            if (plx > 0.0f || plt > 0.0f) {     /* an engine in place of the main oscillator, faded;
+                                                 * our partner stays beside it (Evan, 2026-11-21: "our partner for now";
+                                                 * a second engine as the partner later, if there's room) */
+                const float xp = v->pg > 0.0f ? v->pg * v->ig * plk * xosc(wi, wf, pph, cp, pw) * og : 0.0f;
+                x *= og * mlk;
+                plx = plt > plx ? fm_minf(plx + pls, 1.0f) : fm_maxf(plx - pls, 0.0f);
+                x += ((float)plr[(plp + j) & (PL_RING - 1u)] * plg * og * mlk - x) * plx;
+                x += xp;
+            } else
+#endif
             if (v->pg > 0.0f)                   /* the partner, as loud as it's faded in */
                 x = (x * mlk + v->pg * v->ig * plk * xosc(wi, wf, pph, cp, pw)) * og;
             else
                 x *= og * mlk;
             if (sg > 0.0f)
                 x += sg * slk * sub_wave(sw, sph, cs);
-            if (nmix > 0.0f) {                  /* NOISE, coloured, beside the oscillators */
-                float w;
-                nn = nn * 1664525u + 1013904223u;
-                w = (float)(int32_t)nn;
-                z0 += (w - z0) * NZ_A[0];
-                w = z0 + nsh * (w - z0);
-                z1 += (w - z1) * NZ_A[1];
-                w = z1 + nsh * (w - z1);
-                z2 += (w - z2) * NZ_A[2];
-                w = z2 + nsh * (w - z2);
-                z3 += (w - z3) * NZ_A[3];
-                w = z3 + nsh * (w - z3);
-                z4 += (w - z4) * NZ_A[4];
-                w = z4 + nsh * (w - z4);
-                z5 += (w - z5) * NZ_A[5];
-                w = z5 + nsh * (w - z5);
-                nh += (w - nh) * NZ_HP;
-                x += namp * ilk * (w - nh);
-            }
+#if OM_PLAITS
+            if (nmix > 0.0f)                    /* NOISE: ours beside the oscillators, through the filter that shapes it;
+                                                 * a Mutable noise's share after the filter (below) */
+                x += namp * ilk * (nef ? nzb[j - j0] - nza * nze[j - j0] : nzb[j - j0] * (1.0f - nza));
+#else
+            if (nmix > 0.0f)                    /* NOISE, beside the oscillators (made above) */
+                x += namp * ilk * nzb[j - j0];
+#endif
             if (chr > 0.0f) {                   /* CHARACTER */
                 float y2;
                 v->ns = v->ns * 1664525u + 1013904223u;
@@ -2384,6 +2664,12 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
             ic1 = sat(2.0f * v1 - ic1);
             ic2 = 2.0f * v2 - ic2;
             y += wl * v2 + wb * v1 + wh * (x - k * v1 - v2);   /* the mode, crossfading on a switch */
+#if OM_PLAITS
+            if (nmix > 0.0f)                    /* FILTERED AND PARTICLE after the drone's filter (0.4, Evan 2026-11-28:
+                                                 * through it a low cutoff hid them; their own filter or resonator
+                                                 * shapes them; after it, before the level, the Swell and Feedback) */
+                y += namp * ilk * (nef ? nze[j - j0] : nzb[j - j0]) * nza;
+#endif
             gf += gstep;
             lv += lstep;
             a = gf * gf * lv * sy * lk;
@@ -2456,10 +2742,34 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         v->nz[5] = z5;
         v->nh = nh;
         v->nn = nn;
+#if OM_PLAITS
+        if (nef) {
+            v->ne[0] = e0;
+            v->ne[1] = e1;
+            v->ne[2] = e2;
+            v->ne[3] = e3;
+            v->ne[4] = e4;
+            v->ne[5] = e5;
+            v->neh = eh;
+        }
+        v->nef = (uint8_t)nef;
+#endif
         v->gf = gend;
         v->lv = lend;
         v->peak = peak;
     }
+    pl_x[g] = plx;                              /* the engine: how far in, its note, what was read */
+    pl_note[g] = pln;
+    if (pl_ok) {
+        pl_r[g] += n;
+        pl_fill[g] -= n;
+    }
+#if OM_PLAITS
+    if (nz_ok) {                                /* the noise source: what was read */
+        pl_r[2 + g] += n;
+        pl_fill[2 + g] -= n;
+    }
+#endif
 }
 
 /* the PULSE for the n frames ahead, into pgain: two beats a cycle, the first (1 + swing) long, the second
@@ -2629,6 +2939,108 @@ static void clean_hold(float *l, float *r, uint32_t k)
         }
 }
 
+/* THE BLOCK'S TAIL, after the effects: Feedback's ring and level, the speaker's or the headphones' low cut, MASTER and
+ * the clip. Its own function in RAM (2026-11-30, fm1-emu's profile of the stress scene: dr_render ran from the flash, a
+ * quarter of the main core's cache misses; ~1.6 points of a block there), the same code as it was in dr_render */
+static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mout)
+{
+    uint32_t j;
+    {                                        /* FEEDBACK: this block's sound, for the drones 256 samples on */
+        float pk = 0.0f;
+        for (j = 0; j < k; j++) {
+            float m = fm_clampf((mixl[j] + mixr[j]) * 0.5f, -2.0f, 2.0f);
+            fb_ring[(fb_w + j) & (FB_N - 1u)] = m;
+            pk = fm_maxf(pk, fm_fabsf(m));
+        }
+        fb_w = (fb_w + k) & (FB_N - 1u);
+#ifndef SING_COMP
+#define SING_COMP 0.25f
+#endif
+        {   /* the meter: Feedback's share of the sound; Snarl's bend (how far it moves the drones' speed, x3) */
+            float m = pfs[P_FEEDBACK] > 0.0f && fb_eosc > 1e-9f ? fm_sqrtf(fb_ein / (fb_eosc + fb_ein)) : 0.0f;
+            dr_snarl = fm_maxf(dr_snarl * 0.95f, fm_minf(3.0f * fm_sqrtf(fb_esn / (float)(2u * k)), 1.0f));
+            dr_fb = fm_maxf(dr_fb * 0.95f, m);
+            (void)pk;
+            fb_esn = 0.0f;
+        }
+        {   /* what you hear, turned down by part of what Sing adds (smoothed, ~60 ms): its power's ratio^0.25, half
+             * the loudness it adds held back (it held all of it: at 100 it was only a change of tone) */
+            float sa = fm_maxf(pfs[P_FEEDBACK], 0.0f) * 0.01f;
+            float to = sa > 0.0f && fb_eosc > 1e-9f ? fm_exp2f(SING_COMP * fm_log2f(fb_eosc / (fb_eosc + fb_ein))) : 1.0f;
+            /* ... and a trim with the knob (the resonance it rings up isn't in what it adds): 1 dB by 70, 5 at the top */
+            to *= fm_exp2f(-0.166096f * (sa <= 0.7f ? sa * (1.0f / 0.7f) : 1.0f + (sa - 0.7f) * (4.0f / 0.3f)));
+            float c0 = fb_c, dc;
+            fb_c += (to - fb_c) * fm_minf((float)k / (0.06f * DR_SR), 1.0f);
+            dc = (fb_c - c0) / (float)k;
+            if (c0 < 1.0f || fb_c < 1.0f)
+                for (j = 0; j < k; j++) {
+                    c0 += dc;
+                    mixl[j] *= c0;
+                    mixr[j] *= c0;
+                }
+            fb_ein = fb_eosc = 0.0f;
+        }
+        {   /* the next block's loop length: drone I's period, a multiple or a fraction of it, 256 .. 510 */
+            float per = DR_SR / (440.0f * fm_exp2f((grp[0].ps2 - 69.0f) * (1.0f / 12.0f))), d;
+            d = per >= 256.0f ? per / (float)(int)(per * (1.0f / 256.0f)) : per * (float)(int)(256.0f / per + 0.999f);
+            d = fm_clampf(d, 256.0f, 510.0f);
+            fb_d += (d - fb_d) * fm_minf((float)k / (0.05f * DR_SR), 1.0f);
+        }
+    }
+    if (!dr_phones || spk_x > 0.0f) {   /* the SPEAKER low cut: 12 dB, ~120 Hz (TPT state-variable), while the
+                                         * speaker plays; never with headphones in */
+        /* on and off it crossfades (~20 ms: switched at once, its phase shift made a step, a click); its
+         * corner follows the knob as it glides, and stays where it was while it fades out */
+        const float on = dr_phones ? 0.0f : 1.0f, xs = 1.0f / (0.02f * DR_SR);
+        float gc, a1, a2, a3;
+        gc = fm_tanf(FM_PI * 40.0f * fm_exp2f(spk_f * 0.0258496f) * (1.0f / DR_SR));
+        a1 = 1.0f / (1.0f + gc * (gc + 1.41421356f));
+        a2 = gc * a1;
+        a3 = gc * a2;
+        for (j = 0; j < k; j++) {
+            int c;
+            spk_x = toward(spk_x, on, xs);
+            for (c = 0; c < 2; c++) {
+                float *m = c ? mixr : mixl, v3 = m[j] - spk[c][1];
+                float v1 = a1 * spk[c][0] + a2 * v3, v2 = spk[c][1] + a2 * spk[c][0] + a3 * v3;
+                spk[c][0] = 2.0f * v1 - spk[c][0];
+                spk[c][1] = 2.0f * v2 - spk[c][1];
+                m[j] = m[j] - spk_x * (1.41421356f * v1 + v2);
+            }
+        }
+        if (spk_x <= 0.0f)                   /* off: its states cleared for the next time it's on */
+            spk[0][0] = spk[0][1] = spk[1][0] = spk[1][1] = 0.0f;
+    }
+    if (dr_phones || hpc_x > 0.0f) {    /* the HEADPHONE low cut (HP_CUT_HZ), the speaker's form */
+        const float on = dr_phones ? 1.0f : 0.0f, xs = 1.0f / (0.02f * DR_SR);
+        const float gc = fm_tanf(FM_PI * HP_CUT_HZ * (1.0f / DR_SR));
+        const float a1 = 1.0f / (1.0f + gc * (gc + 1.41421356f)), a2 = gc * a1, a3 = gc * a2;
+        for (j = 0; j < k; j++) {
+            int c;
+            hpc_x = toward(hpc_x, on, xs);
+            for (c = 0; c < 2; c++) {
+                float *m = c ? mixr : mixl, v3 = m[j] - hpc[c][1];
+                float v1 = a1 * hpc[c][0] + a2 * v3, v2 = hpc[c][1] + a2 * hpc[c][0] + a3 * v3;
+                hpc[c][0] = 2.0f * v1 - hpc[c][0];
+                hpc[c][1] = 2.0f * v2 - hpc[c][1];
+                m[j] = m[j] - hpc_x * (1.41421356f * v1 + v2);
+            }
+        }
+        if (hpc_x <= 0.0f)
+            hpc[0][0] = hpc[0][1] = hpc[1][0] = hpc[1][1] = 0.0f;
+    }
+    for (j = 0; j < k; j++) {                /* the MASTER (its top fifth drives into the clip), the clip; */
+        float o;                             /* the dip after it (a straight line: out 20 ms, back 30 ms) */
+        if (duck != duck_to)
+            duck = duck_to < duck ? fm_maxf(duck - 1.0f / (0.020f * DR_SR), duck_to)
+                                  : fm_minf(duck + 1.0f / (0.030f * DR_SR), duck_to);
+        o = mout * 8300000.0f * duck;
+        out[2 * j] = (int32_t)(outclip(mixl[j] * gain) * o);
+        out[2 * j + 1] = (int32_t)(outclip(mixr[j] * gain) * o);
+    }
+}
+DR_FAR_FN(void, blk_tail, (int32_t *, uint32_t, float, float))
+
 void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     /* MASTER: a volume up to 4/5 of its turn (there as loud as the old full turn); past that it drives the
@@ -2638,12 +3050,19 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
     const float m = (float)gain_q12 * (1.0f / 4096.0f), over = fm_maxf((m - 0.8f) * 5.0f, 0.0f);
     const float gain = fm_minf(m, 0.8f) * 1.78f * (1.0f + 4.0f * over), mout = fm_exp2f(-0.72f * fm_log2f(1.0f + 4.0f * over));
     drain();
+    morph_t = dr_time_s(P_MORPH, par[P_MORPH]);
+    if (swf_left) {
+        morph_t = fm_maxf(morph_t, swf_s);
+        swf_left = swf_left > n ? swf_left - n : 0u;
+    }
     if (mac_dirty || mv_moving)
         macro_apply(n);
     while (n) {
         uint32_t k = n > BLK ? BLK : n, j;
         int g;
         float frate = fade_rate();
+        pl_start(dr_st_wait ? dr_st_job_on() : 0);   /* OM_PL_EARLY: the engines' job (and the strings') handed over */
+        st_block_start();
         for (j = 0; j < k; j++)
             mixl[j] = mixr[j] = 0.0f;
         pf_run(k);
@@ -2678,6 +3097,7 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             }
         }
         pulse_run(k);
+        root_run(k);
         for (j = 0; j < k; j++) {                /* the PLAY fade and the pulse, then the effects */
             float a;
             fade = fade_target > fade ? fm_minf(fade + frate, fade_target) : fm_maxf(fade - frate, fade_target);
@@ -2685,6 +3105,7 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             mixl[j] *= a;
             mixr[j] *= a;
         }
+        st_mix(mixl, mixr, k);                   /* the strings: in after the fade, before the effects */
         /* the effects, after the fade: the tails ring on when stopped. Stopped, and silent (below -120 dB)
          * for longer than the delay's line (743 ms: an echo still in it would have come out by then), they
          * rest until PLAY */
@@ -2700,99 +3121,8 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             fx_rest();
             dr_tail = 0.0f;
         }
-        {                                        /* FEEDBACK: this block's sound, for the drones 256 samples on */
-            float pk = 0.0f;
-            for (j = 0; j < k; j++) {
-                float m = fm_clampf((mixl[j] + mixr[j]) * 0.5f, -2.0f, 2.0f);
-                fb_ring[(fb_w + j) & (FB_N - 1u)] = m;
-                pk = fm_maxf(pk, fm_fabsf(m));
-            }
-            fb_w = (fb_w + k) & (FB_N - 1u);
-#ifndef SING_COMP
-#define SING_COMP 0.25f
-#endif
-            {   /* the meter: Feedback's share of the sound; Snarl's bend (how far it moves the drones' speed, x3) */
-                float m = pfs[P_FEEDBACK] > 0.0f && fb_eosc > 1e-9f ? fm_sqrtf(fb_ein / (fb_eosc + fb_ein)) : 0.0f;
-                dr_snarl = fm_maxf(dr_snarl * 0.95f, fm_minf(3.0f * fm_sqrtf(fb_esn / (float)(2u * k)), 1.0f));
-                dr_fb = fm_maxf(dr_fb * 0.95f, m);
-                (void)pk;
-                fb_esn = 0.0f;
-            }
-            {   /* what you hear, turned down by part of what Sing adds (smoothed, ~60 ms): its power's ratio^0.25, half
-                 * the loudness it adds held back (it held all of it: at 100 it was only a change of tone) */
-                float sa = fm_maxf(pfs[P_FEEDBACK], 0.0f) * 0.01f;
-                float to = sa > 0.0f && fb_eosc > 1e-9f ? fm_exp2f(SING_COMP * fm_log2f(fb_eosc / (fb_eosc + fb_ein))) : 1.0f;
-                /* ... and a trim with the knob (the resonance it rings up isn't in what it adds): 1 dB by 70, 5 at the top */
-                to *= fm_exp2f(-0.166096f * (sa <= 0.7f ? sa * (1.0f / 0.7f) : 1.0f + (sa - 0.7f) * (4.0f / 0.3f)));
-                float c0 = fb_c, dc;
-                fb_c += (to - fb_c) * fm_minf((float)k / (0.06f * DR_SR), 1.0f);
-                dc = (fb_c - c0) / (float)k;
-                if (c0 < 1.0f || fb_c < 1.0f)
-                    for (j = 0; j < k; j++) {
-                        c0 += dc;
-                        mixl[j] *= c0;
-                        mixr[j] *= c0;
-                    }
-                fb_ein = fb_eosc = 0.0f;
-            }
-            {   /* the next block's loop length: drone I's period, a multiple or a fraction of it, 256 .. 510 */
-                float per = DR_SR / (440.0f * fm_exp2f((grp[0].ps2 - 69.0f) * (1.0f / 12.0f))), d;
-                d = per >= 256.0f ? per / (float)(int)(per * (1.0f / 256.0f)) : per * (float)(int)(256.0f / per + 0.999f);
-                d = fm_clampf(d, 256.0f, 510.0f);
-                fb_d += (d - fb_d) * fm_minf((float)k / (0.05f * DR_SR), 1.0f);
-            }
-        }
-        if (!dr_phones || spk_x > 0.0f) {   /* the SPEAKER low cut: 12 dB, ~120 Hz (TPT state-variable), while the
-                                             * speaker plays; never with headphones in */
-            /* on and off it crossfades (~20 ms: switched at once, its phase shift made a step, a click); its
-             * corner follows the knob as it glides, and stays where it was while it fades out */
-            const float on = dr_phones ? 0.0f : 1.0f, xs = 1.0f / (0.02f * DR_SR);
-            float gc, a1, a2, a3;
-            gc = fm_tanf(FM_PI * 40.0f * fm_exp2f(spk_f * 0.0258496f) * (1.0f / DR_SR));
-            a1 = 1.0f / (1.0f + gc * (gc + 1.41421356f));
-            a2 = gc * a1;
-            a3 = gc * a2;
-            for (j = 0; j < k; j++) {
-                int c;
-                spk_x = toward(spk_x, on, xs);
-                for (c = 0; c < 2; c++) {
-                    float *m = c ? mixr : mixl, v3 = m[j] - spk[c][1];
-                    float v1 = a1 * spk[c][0] + a2 * v3, v2 = spk[c][1] + a2 * spk[c][0] + a3 * v3;
-                    spk[c][0] = 2.0f * v1 - spk[c][0];
-                    spk[c][1] = 2.0f * v2 - spk[c][1];
-                    m[j] = m[j] - spk_x * (1.41421356f * v1 + v2);
-                }
-            }
-            if (spk_x <= 0.0f)                   /* off: its states cleared for the next time it's on */
-                spk[0][0] = spk[0][1] = spk[1][0] = spk[1][1] = 0.0f;
-        }
-        if (dr_phones || hpc_x > 0.0f) {    /* the HEADPHONE low cut (HP_CUT_HZ), the speaker's form */
-            const float on = dr_phones ? 1.0f : 0.0f, xs = 1.0f / (0.02f * DR_SR);
-            const float gc = fm_tanf(FM_PI * HP_CUT_HZ * (1.0f / DR_SR));
-            const float a1 = 1.0f / (1.0f + gc * (gc + 1.41421356f)), a2 = gc * a1, a3 = gc * a2;
-            for (j = 0; j < k; j++) {
-                int c;
-                hpc_x = toward(hpc_x, on, xs);
-                for (c = 0; c < 2; c++) {
-                    float *m = c ? mixr : mixl, v3 = m[j] - hpc[c][1];
-                    float v1 = a1 * hpc[c][0] + a2 * v3, v2 = hpc[c][1] + a2 * hpc[c][0] + a3 * v3;
-                    hpc[c][0] = 2.0f * v1 - hpc[c][0];
-                    hpc[c][1] = 2.0f * v2 - hpc[c][1];
-                    m[j] = m[j] - hpc_x * (1.41421356f * v1 + v2);
-                }
-            }
-            if (hpc_x <= 0.0f)
-                hpc[0][0] = hpc[0][1] = hpc[1][0] = hpc[1][1] = 0.0f;
-        }
-        for (j = 0; j < k; j++) {                /* the MASTER (its top fifth drives into the clip), the clip; */
-            float o;                             /* the dip after it (a straight line: out 20 ms, back 30 ms) */
-            if (duck != duck_to)
-                duck = duck_to < duck ? fm_maxf(duck - 1.0f / (0.020f * DR_SR), duck_to)
-                                      : fm_minf(duck + 1.0f / (0.030f * DR_SR), duck_to);
-            o = mout * 8300000.0f * duck;
-            out[2 * j] = (int32_t)(outclip(mixl[j] * gain) * o);
-            out[2 * j + 1] = (int32_t)(outclip(mixr[j] * gain) * o);
-        }
+        DR_FAR(blk_tail)(out, k, gain, mout);
+        pl_end();                                /* the engines' job back (drone_plaits.c) */
         out += 2 * k;
         n -= k;
     }

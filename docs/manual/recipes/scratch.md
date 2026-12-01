@@ -12,12 +12,13 @@ description: "A Niagara Drift tutorial: start from one plain drone (P16 Bare) an
 
 *No preset needed: start bare, add what you like*
 
-You don't have to start from a preset. **P16 Bare** is a plain analog synth: one saw through an open filter, everything else off. Build up from there, a control at a time, in any order.
+You don't have to start from a preset. **P16 Bare** is a plain analog synth: one saw through a filter at 70, everything else off. Build up from there, a control at a time, in any order.
 
 #### Start bare
 
-1. Hold [[SEL]] and tap [[G5]], tap white key 8 (**P16 Bare**), then [[PLAY]]. Wait for the gold line under
-   [the header](../reference/controls.md#screen-header) to fill: Bare glides in over the scene time.
+1. Hold [[SEL]] and tap [[G5]] for the bank.
+2. Hold [[SEL]] and tap white key 8 (**P16 Bare**): it's there in half a second, whatever was playing.
+3. If the drones are stopped, tap [[PLAY]].
 
 #### Add what you like
 

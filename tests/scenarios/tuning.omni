@@ -2,6 +2,7 @@
 # 2026-10-30, after #61's glide-and-land: every detent moves the pitch, and the card shows the note it goes to).
 # Drone I's pitch (par0, cents over MIDI 0; D3 5000); the host's spin turns its detents at once: a first turn, no
 # speed-up
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 set 74 0
 set 51 0
 tap PLAY
@@ -34,9 +35,11 @@ expect par0 5503
 tap GLO
 tap GLO
 spin K1 -1
+wait 700
 expect par110 10
 spin K1 1
 spin K1 1
+wait 700
 expect par110 1
 # ... a detent is a quarter tone, and the new Tuning let SEL's +3 go (Evan, 2026-11-07): from 5503 to the next
 # quarter tone, 5550
@@ -48,10 +51,12 @@ expect par0 5550
 # just intonation (5, Ptolemy's, movable: built on drone I, Evan 2026-10-30): drone I's knob picks the tonic in
 # semitones, from 5550 (off the semitones) down four: 5500 5400 5300 5200
 tap GLO
+page 11
 spin K1 1
 spin K1 1
 spin K1 1
 spin K1 1
+wait 700
 expect par110 5
 tap HOME
 page 1
@@ -72,7 +77,9 @@ expect par21 5586
 # 53-tone (4): 1200/53 = 22.6 cents a step, from A (900): 5200 is 4300 over A, under step 190 (4302); two up, 190
 # and 191: 5225
 tap GLO
+page 11
 spin K1 -1
+wait 700
 expect par110 4
 tap HOME
 page 1
@@ -83,9 +90,11 @@ expect par0 5225
 # LMY (7): La Monte Young's Well-Tuned Piano, as Ableton's file places it (A 440 one of its notes): uneven steps,
 # one each detent. E4+2 (6402, 3/2 over A3) up: 6429 (32/21), 6465 (14/9), 6669 (7/4); down again: 6465 6429 6402
 tap GLO
+page 11
 spin K1 1
 spin K1 1
 spin K1 1
+wait 700
 expect par110 7
 tap HOME
 set 0 6402
@@ -117,7 +126,9 @@ wait 900
 expect par0 6402
 # the harmonics (6): from 6402 (702 over A3, the 3rd harmonic) up: 841 (13th): 6541
 tap GLO
+page 11
 spin K1 -1
+wait 700
 expect par110 6
 tap HOME
 page 1
@@ -127,9 +138,11 @@ expect par0 6541
 # the shrutis (9, movable as Just: Sa on drone I): drone I's knob in semitones, 6541 up: 6600; drone II's (5586,
 # 1014 under drone I: 186 over Sa an octave down, by 10/9's 182) up to 9/8: 5604
 tap GLO
+page 11
 spin K1 1
 spin K1 1
 spin K1 1
+wait 700
 expect par110 9
 tap HOME
 page 1
@@ -144,7 +157,9 @@ expect par21 5604
 # 996 (16/9): 6696;
 # down twice: 6584, 6465 (14/9)
 tap GLO
+page 11
 spin K1 -1
+wait 700
 expect par110 8
 tap HOME
 page 1
@@ -157,8 +172,10 @@ page 0
 expect par0 6465
 # Harry Partch's 43 (10), from A: 6465 (765 over A3, 14/9) up: 792, 814 (128/81, 8/5): 6514
 tap GLO
+page 11
 spin K1 1
 spin K1 1
+wait 700
 expect par110 10
 tap HOME
 page 1
@@ -166,11 +183,15 @@ spin K1 2
 page 0
 expect par0 6514
 tap GLO
+page 11
 spin K1 1
+wait 700
 expect par110 0
 spin K1 -1
+wait 700
 expect par110 10
 spin K1 1
+wait 700
 tap HOME
 # Pitch link on (par45): drone II's knob turns the link offset (par46), a step of the grid's intervals: a fifth
 # (700) up one: 800
@@ -186,8 +207,10 @@ expect par46 800
 set 45 0
 set 71 24
 tap GLO
+page 11
 tap GLO
 set 110 2
+wait 700
 expect par110 2
 tap HOME
 press SEL
@@ -232,6 +255,7 @@ page 1
 spin K1 3
 page 0
 release SEL
+wait 700
 expect par110 0
 expect tunoff0 3
 key w0 down

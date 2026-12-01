@@ -2,6 +2,7 @@
 # the same-samples check (tools/same_samples.py): the Pitch page (0.3.1): drone I's wave over drone II's on one
 # time line, cycle ticks, the interval with its arrow first; a few cents' detune sliding; Reso and a filter key as
 # the river bed under the wave. No expectations (main's build plays this script too).
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 phones 1
 set 74 0
@@ -28,8 +29,10 @@ shot pitch-octave.png
 spin K4 30
 wait 300
 shot pitch-reso.png
+# (0.4: the first press opens the filter key's popup, the second moves it)
 tapkey b2
-wait 400
+tapkey b2
+wait 310
 shot pitch-filter-key.png
 wait 2500
 shot pitch-back.png

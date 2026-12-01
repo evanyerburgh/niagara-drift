@@ -58,10 +58,10 @@
 <rect x="478" y="91" width="64" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="510" y="110" font-family="IBM Plex Mono, Menlo, monospace" font-size="14" fill="#fbe9f2" text-anchor="middle">G#3</text>
 
-<!-- what it moves: drone I's pitch, or its X-Wave with the key on -->
+<!-- what it moves: drone I's pitch, or its wave with the key on -->
 <g font-size="16" font-weight="600" fill="#ffb04a">
   <text x="610" y="75">I pitch</text>
-  <text x="610" y="147">I X-Wave</text>
+  <text x="610" y="147">I wave</text>
 </g>
 <g font-size="12.5" fill="#d3b3c4">
   <text x="610" y="92">key off</text>

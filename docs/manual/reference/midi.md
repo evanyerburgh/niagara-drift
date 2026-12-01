@@ -1,6 +1,6 @@
 ---
 title: MIDI
-intro: Notes, the clock and Sync
+intro: Notes, the clock and the MIDI page
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
@@ -11,21 +11,39 @@ Notes tune the drones and a clock puts them in time, over USB or the TRS jack.
 
 ## Messages
 
-<img class="diagram" src="../media/midi-in.svg" alt="MIDI in, over USB or the TRS jack, from a DAW, a drum machine or a keyboard: notes on channel 1 tune drone I, notes on channel 2 drone II (or set the interval, with Pitch link on); a clock, with Sync on, sets the time of the Swell, the LFO, the delay, Wander and Scene time.">
+<img class="diagram" src="../media/midi-in.svg" alt="MIDI in, over USB or the TRS jack, from a DAW, a drum machine or a keyboard: keys below the split note tune drone I, from it up drone II (or set the interval, with Pitch link on); a clock, with Sync on, sets the time of the Swell, the LFO, the delay, Wander and Scene time. Notes, Channel, Split at and Sync are on the MIDI page (GLO).">
 
 | Message | What it does |
 |---|---|
-| **Notes, channel 1** | Tune drone I to the note |
-| **Notes, channel 2** | Tune drone II; with Pitch link on, set the interval |
+| **Notes** | Tune the drones (how: **Notes**, below) |
 | **Clock** | Puts the drones in time: after about two beats it locks ("120 BPM") |
 | **Start** | Brings the Swell back to its top at once; the LFO glides back to its own |
 | **Stop**, **Continue** | Ignored: when the clock stops coming, everything carries on at the last tempo ("keeps 120") |
 
-## Sync
+## MIDI page {#page}
 
-<img class="shot" src="../media/r-midi-0.png" width="240" alt="Setup 1 with a MIDI clock at 120 BPM: Sync on, 120 BPM under it, Scene time in bars">
+<img class="shot" src="../media/r-midi-0.png" width="240" alt="The MIDI page with a clock at 120 BPM: the 16 channels with 1 lit, the split, the clock's beats; Notes Split, Channel 1, Split at C4, Sync on with 120 BPM under it">
 
-Setup 1, KNOB 4: **On** follows a clock, **Off** ignores it. Under it, what the clock is doing:
+Tap [[GLO]] three times for **MIDI**, its third page. Above the knobs: the 16 channels, the ones listened to lit; the
+split, drone I's side and drone II's; the clock's beats (white when Sync is on).
+
+| KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|
+| Notes | Channel (on screen Chan.) | Split at | Sync |
+
+| Knob | What it does |
+|---|---|
+| **Notes** | **Split** (to start): one channel, split by a note. **Multi**: a channel each. **Off**: notes ignored |
+| **Channel** | The channel, 1 to start. Multi: drone I's, drone II on the next: 1-2 up to 15-16 |
+| **Split at** | Split's note: keys below it tune drone I, from it up drone II. C4 to start, C1 to C8 |
+| **Sync** | **On** follows a clock, **Off** ignores it |
+
+**Split:** tap a key and its drone goes to that note and stays there; nothing needs holding. Below the split, drone I;
+from the split up, drone II.
+
+**Multi:** for two tracks in a DAW, one a drone. An FM-1 updated from 0.3 starts on Multi 1-2, as it was.
+
+Under Sync, what the clock is doing:
 
 | Under Sync | Means |
 |---|---|
@@ -48,14 +66,19 @@ What follows the clock, with Sync on:
 | **Wander** | Its notes land on the beat (on the bar, when slow), still at random |
 | **Scene time** (Setup 1) | In **bars**: 1, 2, 4, 8 or 16; a scene change ends on a bar line |
 
+The Swell's division, the delay's note value and Scene time's bars are lists: turning the knob shows them over the
+knobs, and the sound changes once your hand rests, so turning from 1/16 to 1 bar doesn't play the notes between.
+
 ## Good to know
 
-Recipe: [Play in time with a MIDI clock](../recipes/performing.md#clock)
+Recipes: [Play the drones from a keyboard](../recipes/performing.md#keys), [Play in time with a MIDI clock](../recipes/performing.md#clock)
 
 ### Notes
 
-- **Notes tune,** even with Pitch lock on; they don't start or stop the drones. Note-offs, velocity, other channels
-  and controllers (CC) are ignored.
+- **The TRS jack is Type A:** a keyboard's 5-pin MIDI out plays the FM-1 through a Type A adapter, no computer
+  needed.
+- **Notes tune,** even with Pitch lock on; they don't start or stop the drones (PLAY and the drones' outs do).
+  Note-offs, velocity, other channels and controllers (CC) are ignored.
 
 ### Clock
 

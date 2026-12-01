@@ -72,6 +72,16 @@ addEventListener("resize", pairs);
 // the reference's list and a recipe page's: open on a wide screen, folded on a phone (make_manual.py)
 const wide = matchMedia("(min-width: 821px)");
 wide.addEventListener("change", () => document.querySelectorAll(".toc details, .onpage-nav details").forEach((d) => { d.open = wide.matches; }));
+// the recipe tabs on a phone: the fade at the right edge goes once the strip is scrolled to its end
+document.querySelectorAll(".tabs").forEach((t) => {
+  const end = () => t.classList.toggle("end", t.scrollLeft + t.clientWidth >= t.scrollWidth - 2);
+  t.addEventListener("scroll", end, { passive: true });
+  addEventListener("resize", end);
+  const cur = t.querySelector("[aria-current]");   // a later kind's page: its tab in view, not past the edge
+  const at = cur ? cur.getBoundingClientRect().left - t.getBoundingClientRect().left : 0;
+  if (cur && at + cur.offsetWidth > t.clientWidth) t.scrollLeft = at - 16;
+  end();
+});
 // each sound's player in the site's colors over the hidden <audio> (the browser's own player differs by browser and
 // was the one gray thing on the page): play / pause, a bar to seek, the time; one sound at a time
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

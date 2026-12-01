@@ -2,6 +2,7 @@
 # A recipe's render (tools/make_manual.py --renders): from P1, headphones, Pitch lock off, Scene time 0. Everything is
 # set before the recording (the recipe's moves reach the same settings, the reverb at 40); the clip is the bells.
 # "# @" marks the listening times (tools/make_manual.py --times).
+plainstart   # a new FM-1 on the sound before 0.4 started on P1: the render as picked
 notips
 phones 1
 set 74 0
@@ -22,8 +23,10 @@ tap HOME
 turn K2 30 60
 turn K4 30 60
 wait 1500
-tapkey b10
-tapkey b10
+set 42 1   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
+set 42 2   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 set 43 70
 set 48 4
 set 47 103

@@ -88,7 +88,7 @@ int main(void)
     const int16_t *a1, *a12, *b1, *b4;
     old_project(19u);
     check("a 0.1 project loads", project_load() == 0);
-    check("now format 44, on bank A", proj.format == 44u && PROJ_FORMAT == 44u && proj.bank == 0 && proj.mtime == MTIME_DEF);
+    check("now format 54, on bank A", proj.format == 54u && PROJ_FORMAT == 54u && proj.bank == 0 && proj.mtime == MTIME_DEF);
     check("a value 0.1 didn't have (Weight's depth) at its default", proj.par[P_GD_0] == dr_param_info(P_GD_0)->def);
     check("its sound is kept", proj.par[DR_GP(0, GP_PITCH)] == 4321);
     check("Colour pink (1) becomes 100, white stays 0",
@@ -595,8 +595,8 @@ int main(void)
                                                  scene_has(0, 1) && scene_has(1, 2));
         check("... the Tuning 12-tone, no offsets (39, 2026-10-30)", proj.par[P_TUNING] == DR_TUN_12 &&
               scene_get(1, 2)[P_TUNING] == DR_TUN_12 && !proj.tun_off[0] && !proj.tun_off[1] && !proj.tun_off[2]);
-        check("... and saved as 44", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 44u &&
-                                     ((const bank_t *)store[OBJ_BANKB])->format == 44u);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                     ((const bank_t *)store[OBJ_BANKB])->format == 54u);
     }
     {   /* 40: the Tunings reordered, simplest to richest (Evan, 2026-10-30): a 39 sound keeps its Tuning */
         static proj_v40_t o;
@@ -631,8 +631,8 @@ int main(void)
         check("... each keeps its Tuning: LMY, Shruti, Harmonics", proj.par[P_TUNING] == DR_TUN_LMY &&
               scene_get(0, 0) && scene_get(0, 0)[P_TUNING] == DR_TUN_SHRUTI && scene_get(1, 1) &&
               scene_get(1, 1)[P_TUNING] == DR_TUN_HARM);
-        check("... and saved as 44", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 44u &&
-                                     ((const bank_t *)store[OBJ_BANKB])->format == 44u);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                     ((const bank_t *)store[OBJ_BANKB])->format == 54u);
     }
     {   /* 41: Tune in Hz, Sync (Evan, 2026-11-01): a 40 Tune in cents becomes the nearest 0.1 Hz; Sync on */
         static proj_v40_t o;
@@ -669,13 +669,13 @@ int main(void)
               scene_get(0, 0)[P_TUNE] == 129 && scene_get(1, 3)[P_TUNE] == -125);
         check("... Sync on, the fine tuning kept", proj.par[P_CLK_SYNC] == 1 && scene_get(1, 3)[P_CLK_SYNC] == 1 &&
                                                    proj.tun_off[1] == 7);
-        check("... and saved as 44", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 44u &&
-                                     ((const bank_t *)store[OBJ_BANKB])->format == 44u);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                     ((const bank_t *)store[OBJ_BANKB])->format == 54u);
     }
     {   /* 43: the LFO rate 0..152, every second from 100 s to 10 s (Evan, 2026-11-07): a 41 rate (the project) and a 42
          * one (bank B, #78's test build) become the nearest step of the same speed */
-        static project_t o;
-        static bank_t bb;
+        static proj_v44_t o;
+        static bank_v44_t bb;
         int i, k;
         memset(store_n, 0, sizeof store_n);
         project_defaults();
@@ -683,11 +683,11 @@ int main(void)
         o.magic = PROJ_MAGIC;
         o.format = 41u;
         o.mtime = MTIME_DEF;
-        for (k = 0; k < DR_NPARAMS; k++)
+        for (k = 0; k < NP44; k++)
             o.par[k] = dr_param_info(k)->def;
         o.par[P_LFO_RATE] = 8;
         o.tun_off[1] = 7;
-        for (k = 0; k < DR_NPARAMS; k++)
+        for (k = 0; k < NP44; k++)
             o.scene[0][k] = dr_param_info(k)->def;
         o.scene_used = 0x001u;
         o.scene[0][P_LFO_RATE] = 0;
@@ -698,7 +698,7 @@ int main(void)
         bb.format = 42u;
         bb.used = 3u << 3;
         for (i = 0; i < NSCENES; i++)
-            for (k = 0; k < DR_NPARAMS; k++)
+            for (k = 0; k < NP44; k++)
                 bb.scene[i][k] = dr_param_info(k)->def;
         bb.scene[3][P_LFO_RATE] = 54;              /* 42: 0.53 Hz */
         bb.scene[4][P_LFO_RATE] = 100;             /* 42: 70 Hz */
@@ -710,13 +710,13 @@ int main(void)
         check("... 26 s is 74, 50 s 50, 0.53 Hz 106, 70 Hz 152", proj.par[P_LFO_RATE] == 74 &&
               scene_get(0, 0)[P_LFO_RATE] == 50 && scene_get(1, 3)[P_LFO_RATE] == 106 && scene_get(1, 4)[P_LFO_RATE] == 152);
         check("... the rest kept", proj.tun_off[1] == 7 && proj.par[P_TUNE] == 0 && scene_get(1, 3)[P_CLK_SYNC] == 1);
-        check("... and saved as 44", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 44u &&
-                                     ((const bank_t *)store[OBJ_BANKB])->format == 44u);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                     ((const bank_t *)store[OBJ_BANKB])->format == 54u);
     }
     {   /* format 43 (Evan, 2026-11-08): the LFO on X-Wave and the resonance turns at their ends, its depth 100 their
          * whole range; a saved sound keeps the range it reached */
-        static project_t o;
-        static bank8_t bx;
+        static proj_v44_t o;
+        static bank8_v44_t bx;
         int k;
         memset(store_n, 0, sizeof store_n);
         project_defaults();
@@ -724,7 +724,7 @@ int main(void)
         o.magic = PROJ_MAGIC;
         o.format = 43u;
         o.mtime = MTIME_DEF;
-        for (k = 0; k < DR_NPARAMS; k++)
+        for (k = 0; k < NP44; k++)
             o.par[k] = dr_param_info(k)->def;
         o.par[P_MOVE] = 50;
         o.par[DR_GP(0, GP_OLFO_DEST)] = DR_TO_XWAVE;     /* saw (67), depth 40: reached 51..83 */
@@ -741,7 +741,7 @@ int main(void)
         bx.magic = BANK_MAGIC;
         bx.format = 43u;
         bx.used = 3u;
-        for (k = 0; k < DR_NPARAMS; k++)
+        for (k = 0; k < NP44; k++)
             bx.scene[0][k] = bx.scene[1][k] = dr_param_info(k)->def;
         bx.scene[0][DR_GP(0, GP_FLFO_DEST)] = DR_TO_RESO;   /* Reso 250, depth 20: reached 5..45 % */
         bx.scene[0][DR_GP(0, GP_FLFO_DEPTH)] = 20;
@@ -767,8 +767,401 @@ int main(void)
                scene_get(BANK_D, 1)[DR_GP(1, GP_FLFO_DEPTH)]);
         check("... Movement 0 converted as at 50 (X-Wave 40 is 57), a negative send on both LFOs keeps its sign (-30 is -50)",
               scene_get(BANK_D, 1)[DR_GP(0, GP_OLFO_DEPTH)] == 57 && scene_get(BANK_D, 1)[DR_GP(1, GP_FLFO_DEPTH)] == -50);
-        check("... and saved as 44, D too", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 44u &&
-                                              ((const bank8_t *)store[BANKX_OBJ[0]])->format == 44u);
+        check("... and saved as 54, D too", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                              ((const bank8_t *)store[BANKX_OBJ[0]])->format == 54u);
+    }
+    {   /* 45: the strings (0.4): a 44 sound, B and D keep every value, the strings at their defaults (off) */
+        static proj_v44_t o;
+        static bank_v44_t bb;
+        static bank8_v44_t bx;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 44u;
+        o.mtime = 61;
+        o.bank = 2;
+        o.tun_off[2] = -9;
+        for (k = 0; k < NP44; k++)
+            o.par[k] = dr_param_info(k)->lo + (int16_t)((k * 7) % (dr_param_info(k)->hi - dr_param_info(k)->lo + 1));
+        o.scene_used = 0x005u;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP44; k++)
+                o.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 44u;
+        bb.used = 1u << 6;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP44; k++)
+                bb.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 44u;
+        bx.used = 1u << 2;
+        for (i = 0; i < NPLAY; i++)
+            for (k = 0; k < NP44; k++)
+                bx.scene[i][k] = o.par[k];
+        memcpy(store[BANKX_OBJ[0]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[0]] = (int)sizeof bx;
+        check("a format-44 project loads", project_load() == 0 && proj.format == PROJ_FORMAT);
+        for (k = 0; k < NP44; k++)
+            same &= proj.par[k] == o.par[k] && scene_get(0, 2)[k] == o.par[k] && scene_get(1, 6)[k] == o.par[k] &&
+                    scene_get(BANK_D, 2)[k] == o.par[k];
+        check("... every value the same: the sound, A3, B7, D3", same);
+        for (k = P_ST_MIX; k <= P_ST_HOLLOW; k++)
+            same &= proj.par[k] == dr_param_info(k)->def && scene_get(0, 2)[k] == dr_param_info(k)->def &&
+                    scene_get(1, 6)[k] == dr_param_info(k)->def && scene_get(BANK_D, 2)[k] == dr_param_info(k)->def;
+        check("... the strings at their defaults, Mix 0 (off)", same && proj.par[P_ST_MIX] == 0);
+        check("... the player's settings kept", proj.mtime == 61 && proj.bank == 2 && proj.tun_off[2] == -9 &&
+                                                proj.scene_used == 0x005u);
+        check("... and saved as 54, B and D too", project_save() == 0 &&
+                  ((const project_t *)store[OBJ_PROJ])->format == 54u && ((const bank_t *)store[OBJ_BANKB])->format == 54u &&
+                  ((const bank8_t *)store[BANKX_OBJ[0]])->format == 54u);
+    }
+    {   /* 46: the drones' engines (0.4): a 45 sound, B and D keep every value, our oscillators */
+        static proj_v45_t o;
+        static bank_v45_t bb;
+        static bank8_v45_t bx;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 45u;
+        o.mtime = 61;
+        o.bank = 2;
+        o.tun_off[2] = -9;
+        for (k = 0; k < NP45; k++)
+            o.par[k] = dr_param_info(k)->lo + (int16_t)((k * 7) % (dr_param_info(k)->hi - dr_param_info(k)->lo + 1));
+        o.scene_used = 0x005u;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP45; k++)
+                o.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 45u;
+        bb.used = 1u << 6;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP45; k++)
+                bb.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 45u;
+        bx.used = 1u << 2;
+        for (i = 0; i < NPLAY; i++)
+            for (k = 0; k < NP45; k++)
+                bx.scene[i][k] = o.par[k];
+        memcpy(store[BANKX_OBJ[0]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[0]] = (int)sizeof bx;
+        check("a format-45 project loads", project_load() == 0 && proj.format == PROJ_FORMAT);
+        for (k = 0; k < NP45; k++)
+            same &= proj.par[k] == o.par[k] && scene_get(0, 2)[k] == o.par[k] && scene_get(1, 6)[k] == o.par[k] &&
+                    scene_get(BANK_D, 2)[k] == o.par[k];
+        check("... every value the same: the sound, A3, B7, D3", same);
+        for (k = P_PL_ENG_0; k <= P_PL_HARM_1; k++)
+            same &= proj.par[k] == dr_param_info(k)->def && scene_get(0, 2)[k] == dr_param_info(k)->def &&
+                    scene_get(1, 6)[k] == dr_param_info(k)->def && scene_get(BANK_D, 2)[k] == dr_param_info(k)->def;
+        check("... the engines at their defaults: ours, Harmonics 50", same && proj.par[P_PL_ENG_0] == 0 &&
+                                                                     proj.par[P_PL_ENG_1] == 0 && proj.par[P_PL_HARM_1] == 50);
+        check("... the player's settings kept", proj.mtime == 61 && proj.bank == 2 && proj.tun_off[2] == -9 &&
+                                                proj.scene_used == 0x005u);
+        check("... and saved as 54, B and D too", project_save() == 0 &&
+                  ((const project_t *)store[OBJ_PROJ])->format == 54u && ((const bank_t *)store[OBJ_BANKB])->format == 54u &&
+                  ((const bank8_t *)store[BANKX_OBJ[0]])->format == 54u);
+    }
+    {   /* 47: each drone's noise source (0.4): a 46 sound, B and D keep every value, our white .. pink */
+        static proj_v46_t o;
+        static bank_v46_t bb;
+        static bank8_v46_t bx;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 46u;
+        o.mtime = 61;
+        o.bank = 2;
+        o.tun_off[2] = -9;
+        for (k = 0; k < NP46; k++)
+            o.par[k] = dr_param_info(k)->lo + (int16_t)((k * 7) % (dr_param_info(k)->hi - dr_param_info(k)->lo + 1));
+        o.scene_used = 0x005u;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP46; k++)
+                o.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 46u;
+        bb.used = 1u << 6;
+        for (i = 0; i < NSCENES; i++)
+            for (k = 0; k < NP46; k++)
+                bb.scene[i][k] = o.par[k];
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 46u;
+        bx.used = 1u << 2;
+        for (i = 0; i < NPLAY; i++)
+            for (k = 0; k < NP46; k++)
+                bx.scene[i][k] = o.par[k];
+        memcpy(store[BANKX_OBJ[0]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[0]] = (int)sizeof bx;
+        check("a format-46 project loads", project_load() == 0 && proj.format == PROJ_FORMAT);
+        for (k = 0; k < NP46; k++)
+            same &= proj.par[k] == o.par[k] && scene_get(0, 2)[k] == o.par[k] && scene_get(1, 6)[k] == o.par[k] &&
+                    scene_get(BANK_D, 2)[k] == o.par[k];
+        check("... every value the same: the sound, A3, B7, D3", same);
+        for (k = P_NZ_SRC_0; k <= P_NZ_SCAT_1; k++)
+            same &= proj.par[k] == dr_param_info(k)->def && scene_get(0, 2)[k] == dr_param_info(k)->def &&
+                    scene_get(1, 6)[k] == dr_param_info(k)->def && scene_get(BANK_D, 2)[k] == dr_param_info(k)->def;
+        check("... each drone's noise source at its defaults: ours, Reso 40, Density 68, an octave up, Clock 80, Ring 20",
+              same && proj.par[P_NZ_SRC_1] == DR_NZ_OURS && proj.par[P_NZ_RESO_1] == 40 && proj.par[P_NZ_DENS_0] == 68 &&
+                  proj.par[P_NZ_OCT_1] == 1 && proj.par[P_NZ_CLOCK_0] == 80 && proj.par[P_NZ_RING_1] == 20);
+        check("... the player's settings kept", proj.mtime == 61 && proj.bank == 2 && proj.tun_off[2] == -9 &&
+                                                proj.scene_used == 0x005u);
+        check("... and saved as 54, B and D too", project_save() == 0 &&
+                  ((const project_t *)store[OBJ_PROJ])->format == 54u && ((const bank_t *)store[OBJ_BANKB])->format == 54u &&
+                  ((const bank8_t *)store[BANKX_OBJ[0]])->format == 54u);
+    }
+    {   /* 48 (the noise voice's test builds, 2026-11-23, on Evan's FM-1): read as 46, the voice's ten values dropped, the
+         * noise at its defaults */
+        static proj_v48_t o;
+        static bank8_v48_t bx;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 48u;
+        o.mtime = 33;
+        o.scene_used = 0x003u;
+        for (k = 0; k < NP46; k++)
+            o.par[k] = dr_param_info(k)->lo + (int16_t)((k * 5) % (dr_param_info(k)->hi - dr_param_info(k)->lo + 1));
+        for (k = NP46; k < NP48; k++)
+            o.par[k] = 2;                       /* the voice: Mix 2, Particle, ... */
+        for (i = 0; i < NSCENES; i++)
+            memcpy(o.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 48u;
+        bx.used = 1u << 1;
+        for (i = 0; i < NPLAY; i++)
+            memcpy(bx.scene[i], o.par, sizeof o.par);
+        memcpy(store[BANKX_OBJ[1]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[1]] = (int)sizeof bx;
+        check("a format-48 project (the noise voice's test build) loads", project_load() == 0 && proj.mtime == 33);
+        for (k = 0; k < NP46; k++)
+            same &= proj.par[k] == o.par[k] && scene_get(0, 1)[k] == o.par[k] && scene_get(BANK_D + 1, 1)[k] == o.par[k];
+        for (k = NP46; k < DR_NPARAMS; k++)
+            if (k != P_MIDI_MODE && k != P_NZ_LFO_0 && k != P_NZ_LFO_1)   /* (MIDI's notes: Split, as before; the noise
+                                                                             * sends 0, the noise still) */
+                same &= proj.par[k] == dr_param_info(k)->def && scene_get(BANK_D + 1, 1)[k] == dr_param_info(k)->def;
+        same &= proj.par[P_MIDI_MODE] == DR_MIDI_MULTI && proj.par[P_NZ_LFO_0] == 0 && proj.par[P_NZ_LFO_1] == 0;
+        check("... 46's values kept, the noise at its defaults (the voice's dropped), the sound and E2", same);
+        check("... and saved as 54", project_save() == 0 && ((const bank8_t *)store[BANKX_OBJ[1]])->format == 54u);
+    }
+    {   /* 49 (main before MIDI in's notes' channels, on Evan's FM-1): widened, the channels 1-2 as always before */
+        static proj_v49_t o;
+        static bank_v49_t bb;
+        static bank8_v49_t bx;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 49u;
+        o.mtime = 33;
+        o.scene_used = 0x003u;
+        for (k = 0; k < NP49; k++)
+            o.par[k] = dr_param_info(k)->lo + (int16_t)((k * 5) % (dr_param_info(k)->hi - dr_param_info(k)->lo + 1));
+        for (i = 0; i < NSCENES; i++)
+            memcpy(o.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 49u;
+        bb.used = 1u << 2;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(bb.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 49u;
+        bx.used = 1u << 1;
+        for (i = 0; i < NPLAY; i++)
+            memcpy(bx.scene[i], o.par, sizeof o.par);
+        memcpy(store[BANKX_OBJ[1]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[1]] = (int)sizeof bx;
+        check("a format-49 project loads", project_load() == 0 && proj.mtime == 33);
+        for (k = 0; k < NP49; k++)
+            same &= proj.par[k] == o.par[k] && scene_get(0, 1)[k] == o.par[k] && scene_get(1, 2)[k] == o.par[k] &&
+                    scene_get(BANK_D + 1, 1)[k] == o.par[k];
+        same &= proj.par[P_MIDI_CH] == 1 && scene_get(1, 2)[P_MIDI_CH] == 1 && scene_get(BANK_D + 1, 1)[P_MIDI_CH] == 1;
+        same &= proj.par[P_MIDI_MODE] == DR_MIDI_MULTI && scene_get(1, 2)[P_MIDI_MODE] == DR_MIDI_MULTI &&
+                scene_get(BANK_D + 1, 1)[P_MIDI_MODE] == DR_MIDI_MULTI;
+        check("... every value kept, the notes Multi on 1-2 (as before), in the sound, A, B and E", same);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                         ((const bank_t *)store[OBJ_BANKB])->format == 54u &&
+                                         ((const bank8_t *)store[BANKX_OBJ[1]])->format == 54u);
+    }
+    {   /* 50, a test build's (138 values: P_MIDI_CH alone, 0 off or drone I's channel): its channel kept, Split; off, Off */
+        static proj_v50_t o;
+        static bank_v50_t bb;
+        int i, k, same = 1;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        check("a new FM-1: Split at C4 on channel 1", proj.par[P_MIDI_MODE] == DR_MIDI_SPLIT && proj.par[P_MIDI_CH] == 1 &&
+                                                   proj.par[P_MIDI_SPLIT] == 60);
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 50u;
+        o.mtime = 34;
+        o.scene_used = 0x001u;
+        for (k = 0; k < NP50; k++)
+            o.par[k] = dr_param_info(k)->def;
+        o.par[P_MIDI_CH] = 4;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(o.scene[i], o.par, sizeof o.par);
+        o.scene[0][P_MIDI_CH] = 0;
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 50u;
+        bb.used = 1u << 2;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(bb.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        check("a format-50 project loads", project_load() == 0 && proj.mtime == 34);
+        same &= proj.par[P_MIDI_CH] == 4 && proj.par[P_MIDI_MODE] == DR_MIDI_MULTI;
+        same &= scene_get(1, 2)[P_MIDI_CH] == 4 && scene_get(1, 2)[P_MIDI_MODE] == DR_MIDI_MULTI;
+        same &= scene_get(0, 0)[P_MIDI_CH] == 1 && scene_get(0, 0)[P_MIDI_MODE] == DR_MIDI_OFF;
+        check("... 4-5 Multi 4, off Off on 1, in the sound, A and B", same);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u);
+    }
+    {   /* 51, a test build's (139 values: Duo, now Split by a note): its notes kept, the split at C4 */
+        static proj_v51_t o;
+        int k;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 51u;
+        o.mtime = 35;
+        for (k = 0; k < NP51; k++)
+            o.par[k] = dr_param_info(k)->def;
+        o.par[P_MIDI_CH] = 3;
+        o.par[P_MIDI_MODE] = DR_MIDI_MULTI;
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        check("a format-51 project loads", project_load() == 0 && proj.mtime == 35);
+        check("... Multi on 3 kept, the split at C4", proj.par[P_MIDI_CH] == 3 && proj.par[P_MIDI_MODE] == DR_MIDI_MULTI &&
+                                                        proj.par[P_MIDI_SPLIT] == 60);
+        check("... and saved as 54", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u);
+    }
+    {   /* 52 (140 values, 0.4 before FX LFO): every sound, its scenes and B's, the effects LFO on the delay's time alone */
+        static proj_v52_t o;
+        static bank_v52_t bb;
+        int i, k;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 52u;
+        o.mtime = 36;
+        o.scene_used = 0x001u;
+        for (k = 0; k < NP52; k++)
+            o.par[k] = dr_param_info(k)->def;
+        o.par[P_DLY_LFO_DEPTH] = 40;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(o.scene[i], o.par, sizeof o.par);
+        o.par[P_II_OUT] = 2;                       /* drone I out, maybe a combo's (before 53): both after the load */
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 52u;
+        bb.used = 1u << 2;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(bb.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        check("a format-52 project loads", project_load() == 0 && proj.mtime == 36);
+        check("... its drones both in (an out saved before 53 may be a combo's, row 153), its scene's as stored",
+              proj.par[P_II_OUT] == 0 && scene_get(0, 0)[P_II_OUT] == 0);
+        check("... the effects LFO on the delay's time alone, its depth kept: the sound, A's scene, B's",
+              proj.par[P_FXL_REVMIX] == 0 && proj.par[P_FXL_REVTONE] == 0 && proj.par[P_FXL_REPEATS] == 0 &&
+              proj.par[P_DLY_LFO_DEPTH] == 40 && scene_get(0, 0) && scene_get(0, 0)[P_FXL_REVMIX] == 0 &&
+              scene_get(1, 2) && scene_get(1, 2)[P_FXL_REPEATS] == 0 && scene_get(1, 2)[P_DLY_LFO_DEPTH] == 40);
+        check("... and saved as 54, B too", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                            ((const bank_t *)store[OBJ_BANKB])->format == 54u);
+    }
+    {   /* 53 (143 values, 0.4 before the noise sends): every sound, its scenes, B's and D's, the noise still (its sends 0;
+         * a new sound's +85 / -85) */
+        static proj_v53_t o;
+        static bank_v53_t bb;
+        static bank8_v53_t bx;
+        int i, k;
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        check("a new sound's noise sends +85 / -85", proj.par[P_NZ_LFO_0] == 85 && proj.par[P_NZ_LFO_1] == -85);
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = 53u;
+        o.mtime = 37;
+        o.scene_used = 0x001u;
+        for (k = 0; k < NP53; k++)
+            o.par[k] = dr_param_info(k)->def;
+        o.par[P_NZ_SRC_0] = 1;
+        o.par[P_FXL_REPEATS] = 30;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(o.scene[i], o.par, sizeof o.par);
+        o.par[P_II_OUT] = 1;                       /* drone II out as a Preset set it (53 saves only those) */
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memset(&bb, 0, sizeof bb);
+        bb.magic = BANK_MAGIC;
+        bb.format = 53u;
+        bb.used = 1u << 2;
+        for (i = 0; i < NSCENES; i++)
+            memcpy(bb.scene[i], o.par, sizeof o.par);
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memset(&bx, 0, sizeof bx);
+        bx.magic = BANK_MAGIC;
+        bx.format = 53u;
+        bx.used = 1u << 1;
+        for (i = 0; i < NPLAY; i++)
+            memcpy(bx.scene[i], o.par, sizeof o.par);
+        memcpy(store[BANKX_OBJ[0]], &bx, sizeof bx);
+        store_n[BANKX_OBJ[0]] = (int)sizeof bx;
+        check("a format-53 project loads", project_load() == 0 && proj.mtime == 37);
+        check("... drone II out kept (row 153: as the sound's Preset or scene set it)", proj.par[P_II_OUT] == 1);
+        check("... its noise still (sends 0), the rest kept: the sound, A's scene, B's, D's",
+              proj.par[P_NZ_LFO_0] == 0 && proj.par[P_NZ_LFO_1] == 0 && proj.par[P_NZ_SRC_0] == 1 &&
+              proj.par[P_FXL_REPEATS] == 30 && scene_get(0, 0) && scene_get(0, 0)[P_NZ_LFO_0] == 0 &&
+              scene_get(1, 2) && scene_get(1, 2)[P_NZ_LFO_1] == 0 && scene_get(1, 2)[P_FXL_REPEATS] == 30 &&
+              scene_get(BANK_D, 1) && scene_get(BANK_D, 1)[P_NZ_LFO_0] == 0 && scene_get(BANK_D, 1)[P_NZ_SRC_0] == 1);
+        check("... and saved as 54, B and D too", project_save() == 0 && ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                                                   ((const bank_t *)store[OBJ_BANKB])->format == 54u &&
+                                                   ((const bank8_t *)store[BANKX_OBJ[0]])->format == 54u);
     }
     {   /* 0.3's eight banks (Evan, 2026-11-07): D, E, F yours, keys 1-8, an object each; the Presets' second bank
          * P9-P16 on keys 1-8, fixed; a new FM-1's C and F empty (nothing copied into them) */
@@ -800,6 +1193,18 @@ int main(void)
         proj.bank = 9;
         project_save();
         check("a bank past the eight: A", project_load() == 0 && proj.bank == 0);
+    }
+    {   /* the Presets' names (0.4, Evan, 2026-11-30 / 12-01: Vespers, Piston, Telegraph and Tape renamed) */
+        static const char *const want[] = {"NIAGARA", "EMBERS", "ETHERSHIP", "DREAMHOUSE", "ABYSS", "SEANCE", "SONAR",
+                                           "SIBYL", "HOWL", "CISTERN", "CARAVAN", "ASHRAM", "ENIGMA", "THRUM", "FALLING",
+                                           "BARE"};
+        int bad = preset_name(16) != 0;
+        for (int i = 0; i < 16; i++) {
+            const char *a = preset_name(i), *b = want[i];
+            while (a && *a && *a == *b) a++, b++;
+            bad += !a || *a != *b;
+        }
+        check("the sixteen Presets' names, in order", bad == 0);
     }
     printf("project: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;

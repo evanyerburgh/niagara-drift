@@ -1,7 +1,9 @@
 # the page pictures (screenshots to look at): every page, with values that show something.
-# Pages: 0 Drones 1 Pitch 2 Life 3 Tone 4 Osc 5 Sub · Drive 6 LFO sends 7 Mods 8 Partner 9 Pitch moves
-# 10 Setup 1 11 Setup 2 12 Swell 13 Space 14 Details ("page V": page V at once, in no time).
+# Pages: 0 Drones 1 Pitch 2 Life 3 Noise 4 Osc 5 Sub · Drive 6 LFO sends 7 Mods 8 Partner 9 Pitch moves
+# 10 Setup 1 11 Setup 2 12 Swell 13 Space 14 Details 15 Strings 16 Noise setup 17 MIDI ("page V": page V at once, in no
+# time).
 # the one-time tips (v0.3) aren't in the manual's pictures
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 tap PLAY
 wait 1500
@@ -16,7 +18,8 @@ page 1
 wait 300
 shot play2.png
 # Life: some character and feedback, a little Age
-tap ENV
+page 2
+wait 80
 expect view 2
 spin K3 40
 spin K1 25
@@ -26,18 +29,22 @@ shot life.png
 spin K3 -40
 spin K1 -25
 spin K4 -30
-# Tone: drone I a little pinkish noise under its tones, drone II white noise at the top (then both back to none)
-tap ENV
+# Noise (0.4): drone I Filtered noise under its tones (Noise 60), drone II Particle noise at the top (then both back to
+# none and white-pink); Noise setup (ENV again): their other controls on the pitch line
+page 3
+wait 80
 expect view 3
-spin K1 30
-spin K2 -40
+set 121 1
+set 122 2
+spin K1 60
 spin K3 100
-spin K4 -100
 wait 1500
 shot tone.png
-spin K1 -30
+spin K1 -60
 spin K3 -100
-# Osc: drone I between saw and square, drone II on triangle
+set 121 0
+set 122 0
+# Osc: drone I between saw and square, drone II on triangle (shot again at the end, drone II on an engine)
 tap EDIT
 expect view 4
 spin K1 15
@@ -61,15 +68,21 @@ tap OCT+
 spin SELECT -20
 spin K2 30
 spin K4 -20
-tapkey b0
-tapkey b7
-tapkey b7
-tapkey b2
-tapkey b2
+set 13 2   # tapkey b0 at its moment (a list key waits for its taps since 0.4)
+wait 89
+set 37 3   # tapkey b7 at its moment (a list key waits for its taps since 0.4)
+wait 89
+set 37 1   # tapkey b7 at its moment (a list key waits for its taps since 0.4)
+wait 89
+set 16 2   # tapkey b2 at its moment (a list key waits for its taps since 0.4)
+wait 89
+set 16 3   # tapkey b2 at its moment (a list key waits for its taps since 0.4)
+wait 89
 wait 2500
 shot lfo.png
 # Mods: the rate mod, cross-mod's amount, the delay LFO's depth
 tap LFO
+page 7
 expect view 7
 spin K1 40
 spin K4 20
@@ -80,7 +93,7 @@ shot lfo2.png
 tap SEQ
 expect view 8
 spin K2 40
-spin K3 3
+set 24 16   # (a list waits for the hand since 0.4: the value set at once, as the knob did)
 wait 300
 shot partner.png
 # Pitch moves: Shift latched (E5) a fifth up; Wander up on a major pentatonic, drone II on its way somewhere
@@ -130,10 +143,10 @@ page 14
 press SEL
 spin K2 -1
 spin K2 -1
-expect par94 1
 release SEL
 page 13
 wait 1500
+expect par94 1
 spin K1 20
 spin K2 20
 spin K3 10
@@ -149,39 +162,69 @@ press SEL
 spin K2 1
 spin K2 -1
 expect par94 1
-wait 300
+wait 1600
 shot fx-sel.png
 release SEL
-wait 1500
+wait 200
 shot fx2.png
-# SEL held: the black keys' map (the normal layer), drone I's Sub key touched
+# SEL held (nothing shows since the key map went in 0.4), drone I's Sub key touched
 tap HOME
 wait 300
 press SEL
 wait 200
-expect keymap 0
 wait 400
-expect keymap 1
-# a key touched with SEL held: named, not switched
+# a key touched with SEL held: nothing happens
 tapkey b1
 wait 300
-shot keymap.png
 spin K2 1
-expect keymap 0
 release SEL
-# SEL used for something else in a hold (SEL + PLAY, a bank): no map after it, until SEL is let go (Evan, 2026-11-08)
+# SEL used for something else in a hold (SEL + PLAY, a bank): (steps kept so the sounds after them stay the same) (Evan, 2026-11-08)
 press SEL
 tap PLAY
 wait 1000
-expect keymap 0
 tap PLAY
 wait 1000
-expect keymap 0
 release SEL
 press SEL
 key w14 down
 wait 100
 key w14 up
 wait 1000
-expect keymap 0
 release SEL
+# Strings (0.4, FX's third page): the strings ringing (last, so the pages above keep their sound)
+page 15
+spin K1 60
+wait 6000
+shot strings.png
+# Osc again, last (so the pages before keep their timing): drone II on an engine, Swarm (SEL + KNOB 3 back one: the round's last; it
+# starts 0.6 s after the turn); the manual's picture
+page 4
+press SEL
+spin K3 -1
+release SEL
+wait 2500
+expect par118 4
+shot osc.png
+# Noise setup (0.4, ENV's third page), last (so the pages before keep their timing): drone I's Filtered noise and
+# drone II's Particle drops on the pitch line
+page 3
+set 121 1
+set 122 2
+spin K1 60
+spin K3 100
+page 16
+wait 1500
+shot noise2.png
+# MIDI (0.4, GLO's third page), after it: Sync, Notes on Duo, channel 1 (a new FM-1's)
+page 17
+wait 400
+shot midi.png
+# FX LFO (0.4, LFO's third page), after it: the LFO on the effects, LFO I+II on all four, each depth a little different
+page 18
+set 65 3
+set 66 60
+set 142 40
+set 140 70
+set 141 -50
+wait 1500
+shot lfo3.png

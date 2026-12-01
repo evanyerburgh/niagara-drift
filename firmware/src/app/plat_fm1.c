@@ -31,7 +31,7 @@ static volatile uint32_t master_q12 = 2048;
 uint32_t plat_master(void) { return master_q12; }
 
 /* LEDs: the picture is built off-line and copied one byte per column (Felucca: clearing
- * and relighting would let the 10 kHz scan catch the dark gap and flicker) */
+ * and relighting would let the scan catch the dark gap and flicker) */
 static uint8_t led_pos[FM1_NKEY];
 static void led_pos_init(void)
 {

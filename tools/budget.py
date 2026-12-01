@@ -49,8 +49,11 @@ def base_build():
         m = re.search(r"image (\d+) B; RAM \.data\+\.bss (\d+) B of (\d+); pool (\d+) B of (\d+)", out)
         if not m:                                 # read from the build's own line: main may predate budget.json
             sys.exit("budget: main's build printed no sizes")
-        budget.write_text(json.dumps(dict(zip(("image", "ram", "ram_max", "pool", "pool_max"),
-                                              map(int, m.groups())))) + "\n")
+        b = dict(zip(("image", "ram", "ram_max", "pool", "pool_max"), map(int, m.groups())))
+        sp = re.search(r"spare room (\d+) B of (\d+)", out)       # NOINIT's spare room (since #145)
+        if sp:
+            b["spare"], b["spare_max"] = map(int, sp.groups())
+        budget.write_text(json.dumps(b) + "\n")
         stamp.write_text(rev + "\n")
     return rev, json.loads(budget.read_text())
 
@@ -71,14 +74,21 @@ def main():
     head = json.loads(head_f.read_text())
     rev, base = base_build()
     hc, bc = cost(ROOT), cost(BASE)
-    worst = max(hc, key=hc.get)
+    cpu0 = {k: v for k, v in hc.items() if "strings" not in k}     # the first core's (the strings' job is the second's)
+    worst = max(cpu0, key=cpu0.get)
+    job = next((v for k, v in hc.items() if "job alone" in k), None)
     pct = lambda i: f"{i * 0.017:.1f} %"                         # drone_cost's device estimate
     print(f"**Budget** (against main {rev[:7]}): "
-          f"RAM {kb(head['ram'])} of {kb(head['ram_max'])} ({delta(head['ram'], base['ram'], kb)}) · "
-          f"pool headroom {kb(head['pool_max'] - head['pool'])} ({delta(base['pool'], head['pool'], kb)}) · "
+          f"RAM {kb(head['ram'])} of {kb(head['ram_max'])} ({delta(head['ram'], base['ram'], kb)}"
+          f"{'' if head['ram_max'] == base['ram_max'] else ', its limit ' + delta(head['ram_max'], base['ram_max'], kb)}) · "
+          f"pool headroom {kb(head['pool_max'] - head['pool'])} "
+          f"({delta(head['pool_max'] - head['pool'], base['pool_max'] - base['pool'], kb)}) · " +
+          (f"spare room {kb(head['spare'])} of {kb(head['spare_max'])} ({delta(head['spare'], base.get('spare', 0), kb)}) · "
+           if head.get('spare_max') else "") +
           f"image {kb(head['image'])} ({delta(head['image'], base['image'], kb)}) · "
           f"engine worst case {hc[worst]:,} instr/sample, ~{pct(hc[worst])} of the FM-1 "
-          f"({(hc[worst] - bc.get(worst, hc[worst])) / bc.get(worst, hc[worst]) * 100:+.1f} %)")
+          f"({(hc[worst] - bc.get(worst, hc[worst])) / bc.get(worst, hc[worst]) * 100:+.1f} %)" +
+          (f" · the second core's job {job:,} instr/sample, ~{pct(job)}" if job else ""))
     print("\n<details><summary>Engine cost by case</summary>\n")
     print("| Case | main | this PR | change |\n|---|---:|---:|---:|")
     for name, v in hc.items():

@@ -3,7 +3,7 @@
  * (Kaiser, beta 6, cut at 0.92 of the half rate's Nyquist), 128 phases and the next sample's first */
 #define DLY_TAPS 8
 #define DLY_PH 128
-static const float dly_k[DLY_PH + 1][DLY_TAPS] = {
+static const float dly_k[DLY_PH + 1][DLY_TAPS] DR_RAM_DATA = {   /* in RAM: read every sample */
     {0.0118618446f, -0.0369631538f, 0.0664290529f, 0.918342043f, 0.0664290529f, -0.0369631538f, 0.0118618446f, -0.000997530885f},
     {0.0114122777f, -0.0350852834f, 0.0599382762f, 0.918301199f, 0.0730261117f, -0.0388593588f, 0.0123162925f, -0.00104951446f},
     {0.0109665906f, -0.0332226798f, 0.0535474914f, 0.918084421f, 0.0797220732f, -0.0407693557f, 0.0127741792f, -0.00110271959f},

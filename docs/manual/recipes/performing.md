@@ -1,7 +1,7 @@
 ---
 title: Performing
 intro: "Play it live: change chords unheard, loop your hands, reach another page, play in time"
-description: "Recipes for playing Niagara Drift live: retune a drone in silence, loop your knob moves, peek at another page, follow a MIDI clock."
+description: "Recipes for playing Niagara Drift live: retune a drone in silence, loop your knob moves, peek at another page, play the drones from a keyboard, follow a MIDI clock."
 image: p-retune-1.png
 ---
 
@@ -12,7 +12,7 @@ image: p-retune-1.png
 *Drone II out, a new note, back in*
 
 1. Hold [[SEL]] and tap [[PLAY]]: drone II fades out.
-2. Press [[HOME]] until you're on **Pitch**, and turn KNOB 3 to a new note.
+2. Tap [[HOME]] twice for **Pitch**, and turn KNOB 3 to a new note.
 3. [[SEL]] + [[PLAY]] again: it fades back in on the new chord.
 
 > **Good to know.** How fast it fades is **Fade** (Setup 1, KNOB 1).
@@ -40,7 +40,7 @@ image: p-retune-1.png
 
 **Listen** (`p-loop`)
 
-- 0:00 P14 Tape
+- 0:00 P14 Thrum
 - 0:01 REC: drone I's cutoff down and back up
 - 0:06 REC again: the move loops
 
@@ -53,14 +53,38 @@ image: p-retune-1.png
 3. Let go: you're back where you were, the change kept.
 
 
+### Play the drones from a keyboard {#keys}
+
+*A MIDI keyboard tunes the drones: left of C4 drone I, from C4 up drone II*
+
+1. Plug the keyboard's MIDI out into the TRS jack (through a Type A adapter), or send notes from a computer over USB.
+2. Set the keyboard to send on channel 1.
+3. Tap [[PLAY]].
+4. Play a key below C4: drone I goes to that note and stays there.
+5. Play a key from C4 up: drone II goes to that note.
+
+> **Good to know.** Nothing needs holding: each drone stays on the last note you played. To move the split, tap
+> [[GLO]] three times for **MIDI** and turn KNOB 3, **Split at**. **Multi** (KNOB 1 there) gives each drone its own
+> channel, for two tracks in a DAW: drone I on the channel set, drone II on the next. Notes tune even with Pitch lock
+> on; velocity and note-offs are ignored. More in [MIDI](../reference/midi.md).
+
+![MIDI, Notes on Split, channel 1, Split at C4](../media/p-keys-0.png "Split at C4")
+
+**Listen** (`p-keys`)
+
+- 0:00 P1 Niagara: drone I on D3, drone II on A3
+- 0:03 A2, below the split: drone I goes down to it and stays
+- 0:08 E4, from the split up: drone II goes up to it
+- 0:13 F2 and C5 together: a new chord, nothing held
+
 ### Play in time with a MIDI clock {#clock}
 
 *Send a clock: the Swell, the LFO, the delay and Wander follow it*
 
 1. Send a MIDI clock from a DAW or a drum machine, over USB or the TRS jack.
-2. Press [[ARP]] for the **Swell**, and turn KNOB 1, **Division**, to a note value: it breathes in time.
+2. Tap [[ARP]] for the **Swell**, and turn KNOB 1, **Division**, to a note value: it breathes in time.
 
-> **Good to know.** **Sync** (Setup 1, KNOB 4) on follows a clock, off ignores it. More in
+> **Good to know.** **Sync** (the MIDI page, [[GLO]]'s third, KNOB 4) on follows a clock, off ignores it. More in
 > [MIDI](../reference/midi.md).
 
 ![Swell, 1/4 at 80 BPM](../media/p-clock-0.png "1/4 at 80 BPM")

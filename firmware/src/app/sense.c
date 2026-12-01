@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Velocity sensing from the key's contact resistance.
  *
- * Each key on the two analog rows is sampled every ~2.2 ms (fm1_input.h): the ADC reading of
+ * Each key on the two analog rows is sampled every ~4.4 ms (fm1_input.h; 2.2 at 10 kHz): the ADC reading of
  * the row against its pull-up, 1023 with the key open, falling as the carbon pill under the key
  * is pressed harder (its resistance drops with force). A press crosses TOUCH (the pill has
  * started to conduct); the dome snaps, so the pill lands within a sample or two whatever the
@@ -40,7 +40,7 @@
  * median of 32. The aftertouch is pressing harder than the note landed: 0 at the landing reading,
  * 127 d_at_range below it (in pull mode it is easing off from the floor, the only range that
  * reading has; driven, that made every lightly held note full pressure). With WAIT 2 the velocity
- * waits for two driven samples (6.6 ms after the touch instead of 4.4).
+ * waits for two driven samples (6.6 ms after the touch instead of 4.4 at 10 kHz; 13.2 and 8.8 at 5).
  *
  * Calibration (sense_learn): each key's floor and ceiling follow its own landings, as running
  * quantiles: the floor near its firmest 1/32 of presses, the ceiling near its lightest 1/32. A
@@ -70,7 +70,7 @@
 
 #define SN_NKEYS 27
 #define SN_PRE 8
-#define SN_CAP 48                      /* samples of a capture (~105 ms at 2.2 ms) */
+#define SN_CAP 48                      /* samples of a capture (~210 ms at 4.4 ms) */
 #define SN_NEV 16
 
 enum { SN_OPEN, SN_TOUCH, SN_DOWN, SN_LIFT };

@@ -19,7 +19,7 @@ checked by a native speaker: corrections welcome.
 4. **Polite, plain manual style (です・ます)**, short sentences. Steps as numbered lists, as in English.
 5. **Punctuation:** 。and 、 in Japanese sentences; numbers, units and ranges half-width (1.45 s → 1.45秒, 0–100,
    KNOB 1–4). No spaces between Japanese words; a space is fine around English words for reading.
-6. **Names stay as they are**: Niagara Drift, FM-1, M-VAVE, M-Flasher, M-UPGRADE, Chrome, Edge, GitHub. The Presets'
+6. **Names stay as they are**: Niagara Drift, FM-1, M-VAVE, M-Flasher, M-UPGRADE, Chrome, Edge, GitHub, The Firmware Hub, fm1-editor.com, fm1-emu. The Presets'
    names (NIAGARA, SONAR, ...) and the Tunings' (La Monte Young, Partch) stay in English letters.
 7. **Drone I / drone II**: ドローン I / ドローン II (Roman numerals, as on screen).
 8. **Every heading keeps the English page's link name**: `## ノブ {#knobs}`, `### クリックとチック {#ticks}`, so a link
@@ -37,6 +37,8 @@ checked by a native speaker: corrections welcome.
 |---|---|---|
 | drone | ドローン | |
 | drone synth | ドローン・シンセ | |
+| cheat sheet | チートシート | the printable page (web/emu/cheatsheet), in English only |
+| split (a keyboard split at a note) | スプリット | MIDI's Notes: Split, Split at stay in English letters on screen |
 | firmware | ファームウェア | |
 | install / installer | インストール / インストーラー | |
 | web installer | Webインストーラー | |
@@ -46,7 +48,8 @@ checked by a native speaker: corrections welcome.
 | sounds and scenes (yours) | サウンドとシーン | |
 | save (a sound) | 保存する | SAVE the button stays [SAVE] |
 | safe mode | セーフ・モード | |
-| update mode (the chip's) | アップデート・モード | |
+| update mode (the chip's, as the screen's "UPDATE MODE IN" names it; the installer's too) | アップデート・モード | |
+| rescue mode (Unbrick my FM-1's name for the update mode; said once, in Help) | レスキュー・モード | |
 | bootloader | ブートローダー | |
 | memory chip | メモリー・チップ | |
 | USB data cable | USBデータ・ケーブル | "not a charge-only cable": 充電専用ではない |
@@ -91,7 +94,13 @@ checked by a native speaker: corrections welcome.
 | partner (oscillator) | パートナー・オシレーター | screen name Partner stays |
 | detune | デチューン | Roland and Korg both write デチューン |
 | sub oscillator / subharmonic | サブ・オシレーター / サブハーモニック | |
+| engine (a drone's oscillator: Wave or one of Plaits') | エンジン | as Mutable Instruments' Japanese pages; the engines' names and controls stay in English |
+| formant | フォルマント | |
 | noise (white / pink) | ノイズ（ホワイト / ピンク） | |
+| noise source | ノイズ・ソース | the source's names stay as on screen: White-pink, Filtered, Particle |
+| drop (Particle noise) | 粒 | 小さな共鳴する粒; a rush: ざあっという音 |
+| grainy | ざらついた | Clock turned down |
+| tuned to the drone | ドローンの音程に合わせた | |
 | filter (low-, band-, high-pass) | フィルター（ローパス / バンドパス / ハイパス） | |
 | cutoff | カットオフ | |
 | resonance | レゾナンス | |
@@ -122,6 +131,7 @@ checked by a native speaker: corrections welcome.
 | time | タイム | prose: 時間 |
 | tempo / clock / sync | テンポ / クロック / 同期 | |
 | MIDI in | MIDIイン | |
+| audio over USB | USBオーディオ | the FM-1 as an audio input; "sound card" サウンド・カード, "sampler" サンプラー |
 | headphones / speaker | ヘッドホン / スピーカー | |
 | low end (bass) | 低音 | |
 | volume (MASTER) | 音量 | MASTER stays as printed |
@@ -141,15 +151,21 @@ checked by a native speaker: corrections welcome.
 | beating (two tones) | うなり / うなる | |
 | latch / latched | ラッチ / ラッチされる | the screen's "latched" stays |
 | peek (at a page) | のぞく | |
-| glide (a scene, a pitch) | なめらかに移る / すべる | a scene: なめらかに移る; a pitch: すべる |
+| a knob of choices (a type, a wave, a Tuning, an engine) | 選択肢のノブ | 0.4 |
+| the list (its choices shown while it turns) | リスト | |
+| glide (a pitch); a scene's change | すべる / なめらかに移る | a pitch: すべる; a scene's change (the English no longer says "glide" for a scene: it reads as a pitch glide): なめらかに移る |
 | crossfade by pressure | 押した分だけクロスフェード | |
 | gesture key | ジェスチャー・キー | |
 | pressure gesture / held gesture | 押す強さのジェスチャー / 長押しのジェスチャー | |
 | tutorial | チュートリアル | |
 | speed mod / delay mod | スピード・モジュレーション / ディレイ・モジュレーション | in prose; the screen's Speed mod, Delay mod stay |
-| send (LFO) | センド | ピッチ・センド, カットオフ・センド |
+| send (LFO) | センド | ピッチ・センド, カットオフ・センド, ノイズ・センド |
 | runaway (echoes) | 暴走 | the screen's "runaway" stays |
 | tail (reverb) | 残響 | |
+| the strings (FX's third page) | 弦 | |
+| sympathetic strings | 共鳴弦 | |
+| nut (of a string) | ナット | |
+| bridge (of a string) | ブリッジ | |
 | the pictures (a page's drawing) | 画面の絵 | Good to know's "The pictures" |
 | stepped figure | ステップするフレーズ | |
 | growl, snarl (the sound) | グロウル | うなり is only for beating |

@@ -3,6 +3,7 @@
 # at rest, KNOB 4 in two halves (Dly mix, "+ SEL Type"); SEL + KNOB 4 turning the delay's type, its lower half lit
 # and only Mix dim; Reverb with its type on KNOB 3 and "+ SEL Into" under Rev mix, then SEL + KNOB 4 turning what
 # goes into it. Not a test of its own (no expectations).
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 tap PLAY
 wait 2000

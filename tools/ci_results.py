@@ -10,6 +10,7 @@ earlier result), and the same-samples check's own summary (what differs, file by
 Waits at most 25 minutes; whatever hasn't finished by then is reported as still running.
 """
 import json
+import re
 import subprocess
 import sys
 import time
@@ -34,7 +35,13 @@ def runs(repo, sha):
 
 def same_samples_text(repo, job_id):
     """The check's summary from its log: the '### Same samples' line and the table under it."""
-    log = gh("api", f"repos/{repo}/actions/jobs/{job_id}/logs")
+    try:
+        log = gh("api", f"repos/{repo}/actions/jobs/{job_id}/logs")
+    except subprocess.CalledProcessError as e:      # a newer gh refuses a log with terminal colors unless asked
+        if "--allow-escape-sequences" not in (e.stderr or ""):
+            raise
+        log = gh("api", "--allow-escape-sequences", f"repos/{repo}/actions/jobs/{job_id}/logs")
+    log = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", log)  # the colors out, so the lines read as text
     lines, keep = [], False
     for raw in log.splitlines():
         text = raw.split(" ", 1)[1] if raw[:4].isdigit() and " " in raw else raw   # drop the timestamp

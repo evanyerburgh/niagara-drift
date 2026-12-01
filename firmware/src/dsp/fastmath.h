@@ -59,7 +59,8 @@ static inline float fm_exp2_nf(int32_t n, float f)
 }
 
 /* 2^x. Split x = n + f, f in [-0.5, 0.5]; fitted polynomial for 2^f. */
-static inline float fm_exp2f(float x)
+/* always inlined: the strings' job (RAM code on the second core) can't call the flash */
+static inline __attribute__((always_inline)) float fm_exp2f(float x)
 {
     float fl;
     if (x < -126.0f)
@@ -183,7 +184,8 @@ static inline float fm_sin_turns(float ph)
     return fm_sin_pi(x * FM_TWO_PI);
 }
 
-static inline float fm_sqrtf(float x)
+/* always inlined: the engines' crossfade (RAM code on the second core) can't call the flash */
+static inline __attribute__((always_inline)) float fm_sqrtf(float x)
 {
     fm_bits_t b;
     float y;

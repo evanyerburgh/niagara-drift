@@ -1,30 +1,30 @@
 ---
 title: Scenes and banks
-intro: "The white keys: your sounds, gliding or crossfaded in by pressure"
+intro: "The white keys: your sounds, coming in slowly or crossfaded in by pressure"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 ## Scenes and banks
 
-The white keys play your saved sounds, gliding in, or crossfading as you press.
+The white keys play your saved sounds, coming in slowly, or crossfading as you press.
 
 ## Scenes
 
-<img src="../../img/keys-scenes.png" width="720" alt="The white keys 1 to 8 picked out: each holds a scene. Tap: glide to it; press: crossfade toward it; SAVE + tap: store the sound there">
+<img src="../../img/keys-scenes.png" width="720" alt="The white keys 1 to 8 picked out: each holds a scene. Tap: move to it; press: crossfade toward it; SAVE + tap: store the sound there">
 
 White keys 1–8 hold scenes: saved sounds you move between.
 
-> **What a scene keeps.** The sound and its Tuning, but not the room: Pressure, Stereo, Tune, Sync, Pitch lock and
-> the Setup times stay as they are.
+> **What a scene keeps.** The sound and its Tuning, but not the room: Pressure, Stereo, Tune, Pitch lock, the Setup
+> times and the MIDI page (Notes, Channel, Split at, Sync) stay as they are.
 
 ### Tap a new scene key
 
-Glides to the scene, and stays.
+Moves to the scene, and stays. The change leaves slowly, moves fastest halfway and settles in.
 
 ### Press a new scene key
 
-Crossfades toward the scene, as far as you press. Let go and it glides back.
+Crossfades toward the scene, as far as you press. Let go and it moves back.
 
 ### Keep a blend
 
@@ -71,15 +71,21 @@ Hold [[SEL]] and tap a gesture key. The bank's scenes are then on white keys 1�
 
 ### Playing scenes
 
-- **The glide** takes the Scene time (Setup 1). Turn a knob to stop it part way.
+- **The change** takes the Scene time (Setup 1). Turn a knob to stop it part way. A press follows your finger instead,
+  at its own speed.
+- **The switches** (a black key's setting, a type, the Tuning) change one after another through the middle of the
+  change, not all at once, each fading over a third of the change (or the Morph, if that's longer). An engine or a
+  noise source crossfades from half way.
 - **A tap** is anything let go within half a second, however hard.
-- **The screen** says how far a press has gone ("3.5 40%"), "KEPT" for a kept blend, and "→ 3.5" as it glides back.
+- **The scene you're on**, nothing changed, only flashes its key when tapped: nothing moves, and Undo keeps the sound
+  before it.
+- **The screen** says how far a press has gone ("3.5 40%"), "KEPT" for a kept blend, and "→ 3.5" as it moves back.
 - **The keys' lights:** lit keys hold a scene; the one you're on blinks slowly until you change something.
 - **Keys 9–16** are the [gestures](gestures.md).
 
 ### From 0.2
 
-- **From 0.2:** scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then banks 4 and 5 if needed (the screen says how many); none is written over. 0.2's presets that 0.3
+- Scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then banks 4 and 5 if needed (the screen says how many); none is written over. 0.2's presets that 0.3
   doesn't keep (Eerie, Glass, Tanpura, Whistle, Cathedral, Metal) are in bank 6, keys 1–6 (6.1 to 6.6); Heaven is now Sibyl, Clean
   is Bare. Feedback moved to KNOB 1 on Life, Cross-mod to KNOB 4 on Mods, Tune to KNOB 2 on Setup 2; HOME opens
   Drones, FX opens Space.

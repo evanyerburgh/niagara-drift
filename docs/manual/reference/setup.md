@@ -7,29 +7,28 @@ intro: "GLO: the room's settings and the Tuning"
 
 ## Setup
 
-Settings for the FM-1 itself, not for a sound: how long changes take, the clock, the Tuning and the keys' touch.
+Settings for the FM-1 itself, not for a sound: how long changes take, the Tuning, the keys' touch and MIDI.
 
 ## Knobs
 
-[[GLO]] opens Setup 1; [[GLO]] again, Setup 2. These belong to the FM-1, not to a sound: scenes don't change them,
+[[GLO]] opens Setup 1; [[GLO]] again, Setup 2; again, MIDI. These belong to the FM-1, not to a sound: scenes don't change them,
 except the Tuning.
 
-<img src="../../img/knobs-setup.png" width="520" alt="Knobs 1 to 4 on Setup 1 (fade, morph, scene time, sync) and Setup 2 (tuning, tune, stereo, pressure)">
+<img src="../../img/knobs-setup.png" width="520" alt="Knobs 1 to 4 on Setup 1 (fade, morph, scene time), Setup 2 (tuning, tune, stereo, pressure) and MIDI (notes, channel, split at, sync)">
 
 ## Setup 1
 
-<img class="shot" src="../../img/screen-setup.png" width="240" alt="The Setup 1 page: the fade, morph and scene times, and Sync">
+<img class="shot" src="../../img/screen-setup.png" width="240" alt="The Setup 1 page: the fade, morph and scene times">
 
 | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|
-| Fade | Morph | Scene time | Sync |
+| Fade | Morph | Scene time | |
 
 | Knob | What it does |
 |---|---|
 | **Fade** | How long PLAY takes: up to 60 s (1.5 s to start) |
-| **Morph** | How long a black key or a new LFO wave takes to move the sound: 0.02–30 s (2 s to start) |
+| **Morph** | How long a black key or a new LFO wave takes to move the sound: 0.02–30 s (2 s to start). In a scene's change, its switches take a third of the Scene time when that's longer |
 | **Scene time** (on screen Scene) | How long every scene move takes: 0.1 s to 5 minutes (about 8 s to start) |
-| **Sync** | **On** follows a MIDI clock; **Off** ignores it |
 
 ## Setup 2
 
@@ -46,6 +45,23 @@ except the Tuning.
 | **Stereo** | Mono to drone I left, drone II right |
 | **Pressure** (on screen Press.) | How hard you press the scene keys: up for a light touch, down for a firm one |
 
+## MIDI {#midi}
+
+<img class="shot" src="../../img/screen-midi.png" width="240" alt="The MIDI page: the 16 channels with 1 lit, the split, the clock's beats; Notes Split, Channel 1, Split at C4, Sync on">
+
+| KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|
+| Notes | Channel | Split at | Sync |
+
+| Knob | What it does |
+|---|---|
+| **Notes** | How notes tune the drones: **Split** (to start), one channel split by a note; **Multi**, a channel each; or **Off** |
+| **Channel** (on screen Chan.) | The channel: 1 to start; on Multi drone I's, drone II on the next (1-2 up to 15-16) |
+| **Split at** | Below it drone I, from it up drone II: C4 to start |
+| **Sync** | **On** follows a MIDI clock; **Off** ignores it |
+
+More in [MIDI](midi.md#page).
+
 ## Tunings
 
 Eleven Tunings: 12-tone and ten microtonal ones, with notes between a piano's keys. Equal temperaments of 19, 31 and
@@ -53,7 +69,7 @@ Eleven Tunings: 12-tone and ten microtonal ones, with notes between a piano's ke
 Harry Partch.
 
 > **A sound carries its Tuning.** A scene saved on LMY brings LMY back, even with Pitch lock on. A preset plays on
-> 12-tone unless it has its own. The Tuning changes half way through a scene's glide.
+> 12-tone unless it has its own. The Tuning changes part way through a scene's change.
 
 | Tuning | What it is |
 |---|---|
@@ -92,4 +108,4 @@ hear is within 10 cents; otherwise the familiar name ("5th").
 ### Pictures
 
 - On Setup 1, a row for each time, ending where its knob is; on Setup 2, the Tuning as a ring, a tick
-  a note, turned by Tune.
+  a note, turned by Tune; on MIDI, the 16 channels (the ones listened to lit), the split and the clock's beats.

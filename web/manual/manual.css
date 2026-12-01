@@ -89,6 +89,8 @@ main:focus { outline: none; }
 .prose svg.diagram.tall { display: none; max-width: 400px; }
 .prose svg.diagram:not(.wide) + p { margin-top: -.8rem; font-size: .88rem; line-height: 1.4; color: var(--muted); max-width: 760px; }   /* its caption */
 @media (max-width: 600px) { .prose svg.diagram.wide { display: none; } .prose svg.diagram.tall { display: block; } }
+/* a page's knobs on a phone: their 2 x 2 picture (make_manual.py), at its own width, not the wide one's 520 */
+@media (max-width: 600px) { .prose picture.knobs img { width: 100%; max-width: 400px; height: auto; } }
 @media (max-width: 600px) { .prose img.shot { float: none; display: block; margin: 0 0 16px; } }
 .prose img { max-width: 100%; height: auto; image-rendering: pixelated; border-radius: 8px; }
 .prose code { font: 500 .88em var(--mono); background: var(--card); padding: .05em .35em; border-radius: 5px; }
@@ -131,9 +133,13 @@ main:focus { outline: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
 .tabs a { text-decoration: none; padding: .5em 1em; border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 600; }
 .tabs a[aria-current] { background: var(--pale); color: var(--black); }
-@media (max-width: 820px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 22px; padding: 0 16px;
+/* a tablet: the tabs on two rows, all seen; a phone: one row scrolling sideways, its right edge fading while there's
+ * more to the right (manual.js sets .end at the end) */
+@media (max-width: 640px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 22px; padding: 0 16px;
                                     scroll-padding: 0 16px; }
-                            .tabs::-webkit-scrollbar { display: none; } .tabs a { white-space: nowrap; flex: none; } }
+                            .tabs::-webkit-scrollbar { display: none; } .tabs a { white-space: nowrap; flex: none; }
+                            .tabs:not(.end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+                                              mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent); } }
 .onpage-nav { margin: 0 0 36px; }
 /* a group of recipes: a small label, as in the list at the top, so each recipe's title is the big heading */
 .prose h2.group-head { font: 500 .85rem var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
@@ -250,7 +256,7 @@ figcaption { font-size: .85rem; color: var(--muted); margin-top: .35rem; line-he
 .feedback legend { font-weight: 600; color: var(--pale); margin-bottom: 6px; padding: 0; }
 .feedback fieldset label { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--ink); }
 .feedback input[type=radio] { accent-color: var(--pale); width: 1.1em; height: 1.1em; }
-.feedback .gotcha { position: absolute; left: -9999px; }
+.feedback .gotcha { display: none; }   /* off-screen, browsers' autofill filled it and Formspree took players' messages for spam */
 .feedback .sent-note { margin: 0; color: var(--muted); font-size: .9rem; }
 .feedback button { justify-self: start; font: 600 1rem "Inter Tight", sans-serif; color: var(--black); background: var(--pale);
   border: 0; border-radius: 999px; padding: .6em 1.6em; cursor: pointer; }

@@ -11,6 +11,8 @@
 #define LK_VAL_H 88
 #define LK_PIC_Y LK_BAR_H
 #define LK_PIC_H (LK_VAL_Y - LK_BAR_H)
+_Static_assert(240u * LK_PIC_H <= CV_MAX && 240u * LK_VAL_H <= CV_MAX && 240u * LK_BAR_H <= CV_MAX,
+               "every band fits the canvas (gfx.c's CV_MAX)");
 
 /* the palette (the spec's tokens; RGB565 on the FM-1, rechecked for contrast after rounding) */
 #define LK_BG RGB(7, 6, 11)                  /* the ground */
@@ -94,8 +96,8 @@ static void lk_page_name(int v, char *name)
     }
     name[i] = 0;
     for (b = 0; b < (int)NPAGE_BTN; b++)
-        if (v >= PAGE_BTN[b].first && v < PAGE_BTN[b].first + PAGE_BTN[b].n && PAGE_BTN[b].n > 1 && i > 2 &&
-            name[i - 2] == ' ' && name[i - 1] == '1' + v - PAGE_BTN[b].first)
+        if (pg_of(b, v) >= 0 && PAGE_BTN[b].n > 1 && i > 2 &&
+            name[i - 2] == ' ' && name[i - 1] == '1' + pg_of(b, v))
             name[i - 2] = 0;
 }
 
@@ -103,41 +105,64 @@ static void lk_page_name(int v, char *name)
  * (the spec: "1.5 changed"). A bank picked (SEL + D5-G5) leaves the sound as it was: not a change */
 static int16_t lk_at = -1;
 static uint8_t lk_chg;
+static int8_t lk_prev = -1;
+static uint8_t lk_prev_bank, lk_begun;
+#ifdef OM_HOST
+void lk_host_reboot(void) { lk_at = -1; lk_chg = 0; lk_prev = -1; lk_begun = 0; }   /* the host's reboot: as at power-on */
+#endif
 static void lk_sound_at(void)
 {
-    static int8_t prev = -1;
-    static uint8_t prev_bank;
+    if (!lk_begun) {                           /* after a power-off: where it was (the project keeps it), so the
+                                                * header still says "P5 changed" (an unmoved one: ui_init) */
+        lk_begun = 1;
+        lk_prev_bank = proj.bank;
+        if (proj.snd_at) {
+            lk_at = (int16_t)(proj.snd_at - 1u);
+            lk_chg = proj.snd_chg ? 1u : 0u;
+        }
+    }
     if (ui.scene_at >= 0 && ui.morph < 0 && ui.press < 0) {   /* there (a glide on its way names where it's from) */
         lk_at = (int16_t)(proj.bank << 4 | ui.scene_at);
         lk_chg = 0;
-    } else if (ui.scene_at < 0 && prev >= 0 && proj.bank == prev_bank && lk_at >= 0) {
+    } else if (ui.scene_at < 0 && lk_prev >= 0 && proj.bank == lk_prev_bank && lk_at >= 0) {
         lk_chg = 1;
     }
-    prev = ui.scene_at;
-    prev_bank = proj.bank;
+    lk_prev = ui.scene_at;
+    lk_prev_bank = proj.bank;
+    proj.snd_at = lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u;   /* (saved with the sound's next save) */
+    proj.snd_chg = lk_chg;
 }
 
-/* the gesture to show: the one last pressed of those in or on their way (-1 none) */
+/* the gesture to show: the one last pressed of those held or moving, or arrived under 2 s ago (-1 none). A latched
+ * one that has arrived isn't shown: its key's light says it, and how far (Evan, 2026-11-25: "they are wasting space
+ * because the lights are already on the keys") */
+#define LK_GEST_HOLD_MS 2000u                /* (Evan, 2026-11-25: 1.5 s too short to see it latch) */
 static int lk_gesture(void)
 {
     int g, best = -1;
+    const uint32_t now = plat_ms();
     for (g = 0; g < DR_NGEST; g++)
-        if ((ui.g_amt[g] > 0.005f || proj.par[gl_par(g)]) && (best < 0 || (int32_t)(ui.g_t0[g] - ui.g_t0[best]) > 0))
+        if (((ui.g_held >> g & 1u) || (ui.g_amt[g] > 0.005f && now - ui.g_mv_t[g] < LK_GEST_HOLD_MS)) &&
+            (best < 0 || (int32_t)(ui.g_t0[g] - ui.g_t0[best]) > 0))
             best = g;
     return best;
 }
 #define LK_TRACK RGB(119, 114, 138)          /* the glide's line, before it fills */
-/* a badge's width; a gesture's with its % takes the room of "100%" whatever the number, so nothing after it moves */
-static int32_t lk_badge_w(int pct, const char *s)
+/* a badge's width; a gesture's with its % takes the room of "100%" whatever the number, so nothing after it moves;
+ * small: a size down before its % gives way (Evan, 2026-11-28): 1 15 px, 2 13 px (the rule for a value too wide; 13
+ * alone was "too small" on PITCH MOVES where 15 fits) */
+#define LK_F_TAG_S(n) ((n) >= 2 ? &FONT_U2 : &FONT_XS)
+static int32_t lk_badge_w(int pct, int small, const char *s)
 {
-    int32_t w = text_w(&LK_F_TAG, s);
+    const felucca_font_t *f = small ? LK_F_TAG_S(small) : &LK_F_TAG;
+    int32_t w = text_w(f, s);
     if (pct) {
         const char *p = s;
         int32_t wn = 0;
         while (*p && *p != ' ')
             p++;
-        wn = text_w(&LK_F_TAG, p);
-        w += text_w(&LK_F_TAG, " 100%") - wn;
+        wn = text_w(f, p);
+        w += text_w(f, " 100%") - wn;
     }
     return w;
 }
@@ -152,6 +177,8 @@ static struct {
     int8_t on, to, back;
     uint8_t bank;
 } lk_gl;
+#define LK_GAP(rx) ((rx) < 232 ? LK_BAR_GAP : 0)   /* nothing at the right: the badges may run to the margin (8,
+                                                * as the left's; Evan, 2026-11-28: STUTTER's % small beside an empty right) */
 #define LK_BAR_GAP 11                         /* the header: the least room between its left and right (11, not 12: "1.1
                                                 * changed" beside DRONES and [PLAY], 2026-11-13) */
 static int lk_glide(uint32_t now, float *line, int *bank)
@@ -197,12 +224,13 @@ static int lk_glide(uint32_t now, float *line, int *bank)
     return -1;
 }
 
-/* left to right the page's name, its "1/2" (or PEEK), what's running (REC or LOOP, SWELL, a gesture, II OUT); at the
+/* left to right the page's name, its "1/2" (or PEEK), what's running (REC or LOOP, a gesture held or moving, II OUT;
+ * not SWELL since 0.4: ARP's light pulses with it, Evan 2026-11-25); at the
  * right PLAY's state, then the sound: its key, and a Preset's name only with room for both ("changed" once a hand has
  * moved it); on its way to a scene, where to, in gold ("→ P3 EERIE"); peeking, where letting go goes ("let go:
  * DRONES"). A glide or a fade fills a gold line under it. When it's full, what gives way, in order: PLAY's state to its
- * short form ("PLAY", as before), the "1/2", "changed", SWELL, the Preset's name (Evan, 2026-11-10: the name stays, so
- * the player sees which Preset is playing), the key (Evan, 2026-11-01), then a latched gesture's word, PLAY's state;
+ * short form ("PLAY", as before), the "1/2", "changed", (SWELL, before 0.4), the Preset's name (Evan, 2026-11-10: the name stays, so
+ * the player sees which Preset is playing), the key (Evan, 2026-11-01), then a gesture's %, PLAY's state;
  * the page's name never */
 static void lk_bar(void)
 {
@@ -213,17 +241,18 @@ static void lk_bar(void)
     float line = -1.0f;                      /* the line under the header, 0..1 (a glide's or the fade's), or none */
     uint32_t h;
     char name[20], half[6] = "", rec[12] = "REC ", gname[20], key[10] = "", back[28] = "let go: ";
-    const char *badge[6], *sound = 0, *state, *st_short, *chg = 0;
-    uint16_t bcol[6], st_col = LK_LABEL, name_col = LK_WHITE, key_col = LK_LABEL;
-    int nb = 0, swell = -1, gb = -1, lpb = -1, glen = 0, gtrim = 0, show_half, show_chg, show_name;
+    const char *badge[6], *sound = 0, *state, *st_short, *chg = 0, *sw = 0, *sw_short = 0;
+    uint16_t bcol[6], st_col = LK_LABEL, name_col = LK_WHITE, key_col = LK_LABEL, sw_col = LK_LABEL;
+    int nb = 0, swell = -1, gb = -1, lpb = -1, glen = 0, gtrim = 0, gsmall = 0, show_half, show_chg, show_name;
+    int sw_full = 1;                           /* the Swell's state in full ("off · tap [ARP]"), else "on" / "off" */
     lk_sound_at();
     gest = lk_gesture();
     glide = lk_glide(now, &line, &gbank);
     if (glide == -1 && (ui.playing ? fade_q() < 20 : fade_q() > 0)) {   /* PLAY's fade in or out, as it runs */
         line = ui.playing ? dr_fade : 1.0f - dr_fade;
     }
-    if (gest >= 0 && !(proj.par[gl_par(gest)] && !(ui.g_held >> gest & 1u)))
-        gest_pct = (int)(ui.g_amt[gest] * 100.0f + 0.5f);   /* coming in or going: how far, in % (Evan, 2026-11-07:
+    if (gest >= 0)
+        gest_pct = (int)(ui.g_amt[gest] * 100.0f + 0.5f);   /* held or moving: how far, in % (Evan, 2026-11-07:
                                                               * the number says more than four cells did) */
     h = hash(hash(2166136261u ^ rec_s ^ (ui.view == V_PULSE ? (uint32_t)ui_clock_bpm() << 20 : 0u),
                   0x4C42u | ui.view << 16 | ui.playing << 21 | ui.loop << 22 | (uint32_t)proj.par[P_PULSE] << 24 |
@@ -242,7 +271,7 @@ static void lk_bar(void)
     lk_page_name(ui.view, name);
     for (i = 0; i < (int)NPAGE_BTN; i++)       /* which of its button's pages: "1/2" */
         if (on_pages(i) && PAGE_BTN[i].n > 1) {
-            half[0] = (char)('1' + ui.view - PAGE_BTN[i].first);
+            half[0] = (char)('1' + pg_of(i, ui.view));
             half[1] = '/';
             half[2] = (char)('0' + PAGE_BTN[i].n);
             half[3] = 0;
@@ -261,23 +290,14 @@ static void lk_bar(void)
         badge[nb] = ui.loop == L_REC ? rec : "LOOP";
         bcol[nb++] = LK_WHITE;
     }
-    if (proj.par[P_PULSE] && ui.view != V_PULSE) {
-        swell = nb;
-        badge[nb] = "SWELL";
-        bcol[nb++] = LK_CORAL;
-    }
-    if (gest >= 0) {                           /* "WASH 40%", or "CHORD latched" (gold: the spec) */
+    if (gest >= 0) {                           /* "WASH 40%" (gold: the spec); latched and there: none */
         char *q = scopy(gname, GESTURE[gest]);
         glen = (int)(q - gname);
-        if (gest_pct < 0)
-            scopy(q, " latched");
-        else {
-            *q++ = ' ';
-            itoa_u((uint32_t)gest_pct, q);
-            while (*q)
-                q++;
-            scopy(q, "%");
-        }
+        *q++ = ' ';
+        itoa_u((uint32_t)gest_pct, q);
+        while (*q)
+            q++;
+        scopy(q, "%");
         gb = nb;
         badge[nb] = gname;
         bcol[nb++] = LK_GOLD;
@@ -315,7 +335,9 @@ static void lk_bar(void)
         chg = 0;
         key_col = LK_GOLD;
     }
-    if (ui.view == V_PULSE) {                  /* SWELL alone, in its coral; at the right whether it's on (the spec) */
+    if (ui.view == V_PULSE) {                  /* SWELL in its coral, whether it's on beside it (in the "1/2"'s place);
+                                                * the right as every page's: PLAY's state, the sound (Evan, 2026-11-28:
+                                                * stopped it didn't say [PLAY], nor the Preset or "changed") */
         static char bpm[20];
         if (proj.par[P_PULSE] && dr_ext_spb > 0.0f) {
             char *q = scopy(bpm, "on \xC2\xB7 ");
@@ -324,13 +346,10 @@ static void lk_bar(void)
                 q++;
             scopy(q, " bpm");
         }
-        state = !proj.par[P_PULSE] ? "off \xC2\xB7 tap [ARP]" : dr_ext_spb > 0.0f ? bpm : "on";
-        st_short = proj.par[P_PULSE] ? "on" : "off";
-        st_col = proj.par[P_PULSE] ? LK_SWELL : LK_LABEL;
+        sw = !proj.par[P_PULSE] ? "off \xC2\xB7 tap [ARP]" : dr_ext_spb > 0.0f ? bpm : "on";
+        sw_short = proj.par[P_PULSE] ? "on" : "off";
+        sw_col = proj.par[P_PULSE] ? LK_SWELL : LK_LABEL;
         name_col = LK_CORAL;
-        sound = 0;
-        chg = 0;
-        key[0] = 0;
     }
     if (peek) {                                /* a page button held: where letting go goes, in the sound's place */
         lk_page_name(ui.hold_from, back + 8);
@@ -341,26 +360,34 @@ static void lk_bar(void)
         chg = 0;
         key[0] = 0;
     }
-    for (drop = 0; drop < 10; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 no "changed";
-                                                * 4 no SWELL; 5 no name; 6 no key (or "→ P3"); 7 the gesture by its name
-                                                * alone, latched or held ("CHORD"); 8 no LOOP while a gesture shows
-                                                * (Evan, 2026-11-18: on PITCH MOVES it had hidden the gesture); 9 no
-                                                * PLAY's state (a peek keeps where it goes) */
-        const char *st = !state || (drop >= 9 && !peek) ? 0 : drop >= 1 ? st_short : state;
+    for (drop = 0; drop < 12; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 no "changed";
+                                                * 4 no SWELL; 5 no name; 6 no key (or "→ P3"); 7, 8 the gesture a size
+                                                * down, then another, its % kept (Evan, 2026-11-28: STUTTER's % didn't
+                                                * fit beside PITCH MOVES); 9 the gesture by its name alone, held
+                                                * ("CHORD"); 10 no LOOP while a gesture shows (Evan, 2026-11-18: on
+                                                * PITCH MOVES it had hidden the gesture); 11 no PLAY's state (a peek
+                                                * keeps where it goes) */
+        const char *st = !state || (drop >= 11 && !peek) ? 0 : drop >= 1 ? st_short : state;
         int32_t x = 8 + text_w(&LK_F_PAGE, name), rx = 232, gap = 0;
-        if (drop == 7 && gb >= 0) {          /* the gesture by its name alone: latched ("CHORD"), or held with no
+        if ((drop == 7 || drop == 8) && gb >= 0)   /* the gesture a size down (15 px, then 13), with its % */
+            gsmall = drop - 6;
+        if (drop == 9 && gb >= 0) {          /* the gesture by its name alone: held or moving with no
                                               * room for its % (Evan, 2026-11-15: on PITCH MOVES, SUB · DRIVE
                                               * "CHORD 38%" didn't fit and nothing showed) */
             gname[glen] = 0;
             gtrim = 1;
+            gsmall = 0;
         }
         if (peek)
             x += 6 + text_w(&LK_F_SEL, "PEEK") + 6;
         else if (half[0] && drop < 2)
             x += 4 + text_w(&LK_F_HALF, half);
+        if (sw && !peek)                     /* the Swell's state in full until "changed" has gone (its tempo
+                                              * on a clock says more on its page; the clock recipe's screens) */
+            x += 8 + lk_ktext_w(&LK_F_TAG, drop < 4 ? sw : sw_short);
         for (i = 0; i < nb; i++)
-            if (!(i == swell && drop >= 4) && !(i == lpb && gb >= 0 && drop >= 8))
-                x += 12 + lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, badge[i]);
+            if (!(i == swell && drop >= 4) && !(i == lpb && gb >= 0 && drop >= 10))
+                x += 12 + lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, i == gb ? gsmall : 0, badge[i]);
         if (st) {
             rx -= lk_ktext_w(&LK_F_TAG, st);
             gap = 10;
@@ -375,22 +402,27 @@ static void lk_bar(void)
         }
         if (key[0] && drop < 6)
             rx -= gap + text_w(&LK_F_TAG, key);
-        if (rx >= x + LK_BAR_GAP)
+        if (rx >= x + LK_GAP(rx))
             break;
     }
     show_half = drop < 2;
+    sw_full = drop < 4;
     show_chg = drop < 3;
     show_name = drop < 5;
     if (state)
-        state = drop >= 9 && !peek ? 0 : drop >= 1 ? st_short : state;
+        state = drop >= 11 && !peek ? 0 : drop >= 1 ? st_short : state;
     {                                          /* what gave way comes back where it fits again (SWELL gone, the
-                                                * "1/2" has room): "changed", then the "1/2", then the sound's name */
+                                                * "1/2" has room): the gesture's % (a size down, then its own size;
+                                                * Evan, 2026-11-28: the "2/2" had come back where the % fitted),
+                                                * "changed", then the "1/2", then the sound's name */
         int32_t x = 8 + text_w(&LK_F_PAGE, name) + (peek ? 12 + text_w(&LK_F_SEL, "PEEK") : 0), rx = 232, gap = 0;
         for (i = 0; i < nb; i++)
-            if (!(i == swell && drop >= 4) && !(i == lpb && gb >= 0 && drop >= 8))
-                x += 12 + lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, badge[i]);
+            if (!(i == swell && drop >= 4) && !(i == lpb && gb >= 0 && drop >= 10))
+                x += 12 + lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, i == gb ? gsmall : 0, badge[i]);
         if (half[0] && !peek && drop < 2)
             x += 4 + text_w(&LK_F_HALF, half);
+        if (sw && !peek)
+            x += 8 + lk_ktext_w(&LK_F_TAG, sw_full ? sw : sw_short);
         if (state) {
             rx -= lk_ktext_w(&LK_F_TAG, state);
             gap = 10;
@@ -407,11 +439,30 @@ static void lk_bar(void)
             rx -= gap + text_w(&LK_F_TAG, key);
             gap = 6;
         }
+        if (gb >= 0 && gest_pct >= 0 && (gtrim || gsmall)) {
+            const int32_t x0 = x - lk_badge_w(!gtrim, gsmall, gname);   /* x without the gesture's badge */
+            if (gtrim) {                       /* its % back, two sizes down */
+                gname[glen] = ' ';
+                if (rx >= x0 + lk_badge_w(1, 2, gname) + LK_GAP(rx)) {
+                    gtrim = 0;
+                    gsmall = 2;
+                } else
+                    gname[glen] = 0;
+            }
+            while (!gtrim && gsmall && rx >= x0 + lk_badge_w(1, gsmall - 1, gname) + LK_GAP(rx))
+                gsmall--;                      /* and up a size at a time, to its own */
+            x = x0 + lk_badge_w(!gtrim, gsmall, gname);
+        }
+        if (sw && !peek && !sw_full &&
+            rx >= x - lk_ktext_w(&LK_F_TAG, sw_short) + lk_ktext_w(&LK_F_TAG, sw) + LK_GAP(rx)) {
+            sw_full = 1;                       /* the Swell's state in full again */
+            x += lk_ktext_w(&LK_F_TAG, sw) - lk_ktext_w(&LK_F_TAG, sw_short);
+        }
         if (chg && !show_chg && rx - 6 - text_w(&LK_F_TAG, chg) >= x + LK_BAR_GAP) {
             show_chg = 1;
             rx -= 6 + text_w(&LK_F_TAG, chg);
         }
-        if (half[0] && !peek && !show_half && rx >= x + 4 + text_w(&LK_F_HALF, half) + LK_BAR_GAP) {
+        if (half[0] && !peek && !show_half && rx >= x + 4 + text_w(&LK_F_HALF, half) + LK_GAP(rx)) {
             show_half = 1;
             x += 4 + text_w(&LK_F_HALF, half);
         }
@@ -451,14 +502,20 @@ static void lk_bar(void)
         } else if (half[0] && show_half) {
             x = cv_text(x + 4, bl - LK_B(LK_F_HALF), &LK_F_HALF, half, lk_mix(0x07060Bu, 0xFFFFFFu, 0.6f));
         }
+        if (sw && !peek) {                     /* the Swell's state beside its name */
+            const char *t = sw_full ? sw : sw_short;
+            lk_ktext(x + 8, bl - LK_B(LK_F_TAG), &LK_F_TAG, t, sw_col);
+            x += 8 + lk_ktext_w(&LK_F_TAG, t);
+        }
         for (i = 0; i < nb; i++) {             /* the badges, as many as fit (still too many: the last go) */
-            const int32_t w = lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, badge[i]);
-            if ((i == swell && drop >= 4) || (i == lpb && gb >= 0 && drop >= 8))
+            const int sm = i == gb ? gsmall : 0;
+            const int32_t w = lk_badge_w(i == gb && gest_pct >= 0 && !gtrim, sm, badge[i]);
+            if ((i == swell && drop >= 4) || (i == lpb && gb >= 0 && drop >= 10))
                 continue;
-            if (x + 12 + w > rx - LK_BAR_GAP)  /* the layout's own gap (it was 12 here: a badge the layout kept by
+            if (x + 12 + w > rx - LK_GAP(rx))  /* the layout's own gap (it was 12 here: a badge the layout kept by
                                                 * a pixel, TICK beside "P2 EMBERS", went missing; Evan 2026-11-15) */
                 break;
-            cv_text(x + 12, bl - LK_B(LK_F_TAG), &LK_F_TAG, badge[i], bcol[i]);
+            cv_text(x + 12, bl - (sm >= 2 ? LK_B(FONT_U2) : sm ? LK_B(FONT_XS) : LK_B(LK_F_TAG)), sm ? LK_F_TAG_S(sm) : &LK_F_TAG, badge[i], bcol[i]);
             x += 12 + w;
         }
         if (line >= 0.0f) {                    /* the glide's or the fade's line, filling in gold (the board) */
@@ -518,11 +575,48 @@ static void lk_banner(void)
 
 /* a knob's second job with SEL, on the rule above its name (Evan, 2026-11-01): "SEL" outlined in its box and the job
  * after it, centered on the knob's column; SEL held, the box fills. Drawn last in the picture, on a dark patch */
+static void lk_sel_tag_at(int32_t x, const char *job, int held);
+static void lk_text(int p, int v, char *t);
+/* OSC'S SEL TAGS (row 128, Evan 2026-11-27: "the engine sel down above the first knob and the parameter's over the
+ * second"): each over its knob, SEL's box above its job, the engine's ("eng") at its half's left over KNOB 1 / 3, the
+ * Harmonics' ("chord 70") at its right over KNOB 2 / 4, squeezed as the cards' names when too wide beside "eng"
+ * ("scatter 100"); a patch each, so Width's "needs sqr" beside them stays whole */
+#define LK_OSC_TAG_UP ((int32_t)LK_F_SEL.h + 3)   /* the picture's room given to the boxes' line */
+static void lk_sel_col(int col, const char *job, int held, int32_t lo, int32_t hi)
+{
+    const int32_t tw = text_w(&LK_F_SEL, "SEL") + 6, th = (int32_t)LK_F_SEL.h + 1;
+    const int32_t jy = LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, by = jy - th - 1;
+    int32_t jw, jx, bx;
+    cv_track = (col & 1) && text_w(&LK_F_SMALL, job) > hi - lo - 2 - text_w(&LK_F_SMALL, "eng") - 5 ? -1 : 0;
+    jw = text_w(&LK_F_SMALL, job);
+    if (!(col & 1)) {                  /* the engine's: the half's left, its box over it */
+        jx = lo + 2;
+        bx = jw > tw ? jx + (jw - tw) / 2 : jx;
+    } else {                           /* the Harmonics': the half's right, its box on the knob's column */
+        jx = hi - jw;
+        bx = 8 + 56 * col + 28 - tw / 2;
+    }
+    if (jx < lo)
+        jx = lo;
+    cv_rect(bx - 3, by - 2, tw + 6, th + 3, LK_BG);
+    if (jw)
+        cv_rect(jx - 3, by + th + 1, jw + 6, LK_PIC_H - by - th - 1, LK_BG);
+    cv_round(bx, by, tw, th, 2, held ? LK_INK : LK_LABEL);
+    if (!held)
+        cv_round(bx + 1, by + 1, tw - 2, th - 2, 2, LK_BG);
+    cv_text(bx + 3, by + 1, &LK_F_SEL, "SEL", held ? LK_BG : LK_LABEL);
+    cv_text(jx, jy, &LK_F_SMALL, job, LK_INK);
+    cv_track = 0;
+}
 static void lk_sel_tag(int col, const char *job, int held)
 {
+    const int32_t w = text_w(&LK_F_SEL, "SEL") + 9 + text_w(&LK_F_SMALL, job);
+    lk_sel_tag_at(8 + 56 * col + 28 - w / 2, job, held);
+}
+static void lk_sel_tag_at(int32_t x, const char *job, int held)   /* ... from x (Noise: each half's left edge) */
+{
     const int32_t tw = text_w(&LK_F_SEL, "SEL") + 6, w = tw + 3 + text_w(&LK_F_SMALL, job);
-    const int32_t th = (int32_t)LK_F_SEL.h + 1, ty = LK_PIC_H - th - 1, cx = 8 + 56 * col + 28;
-    int32_t x = cx - w / 2;
+    const int32_t th = (int32_t)LK_F_SEL.h + 1, ty = LK_PIC_H - th - 1;
     if (x < 8)
         x = 8;
     if (x + w > 232)
@@ -589,15 +683,25 @@ static int32_t lk_ktext_w(const felucca_font_t *f, const char *s) { return lk_kt
  * 2026-11-02: clear of the meters; its value and meter gray too) */
 static void lk_why_tag(int col, const char *why)
 {
-    const int32_t w = lk_ktext_w(&LK_F_SMALL, why), ty = LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, cx = 8 + 56 * col + 28;
-    const int32_t lo = col < 2 ? 8 : 122, hi = col < 2 ? 118 : 232;
-    int32_t x = cx - w / 2;
+    const int osc = OM_PLAITS && ui.view == V_OSC && plat_ms() >= ui.msg_until;   /* (on Osc a line up, at the
+                                        * half's right: beside the engine's SEL, row 128; squeezed a pixel a letter
+                                        * where it would touch it: drone II's half is narrower. A banner hides the
+                                        * SEL boxes, so the note keeps its own line then) */
+    const int32_t cx = 8 + 56 * col + 28;
+    const int32_t ty = LK_PIC_H - (int32_t)LK_F_SMALL.h - 1 - (osc ? (int32_t)LK_F_SEL.h + 2 : 0);
+    const int32_t lo = col < 2 ? 8 : 122, hi = (col < 2 ? 118 : 232) + osc;
+    int32_t w, x;
+    cv_track = osc && hi - lk_ktext_w(&LK_F_SMALL, why) < (col < 2 ? 8 : 128) + 2 + text_w(&LK_F_SEL, "SEL") + 11
+             ? -1 : 0;
+    w = lk_ktext_w(&LK_F_SMALL, why);
+    x = osc ? hi - w : cx - w / 2;
     if (x + w > hi)
         x = hi - w;
     if (x < lo)
         x = lo;
     cv_rect(x - 3, ty, w + 6, LK_PIC_H - ty, LK_BG);
     lk_ktext(x, ty, &LK_F_SMALL, why, LK_LABEL);   /* a key in [ ] boxed: "needs [F#3]" */
+    cv_track = 0;
 }
 
 /* an up or down arrow, 2 px, its foot on the baseline (the fonts have none) */
@@ -656,6 +760,29 @@ static void lk_bundle_n(int32_t x0, const int16_t *y, int n, int g, int dx, int 
 static void lk_bundle(int32_t x0, const int16_t *y, int n, int g, int dx, int dy)
 {
     lk_bundle_n(x0, y, n, g, dx, dy, 6, 1.0f);
+}
+
+/* A DRONE OUT OR SILENT, ON EVERY PAGE (Evan, 2026-11-26, ledger 121: "as Drones does"): its picture dims and closes
+ * up as the level heard falls, as Drones' curves do (lk_heard), and out or silent it is one thin gray line keeping its
+ * shape, so a busy sound shows which drone is playing */
+static int lk_heard(int g, float *bright, float *close);
+static uint16_t lk_ramp_br(int g, float t, float br)   /* a drone's color at br of its light */
+{
+    return br < 1.0f ? lk_mix(0x07060Bu, lk_ramp888(g, t), br) : lk_ramp(g, t);
+}
+static void lk_thin(int32_t x0, const int16_t *y, int n)   /* the silent line: 1 px, gray, 2 px a point */
+{
+    int i;
+    for (i = 1; i < n; i++)
+        cv_line(x0 + 2 * (i - 1), y[i - 1], x0 + 2 * i, y[i], LK_UNLIT);
+}
+static void lk_bundle_heard(int32_t x0, const int16_t *y, int n, int g, int dx, int dy)
+{
+    float br, cl;
+    if (!lk_heard(g, &br, &cl))
+        lk_thin(x0, y, n);
+    else
+        lk_bundle_n(x0, y, n, g, dx, (int)((float)dy * cl + 0.5f), 6, br);
 }
 
 /* --------------------------------- Pitch's picture (Drones 1's until v0.3) --- */
@@ -855,10 +982,41 @@ static void lk_pic_drones2(void)
  * lo-fi band): X-Wave morphs it sine, triangle, saw, square; Width changes it only near square, as it does the sound.
  * About a third of the picture's height: lower than before, not filling it (Evan, 2026-11-02) */
 static const char *lk_unheard(int p);
+static const felucca_font_t *lk_name_font(const char *s);
 
+/* each drone's last wave heard, scaled to its peak (Osc's engines), kept on every page: a drone that goes out or
+ * silent away from Osc still shows there what it was, thin and gray (121), not the capture gone flat; flat once
+ * another engine is picked while it's out (its wave can't be known until it's heard) */
+static int8_t lk_osc_wave[DR_NGROUPS][51];  /* -127..127, as lk_hist (bytes, not floats: 102 B) */
+static int8_t lk_osc_eng[DR_NGROUPS] = {-1, -1};
+static void lk_osc_keep(void)
+{
+    int g, i;
+    for (g = 0; g < DR_NGROUPS; g++) {
+        float br, cl, m = 1e-3f;
+        const int en = proj.par[P_PL_ENG_0 + g];
+        if (!lk_heard(g, &br, &cl) || cl < 1.0f) {   /* kept from clearly heard (over ~-34 dB): a fading tail's
+                                                      * capture is mostly the engine winding down */
+            if (en != lk_osc_eng[g])
+                for (i = 0; i <= 50; i++)
+                    lk_osc_wave[g][i] = 0;
+            continue;
+        }
+        lk_osc_eng[g] = (int8_t)en;
+        for (i = 0; i < DR_SCOPE_N; i++)
+            m = fm_maxf(m, fm_fabsf(dr_scope[g][i]));
+        for (i = 0; i <= 50; i++)
+            lk_osc_wave[g][i] = (int8_t)fm_clampf(dr_scope[g][i * (DR_SCOPE_N - 1) / 50] / m * 127.0f, -127.0f, 127.0f);
+    }
+}
+
+#define LK_OSC_RUN 2000.0f                   /* ms a cycle: Wave's shape running along */
 static void lk_pic_osc(void)
 {
-    const int32_t top = 2 + (int32_t)LK_F_DRONE.h + 4, half = (LK_PIC_H - top - 16) / 2;
+    const int32_t top = 2 + (int32_t)LK_F_DRONE.h + 4,
+                  half = (LK_PIC_H - top - 16 - LK_OSC_TAG_UP) / 2;   /* the waves centered between the engine's
+                                                * name and the SEL boxes (Evan, 2026-11-27): 7 px up, 11 px either
+                                                * side */
     int g, i;
     lk_halves();
     for (g = 0; g < DR_NGROUPS; g++) {
@@ -866,12 +1024,60 @@ static void lk_pic_osc(void)
         const float x = xw_now(g);             /* as heard: an LFO on X-Wave changes the shape (Evan, 2026-11-08) */
         const float pw = pw_of(g);
         int16_t y[51];
-        for (i = 0; i <= 50; i++) {
-            float ph = 2.0f * (float)i / 50.0f;
-            ph -= (float)(int)ph;
-            y[i] = (int16_t)(top + half - 5 * LK_BDY / 2 - (int32_t)(xwave_atf(x, pw, ph) * (float)half * 0.4f));
+#if OM_PLAITS
+        {   /* THE ENGINE (0.4, Figma 510:2): named beside the drone's numeral, in its color (a long name a size down,
+             * then squeezed, as the cards' names); its SEL box, after it until row 128 (2026-11-27), is over KNOB 1 / 3
+             * now (lk_sel_col): a box up here named no knob (Evan: "doesn't tell you which knob") */
+            const int sh = pl_shown(g), en = proj.par[P_PL_ENG_0 + g];
+            const char *nm = DR_ENG_NAME[sh];
+            /* the room is the half's: SEL's box is off the name since #141, so every name one size (Evan,
+             * 2026-11-28: "Wavetable" had been the one drawn smaller) */
+            const int32_t nx = x0 + (g ? 20 : 14), rx = g ? 238 : 118;
+            const int32_t room = rx - nx - 5;
+            const felucca_font_t *nf = text_w(&LK_F_SMALL, nm) <= room ? &LK_F_SMALL : &FONT_Q17;
+            cv_track = 0;                      /* squeezed a pixel a letter (text_w counts the squeeze); on drone II's
+                                                * half, narrower by its numeral, two if still too wide ("Wavetable") */
+            if (text_w(nf, nm) > room) {
+                cv_track = -1;
+                if (g && text_w(nf, nm) > room)
+                    cv_track = -2;
+            }
+            cv_text(nx, 2 + LK_B(LK_F_DRONE) - lk_fbase(nf), nf, nm, LK_DRONE[g]);
+            cv_track = 0;
+            if (en > PL_OURS && en < PL_NENG) {   /* an engine: its wave as heard (the capture Pitch reads: two
+                                                   * cycles), as a bundle as X-Wave's; out or silent, the last wave
+                                                   * heard, thin and gray (the capture goes flat) */
+                for (i = 0; i <= 50; i++)
+                    y[i] = (int16_t)(top + half - 5 * LK_BDY / 2 - 7 - (int32_t)((float)lk_osc_wave[g][i] * (1.0f / 127.0f) * (float)half * 0.4f));
+                lk_bundle_heard(x0, y, 51 - 5 * LK_BDX / 2, g, LK_BDX, LK_BDY);
+                continue;
+            }
         }
-        lk_bundle(x0, y, 51 - 5 * LK_BDX / 2, g, LK_BDX, LK_BDY);
+#endif
+        {   /* Wave: its shape as Wave and Width set it, running along a cycle every LK_OSC_RUN ms while heard, so
+             * it lives as the engines' captures do (Evan, 2026-11-27: "it's not consistent to have wave stationary
+             * and the other engines move"); still while out or silent, as their last capture is */
+            static float run[DR_NGROUPS];
+            static uint32_t last[DR_NGROUPS];
+            float br, cl;
+            const uint32_t now = plat_ms(), dt = now - last[g];
+            last[g] = now;
+            if (lk_heard(g, &br, &cl) && dt < 200u) {
+                run[g] += (float)dt * (1.0f / LK_OSC_RUN);
+                run[g] -= (float)(int)run[g];
+            }
+            {   /* RIGID (ledger 152, Evan 2026-11-30: "vertical ... black and white lines on the wave form as it moves
+                 * ... a little staticy"): sampled anywhere along the cycle, each frame put the saw's drop and the
+                 * slopes' 1 px steps somewhere new, and the back strands' drops came and went. Sampled at the same
+                 * 25 points a cycle every frame, the shape is the same; it moves whole pixels (the half's ends a
+                 * pixel in and out), so nothing in it changes but its place */
+                const int32_t px = (int32_t)(run[g] * 50.0f), k = px >> 1;
+                for (i = 0; i <= 50; i++)
+                    y[i] = (int16_t)(top + half - 5 * LK_BDY / 2 - 7
+                                     - (int32_t)(xwave_atf(x, pw, (float)((i + k) % 25) * (1.0f / 25.0f)) * (float)half * 0.4f));
+                lk_bundle_heard(x0 + 1 - (px & 1), y, 51 - 5 * LK_BDX / 2, g, LK_BDX, LK_BDY);
+            }
+        }
     }
     for (i = 0; i < 4; i++) {                  /* Width without a square in the wave: why, above it */
         const int p = knob_param(i);
@@ -935,6 +1141,8 @@ static void lk_pic_source(void)
         const float x = xw_now(g);             /* the osc lane as heard (an LFO on X-Wave); the sub's own wave */
         const int sw = proj.par[g ? P_SUBW_1 : P_SUBW_0];
         const float pw = pw_of(g);
+        float br, cl;
+        const int heard = lk_heard(g, &br, &cl);   /* the drone out or silent: each lane one thin gray line */
         for (k = 0; k < 2; k++) {              /* osc above, sub below */
             const int32_t yc = top + lane * k + lane / 2;
             cv_text(x0, yc - (int32_t)LK_F_TAG.h / 2, &LK_F_TAG, k ? "sub" : "osc", LK_LABEL);
@@ -950,9 +1158,11 @@ static void lk_pic_source(void)
                 }
                 if (v0 < 0.005f)
                     cv_rect(x0 + 28, yc, 72, 1, LK_UNLIT);
-                else
-                    lk_drive_bundle(x0 + 28, y, 37, g, (float)gpar(g, GP_DRIVE), v0,
-                                    0.35f + 0.65f * (1.0f - d * d * d));
+                else if (!heard)
+                    lk_thin(x0 + 28, y, 37);
+                else                           /* the strands close up as the drone's level falls, as its share's */
+                    lk_drive_bundle(x0 + 28, y, 37, g, (float)gpar(g, GP_DRIVE), fm_minf(v0, 0.15f * cl),
+                                    (0.35f + 0.65f * (1.0f - d * d * d)) * br);
             }
         }
     }
@@ -1141,8 +1351,9 @@ static void lk_life_char(int32_t x0, int32_t cy, int32_t top, int32_t bot)
     const float amp = (float)(bot - top) * 0.36f;
     int g, i, j;
     for (g = 0; g < DR_NGROUPS; g++) {
-        float r = 0.0f;
+        float r = 0.0f, br, cl;
         int32_t py = 0, pw = 2;
+        const int heard = lk_heard(g, &br, &cl);   /* out or silent: one thin gray line (121) */
         for (i = -14; i < 52; i++) {
             const float x = (float)i / 26.0f + t * (0.3f + 0.1f * (float)g) + 0.37f * (float)g;
             const uint32_t hv = lk_rnd((uint32_t)(i + 64) * 0x9E3779B9u ^ (uint32_t)g ^
@@ -1152,19 +1363,22 @@ static void lk_life_char(int32_t x0, int32_t cy, int32_t top, int32_t bot)
             r += (lk_chr_saw(x, chr) - r) * k;
             if (i >= 0) {
                 const int32_t xx = x0 + i, yy = cy - (int32_t)(r * amp + tr);
-                if (g == 0) {
+                if (!heard) {
+                    if (i)
+                        cv_line(xx - 1, py, xx, yy, LK_UNLIT);
+                } else if (g == 0) {
                     for (j = 0; j < w; j++) {  /* the core pale, the edges amber */
                         const float e = fm_fabsf((float)j - 0.5f * (float)(w - 1)) / (0.5f * (float)w);
                         if (i)
-                            cv_line(xx - 1, py - pw / 2 + j * pw / w, xx, yy - w / 2 + j, lk_ramp(0, 1.0f - e));
+                            cv_line(xx - 1, py - pw / 2 + j * pw / w, xx, yy - w / 2 + j, lk_ramp_br(0, 1.0f - e, br));
                     }
                 } else if (i) {
                     if (w < 4) {               /* thin: one line */
-                        cv_line(xx - 1, py, xx, yy, lk_ramp(1, 0.75f));
-                        cv_line(xx - 1, py + 1, xx, yy + 1, lk_ramp(1, 0.75f));
+                        cv_line(xx - 1, py, xx, yy, lk_ramp_br(1, 0.75f, br));
+                        cv_line(xx - 1, py + 1, xx, yy + 1, lk_ramp_br(1, 0.75f, br));
                     } else {                   /* thick: its stroke's two edges */
-                        cv_line(xx - 1, py - pw / 2, xx, yy - w / 2, lk_ramp(1, 0.6f));
-                        cv_line(xx - 1, py + pw / 2, xx, yy + w / 2, lk_ramp(1, 0.6f));
+                        cv_line(xx - 1, py - pw / 2, xx, yy - w / 2, lk_ramp_br(1, 0.6f, br));
+                        cv_line(xx - 1, py + pw / 2, xx, yy + w / 2, lk_ramp_br(1, 0.6f, br));
                     }
                 }
                 py = yy;
@@ -1193,44 +1407,253 @@ static uint32_t lk_rnd(uint32_t x)            /* a well-mixed hash (the snow, th
     return x ^ x >> 16;
 }
 
-/* each drone's noise as TV snow, low to high: as tall as it sounds loud (Evan, 2026-11-02: twice as tall for each
- * 10 dB, so 10, 20 dB under, is a quarter up; the top: noise at 100, as loud as the oscillators), its low end there,
- * then flat at White and falling 3 dB an octave at Pink (Color blends them) over 36 dB, rolled off by the drone's
- * filter as heard; its edge drawn bright. Square specks, white or pink (pink as often as Color says), at 60 %; each
- * changes about once in seven pictures, at its own time, so it shimmers without strobing (no buffer: from a hash) */
+/* THE NOISE PAGES (0.4; Figma 523:2, its pictures from the engine's formulas): each half a pitch axis, the drone's note
+ * -1 oct at its left to +5 oct at its right, 18 px an octave; up the level, each source's own range (Filtered 36 dB,
+ * Particle 24, white-pink 36) under its peak. Filtered: stmlib's SVF (Filter low-pass .. band-pass .. high-pass, Reso
+ * its q) on the noise's note (the octave over the drone), times the held sample's envelope (Clock); Particle: its drops'
+ * band-pass around the note, spread by Scatter (48 Scatter^2 semitones), narrowed by Ring, under Particle's low-pass on
+ * the note; white-pink flat .. -3 dB an octave (Color), not tuned. Specks inside: snow, each changing once in seven
+ * pictures (no buffer: from a hash); Particle's drops anew each picture, as many as Density gives; Clock's held samples
+ * long specks */
+#define LK_NZ_N 55                           /* the curve's points, 2 px apart: 108 px */
+#define LK_NZ_OCT 21.6f                      /* -1 .. +4 oct (Evan, 2026-11-26, ledger 125: at -1 .. +5 the noise sat
+                                              * in a few px; the noise's note goes to +3) */
+#define LK_NZ_RQ 20.0f                       /* Filtered: the shape at the engine's q up to this Reso (q 2) */
+#define LK_NZ_RES 0.35f                      /* and the resonance past it a peak, this share of the height at Reso
+                                              * 100, the shape under it the rest (at the engine's q, from Reso 75 it was
+                                              * a 1 px needle and Filter and Clock changed nothing seen) */
+static float lk_rndf(uint32_t x) { return (float)(lk_rnd(x) & 0xFFFFu) * (1.0f / 65535.0f); }
+static float lk_bp2(float f, float q)        /* a band-pass's |H|^2 at f (fc 1), its peak 1 */
+{
+    const float a = 1.0f - f * f, b = f / q;
+    return b * b / (a * a + b * b);
+}
+static float lk_lp2(float f, float q)        /* a low-pass's |H|^2 */
+{
+    const float a = 1.0f - f * f, b = f / q;
+    return 1.0f / (a * a + b * b);
+}
+#if OM_PLAITS
+/* the source's shape (|H|^2, not yet normalised) at p octaves over drone g's note; Particle's average over its drops */
+static float lk_nz_raw(int g, int src, float p)
+{
+    const float oct = (float)proj.par[P_NZ_OCT_0 + g], fo = fm_exp2f(p - oct);
+    if (src == DR_NZ_FILTERED) {
+        /* the shape at the engine's q up to Reso LK_NZ_RQ; past it the q stays and the rest is drawn as a peak (lk_nz_half) */
+        const float q = 0.5f * fm_exp2f(fm_minf((float)proj.par[P_NZ_RESO_0 + g], LK_NZ_RQ) * 0.1f);
+        const float m = (float)proj.par[P_NZ_FILT_0 + g] * 0.01f;
+        const float hg = fm_minf(1.0f - 2.0f * m, 0.0f), bg = 1.0f - 2.0f * fm_fabsf(m - 0.5f), lg = fm_maxf(1.0f - 2.0f * m, 0.0f);
+        const float re = lg - hg * fo * fo, im = bg * fo;   /* (lg LP + bg BP + hg HP) over the SVF's d, BP s / d */
+        const float x = 3.1415927f * fm_exp2f((dr_pitch[g] + 12.0f * p - 1.28f * nz_now(P_NZ_CLOCK_0 + g, dr_nz_clock[g])) * (1.0f / 12.0f));
+        const float a = 1.0f - fo * fo, b = fo / q;
+        return (re * re + im * im) / (a * a + b * b) / (1.0f + x * x * (1.0f / 3.0f));   /* the held sample's envelope */
+    } else {
+        const float q = 0.5f + fm_exp2f(0.1f * (float)proj.par[P_NZ_RING_0 + g]);
+        const float sc = (float)proj.par[P_NZ_SCAT_0 + g] * 0.01f, spread = 4.0f * sc * sc;   /* octaves */
+        float acc = 0.0f;
+        int k;
+        for (k = 0; k < 9; k++)
+            acc += lk_bp2(fm_exp2f(p - oct - spread * ((float)k * 0.25f - 1.0f)), q);
+        return acc * (1.0f / 9.0f) * lk_lp2(fo, 0.5f);
+    }
+}
+#endif
+/* the curve of drone g's half: y[] from its level in dB (db[] over LK_NZ_N points, 0 the top), range rng, top..floor
+ * scaled by lv (0..1) */
+static void lk_nz_y(const float *db, int16_t *y, float rng, int32_t top, int32_t floor, float lv)
+{
+    int i;
+    for (i = 0; i < LK_NZ_N; i++)
+        y[i] = (int16_t)(floor - (int32_t)((float)(floor - top) * lv * fm_clampf((db[i] + rng) / rng, 0.0f, 1.0f) + 0.5f));
+}
+/* the specks under a curve: a 3 px grid, each lit by chance (prob), pink as often as pink says (0..1), w px long */
+static void lk_nz_specks(int g, int32_t x0, const int16_t *y, int32_t floor, float prob, float pink, int32_t w,
+                         uint32_t when_div, uint32_t salt, float br)
+{
+    const uint32_t pic = ui.frame / SCOPE_EVERY;
+    const uint16_t gray = lk_mix(0x07060Bu, 0x9C9A9Cu, br), rose = lk_mix(0x07060Bu, 0x9C5984u, br);
+    const uint32_t lim = (uint32_t)(fm_clampf(prob, 0.0f, 1.0f) * 65535.0f), pk = (uint32_t)(fm_clampf(pink, 0.0f, 1.0f) * 65535.0f);
+    int32_t gx, gy;
+    for (gx = x0 + 1; gx <= x0 + 104 - w; gx += 3) {
+        const int32_t top = y[(gx + 1 - x0) / 2 < LK_NZ_N ? (gx + 1 - x0) / 2 : LK_NZ_N - 1];
+        for (gy = floor - 3; gy >= top + 2; gy -= 3) {
+            const uint32_t id = (uint32_t)gx | (uint32_t)gy << 8 | (uint32_t)g << 16 | salt << 20;
+            const uint32_t when = when_div > 1 ? (pic + lk_rnd(id) % when_div) / when_div : pic;
+            const uint32_t hv = lk_rnd(id * 0x9E3779B9u ^ when * 0x85EBCA6Bu);
+            if ((hv & 0xFFFFu) < lim)
+                cv_rect(gx, gy, w, 2, (hv >> 16) < pk ? rose : gray);
+        }
+    }
+}
+/* a half's noise: Noise's (setup 0: as loud as it is, its source's main setting) or Noise setup's (setup 1: the
+ * shape on the pitch line, Particle as its drops); both as tall as the level heard (Evan, 2026-11-28: setup's had
+ * stood at full height, much taller than Noise's at a low level); setup's at Noise 0 gray at Noise 100's height, so
+ * its settings still show */
+static void lk_nz_half(int g, int setup)
+{
+    const int32_t x0 = g ? 126 : 9, top = 28, floor = setup ? 86 : 100;
+    const int nv = gpar(g, GP_NOISE), cv = gpar(g, GP_NCOLOR);
+    float lv = 1.0f, br, cl;                   /* lv: the height, 0..1 (below) */
+    /* out or silent, or its noise at 0 (Noise setup: Evan, 2026-11-28, as the other pages gray a silent part): the
+     * edge alone, thin and gray */
+    const int heard = lk_heard(g, &br, &cl) && nv > 0;
+    uint16_t edge = heard ? lk_ramp_br(g, 0.85f, br) : LK_UNLIT;
+    float db[LK_NZ_N];
+    int16_t y[LK_NZ_N];
+    int i;
+#if OM_PLAITS
+    const int src = proj.par[P_NZ_SRC_0 + g];
+#else
+    const int src = 0;
+#endif
+    if (!setup && nv <= 0)
+        return;
+    {   /* the height (both pages): the level heard, twice as tall for each 10 dB, over the knob's whole turn (half at
+         * 100, full at 200, 3 % at 1); for ours what the drone's filter takes off counts (its peak through it), the
+         * Mutable noises are after the filter since 0.4 (Evan, 2026-11-28) */
+        float mx = 0.0f, n;
+        if (src == DR_NZ_OURS) {
+            mx = -99.0f;
+            for (i = 0; i < LK_NZ_N; i++) {
+                const float pm = dr_pitch[g] + 12.0f * ((float)(2 * i) / LK_NZ_OCT - 1.0f);
+                mx = fm_maxf(mx, -3.0f * (float)cv * 0.01f * ((float)(2 * i) / LK_NZ_OCT) - 4.0f +
+                                     filt_db(g, dr_cut[g], (pm - 15.486f) * (100.0f / (12.0f * 9.8138f))));
+            }
+            mx = fm_minf(mx + 4.0f, 0.0f);     /* (ours peaks at -4 dB unfiltered: that is full) */
+        }
+        n = (float)(nv < 200 ? nv : 200) * 0.005f * fm_powf(fm_exp2f(mx * 0.16609640f), 0.60206f);
+        lv = nv > 0 ? 0.03f + 0.97f * n : 0.515f;
+        if (!setup) {                          /* brightness with the level, never so dim it reads as out (121) */
+            const float a = fm_powf((float)(nv < 100 ? nv : 100) * 0.01f * fm_exp2f(mx * 0.16609640f), 0.60206f);
+            br *= 0.65f + 0.35f * a;
+            if (heard)
+                edge = lk_ramp_br(g, 0.85f, br);
+        }
+    }
+    if (src == DR_NZ_OURS) {                  /* white .. pink, not tuned */
+        for (i = 0; i < LK_NZ_N; i++)
+            db[i] = -3.0f * (float)cv * 0.01f * ((float)(2 * i) / LK_NZ_OCT) - 4.0f;
+    }
+#if OM_PLAITS
+    else if (src == DR_NZ_PARTICLE && setup) { /* the drops themselves: seven, each its own pitch and loudness, each
+                                                * lasting seven pictures, staggered */
+        const float q = 0.5f + fm_exp2f(0.1f * (float)proj.par[P_NZ_RING_0 + g]), oct = (float)proj.par[P_NZ_OCT_0 + g];
+        const float sc = (float)proj.par[P_NZ_SCAT_0 + g] * 0.01f, spread = 4.0f * sc * sc;
+        const uint32_t pic = ui.frame / SCOPE_EVERY;
+        int d;
+        for (d = 0; d < 7; d++) {
+            const uint32_t life = (pic + (uint32_t)d) / 7u, seed = (uint32_t)g << 8 | (uint32_t)d | life << 12;
+            const float pd = fm_clampf(oct + spread * (2.0f * lk_rndf(seed) - 1.0f), -0.8f, 3.8f);   /* a drop past
+                                                * the axis at its edge, so Scatter 100 keeps them in view */
+            const float amp = 0.45f + 0.55f * lk_rndf(seed ^ 0x5A5Au);
+            int a = -1, b = -1;
+            for (i = 0; i < LK_NZ_N; i++) {
+                const float p = (float)(2 * i) / LK_NZ_OCT - 1.0f;
+                db[i] = 3.0103f * fm_log2f(fm_maxf(lk_bp2(fm_exp2f(p - pd), q) * amp * amp * lk_lp2(fm_exp2f(p - oct), 0.5f), 1e-9f));
+            }
+            lk_nz_y(db, y, 24.0f, top, floor, lv);
+            {                                  /* its peak, always (Ring 100's needle is narrower than 2 px) */
+                const int32_t xd = x0 + (int32_t)((pd + 1.0f) * LK_NZ_OCT + 0.5f);
+                const float pdb = 3.0103f * fm_log2f(fm_maxf(amp * amp * lk_lp2(fm_exp2f(pd - oct), 0.5f), 1e-9f));
+                const int32_t yp = floor - (int32_t)((float)(floor - top) * lv * fm_clampf((pdb + 24.0f) / 24.0f, 0.0f, 1.0f) + 0.5f);
+                if (xd >= x0 && xd <= x0 + 108 && yp < floor)
+                    cv_line(xd, floor, xd, yp, edge);
+            }
+            for (i = 0; i < LK_NZ_N; i++)      /* its visible part, its ends down to the floor */
+                if (y[i] < floor) {
+                    if (a < 0)
+                        a = i;
+                    b = i;
+                }
+            if (a < 0)
+                continue;
+            if (heard)
+                lk_nz_specks(g, x0, y, floor, 0.14f, 0.0f, 2, 1, (uint32_t)d + 1u, 1.0f);
+            cv_line(x0 + 2 * a - 2, floor, x0 + 2 * a, y[a], edge);
+            for (i = a + 1; i <= b; i++)       /* 1 px: strands that would blend (the spec) */
+                cv_line(x0 + 2 * (i - 1), y[i - 1], x0 + 2 * i, y[i], edge);
+            cv_line(x0 + 2 * b, y[b], x0 + 2 * b + 2, floor, edge);
+        }
+        return;
+    } else {                                  /* Filtered, or Particle's drops on average */
+        float top_raw = 1e-12f;
+        for (i = 0; i < LK_NZ_N; i++) {
+            db[i] = lk_nz_raw(g, src, (float)(2 * i) / LK_NZ_OCT - 1.0f);
+            top_raw = fm_maxf(top_raw, db[i]);
+        }
+        for (i = 0; i < LK_NZ_N; i++)
+            db[i] = 3.0103f * fm_log2f(fm_maxf(db[i] / top_raw, 1e-9f));
+    }
+#endif
+    if (!setup && src == DR_NZ_OURS) {        /* Noise, ours: its shape as heard, through the drone's filter, to its
+                                                * own peak (the height above) */
+        float mx = -99.0f;
+        for (i = 0; i < LK_NZ_N; i++) {
+            const float pm = dr_pitch[g] + 12.0f * ((float)(2 * i) / LK_NZ_OCT - 1.0f);
+            db[i] += filt_db(g, dr_cut[g], (pm - 15.486f) * (100.0f / (12.0f * 9.8138f)));   /* 20 Hz .. 18 kHz: 0..100 */
+            mx = fm_maxf(mx, db[i]);
+        }
+        for (i = 0; i < LK_NZ_N; i++)
+            db[i] -= mx;
+    }
+#if OM_PLAITS
+    {
+        const float rr = src == DR_NZ_FILTERED ? fm_maxf((float)proj.par[P_NZ_RESO_0 + g] - LK_NZ_RQ, 0.0f) /
+                                                     (100.0f - LK_NZ_RQ) : 0.0f;
+        lk_nz_y(db, y, src == DR_NZ_PARTICLE ? 24.0f : 36.0f, top, floor, lv * (1.0f - LK_NZ_RES * rr));
+        if (rr > 0.0f) {                       /* the resonance: a peak at the noise's note, growing evenly with Reso */
+            const float ic = ((float)proj.par[P_NZ_OCT_0 + g] + 1.0f) * LK_NZ_OCT * 0.5f, bs = 3.0f - 1.5f * rr;
+            for (i = 0; i < LK_NZ_N; i++) {
+                const float u = ((float)i - ic) / bs;
+                if (u > -3.0f && u < 3.0f)
+                    y[i] = (int16_t)(y[i] - (int32_t)((float)(floor - top) * lv * LK_NZ_RES * rr *
+                                                      fm_exp2f(-1.442695f * u * u) + 0.5f));
+            }
+        }
+    }
+#else
+    lk_nz_y(db, y, 36.0f, top, floor, lv);
+#endif
+    {
+        float prob = 0.42f, pink = src == DR_NZ_OURS ? (float)cv * 0.01f : src == DR_NZ_FILTERED ? 0.3f : 0.0f;
+        int32_t w = 2;
+        uint32_t div = 7u;
+#if OM_PLAITS
+        if (src == DR_NZ_PARTICLE) {          /* Density: drops a second 2^(9.93 D), as many specks, anew each picture */
+            prob = 0.04f + 0.81f * (9.926f * nz_now(P_NZ_DENS_0 + g, dr_nz_dens[g]) * 0.01f - 1.0f) / 8.9f;
+            div = 1u;
+        } else if (src == DR_NZ_FILTERED && setup) {   /* Clock: held samples, longer as it falls under the note */
+            const float clk = 1.28f * nz_now(P_NZ_CLOCK_0 + g, dr_nz_clock[g]), note = dr_pitch[g] + 12.0f * (float)proj.par[P_NZ_OCT_0 + g];
+            w = clk >= note + 12.0f ? 2 : clk >= note - 12.0f ? 5 : 8;
+        }
+#endif
+        if (heard)
+            lk_nz_specks(g, x0, y, floor, fm_clampf(prob, 0.04f, 0.85f), pink, w, div, 0u, br);
+    }
+    if (heard)
+        lk_plot(x0, y, LK_NZ_N, edge);
+    else
+        lk_thin(x0, y, LK_NZ_N);
+}
 static void lk_pic_tone(void)
 {
-    const int32_t top = 2 + (int32_t)LK_F_DRONE.h + 4, base = LK_PIC_H - (int32_t)LK_F_SMALL.h - 4, hh = base - top;
-    const uint32_t pic = ui.frame / SCOPE_EVERY;
-    const uint16_t white = lk_mix(0x07060Bu, 0xFFFFFFu, 0.6f), pink = lk_mix(0x07060Bu, LK_PINK, 0.6f);
-    int g, c;
+    int g;
+    lk_halves();
+    for (g = 0; g < DR_NGROUPS; g++)
+        lk_nz_half(g, 0);
+}
+/* Noise setup: the pitch line under each half, marked note, +1, +2, +3 oct (Evan's pick, 2026-11-24) */
+static void lk_pic_noise2(void)
+{
+    static const char *const MARK[4] = {"note", "+1", "+2", "+3"};
+    int g, k;
     lk_halves();
     for (g = 0; g < DR_NGROUPS; g++) {
-        const int32_t x0 = g ? 128 : 8;
-        const int nv = gpar(g, GP_NOISE), cv = gpar(g, GP_NCOLOR);
-                const float slope = -3.0f * (float)cv * 0.01f, lv = fm_powf((float)nv * 0.01f, 0.60206f);
-        int32_t px = 0, py = 0;
-        if (nv > 0)
-            for (c = 0; c < 35; c++) {         /* 35 columns of 3 px */
-                const float f = 100.0f * (float)c / 34.0f;
-                const float db = slope * f * 0.0981378f + filt_db(g, dr_cut[g], f);   /* 0 at the low end */
-                const int32_t edge = base - (int32_t)((float)hh * lv * fm_clampf((db + 36.0f) / 36.0f, 0.0f, 1.0f));
-                const int32_t x = x0 + 1 + 3 * c;
-                int32_t y;
-                for (y = base - 2; y >= edge; y -= 3) {
-                    const uint32_t id = (uint32_t)c | (uint32_t)(base - y) << 8 | (uint32_t)g << 16;
-                    const uint32_t hv = lk_rnd(id * 0x9E3779B9u ^ (pic + lk_rnd(id) % 7u) / 7u * 0x85EBCA6Bu);
-                    if ((hv & 255u) < 96u)
-                        cv_rect(x, y, 2, 2, (hv >> 8) % 100u < (uint32_t)cv ? pink : white);
-                }
-                if (c && (py < base || edge < base))   /* the edge, not along the floor */
-                    cv_line(px, py, x + 1, edge, lk_ramp(g, 0.85f));
-                px = x + 1;
-                py = edge;
-            }
-        cv_text(x0 + 2, LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, &LK_F_SMALL, "low", LK_LABEL);
-        cv_text(x0 + 104 - text_w(&LK_F_SMALL, "high"), LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, &LK_F_SMALL, "high",
-                LK_LABEL);
+        const int32_t x0 = g ? 126 : 9;
+        lk_nz_half(g, 1);
+        cv_rect(x0, 86, 108, 1, LK_UNLIT);
+        for (k = 0; k < 4; k++)
+            text_c(x0 + (int32_t)(LK_NZ_OCT * (float)(k + 1)) - (k ? 0 : 2), 89, &FONT_U2, MARK[k], LK_LABEL);   /* 13, as the board's 11-13 */
     }
 }
 
@@ -1272,8 +1695,9 @@ static void lk_pic_partner(void)
         const float semi = dr_partner_semi(g, iv);   /* as heard: on a Tuning, the Tuning's interval */
         const float r = fm_exp2f((semi + (float)gpar(g, GP_DETUNE) * 0.003f) / 12.0f);
         const float f1 = 8.1757989f * fm_exp2f(dr_pitch[g] / 12.0f);
-        float beat, fan;
+        float beat, fan, br, cl;
         int p, q, n;
+        const int lit = on && lk_heard(g, &br, &cl);   /* on, but the drone out or silent: its knot thin and gray */
         char t[16], *s;
         lk_ratio(fm_exp2f(semi / 12.0f), &p, &q);
         beat = (float)q * f1 * r - (float)p * f1;     /* beats a second, signed */
@@ -1287,9 +1711,9 @@ static void lk_pic_partner(void)
         n = 36 * (p > q ? p : q);
         if (n > 144)
             n = 144;
-        for (j = on ? 0 : LK_STRANDS - 1; j < LK_STRANDS; j++) {   /* the oldest first, deep; now last, light */
+        for (j = lit ? 0 : LK_STRANDS - 1; j < LK_STRANDS; j++) {   /* the oldest first, deep; now last, light */
             const float th = lk_knot_th[g] - fan * (float)(LK_STRANDS - 1 - j);
-            const uint16_t c = on ? lk_ramp(g, (float)j / (float)(LK_STRANDS - 1)) : LK_UNLIT;
+            const uint16_t c = lit ? lk_ramp_br(g, (float)j / (float)(LK_STRANDS - 1), br) : LK_UNLIT;
             int32_t px = 0, py = 0;
             for (i = 0; i <= n; i++) {
                 const float sv = (float)q * (float)i / (float)n;
@@ -1317,7 +1741,7 @@ static void lk_pic_partner(void)
                 s++;
             scopy(s, "/s");
         }
-        cv_text(x0, LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, &LK_F_SMALL, t, on ? LK_DRONE[g] : LK_LABEL);
+        cv_text(x0, LK_PIC_H - (int32_t)LK_F_SMALL.h - 1, &LK_F_SMALL, t, lit ? LK_DRONE[g] : LK_LABEL);
     }
 }
 
@@ -1530,17 +1954,18 @@ static int lk_wave_on(int route, int w)        /* a route (DR_LFO_*) takes wave 
 
 /* -------------------------------------------------- LFO sends' picture --- */
 /* the wiring as sentences (Evan's board, 2026-11-04, "routing try 2"): each drone its two sends, each a route from its
- * key's LFO to its key's target: "[F#3] LFO II -> [G#3] x-wave", "[A#3] LFO I+II -> [C#4] reso", the keys where they
+ * key's LFO to its key's target: "[F#3] LFO II -> [G#3] wave", "[A#3] LFO I+II -> [C#4] reso", the keys where they
  * sit (SW_LFO), the LFO in its tint (I+II white), a route at depth 0 (or fed by an Off wave, or Movement 0) all gray.
- * Above them the two LFOs, short-named, each a little cycle with its dot (bent by Speed, as on Mods), the rate at the
- * right; under that the Swell lock's state, right-justified (the waves on top, taller: Evan, 2026-11-07). Words at 18
- * as every page, the arrow 12 px to fit */
+ * Above them the two LFOs on one line, short-named, each a little cycle with its dot (bent by Speed, as on Mods), the
+ * rate at the right; under the routes the SEL row: the Swell lock's state at the left, the noise sends' SEL at the right
+ * (0.4). Words at 18 as every page, the arrow 12 px to fit */
 static const char *const LK_LFO_SHORT[2][DR_LFO_NSHAPES] = {
     {"Off", "Tri", "Sqr", "Saw", "Round", "2x Tri", "2x Exp", "4x Pat", "Rnd", "AND 3", "OR 3"},
     {"Off", "Tri 90", "Sqr 90", "Exp", "Log tri", "2x Saw", "2x Pat", "4x Exp", "Rnd", "AND 5", "OR 5"}};
 static void lk_pic_lfo(void)
 {
-    static const int32_t RY[4] = {40, 61, 85, 106};   /* the routes' tops: drone I's two, a gap, drone II's */
+    static const int32_t RY[4] = {21, 41, 63, 83};    /* the routes' tops: drone I's two, a gap, drone II's (under
+                                                       * the LFOs' line; the SEL row under them, 0.4) */
     const int clock = dr_ext_spb > 0.0f, lock = proj.par[P_LFO_LOCK] != 0;
     const int32_t lb = LK_B(LK_F_SMALL), by = 0;    /* the LFOs' line, at the top */
     int w, d;
@@ -1550,7 +1975,9 @@ static void lk_pic_lfo(void)
     for (d = 0; d < 4; d++) {
         const int g = d / 2, osc = d % 2 == 0;
         const int route = gpar(g, osc ? GP_OLFO : GP_FLFO), depth = gpar(g, osc ? GP_OLFO_DEPTH : GP_FLFO_DEPTH);
-        const int heard = depth && proj.par[P_MOVE] && (lk_wave_on(route, 0) || lk_wave_on(route, 1));
+        float br, cl;
+        const int dh = lk_heard(g, &br, &cl);  /* the drone out or silent: its rows gray */
+        const int heard = dh && depth && proj.par[P_MOVE] && (lk_wave_on(route, 0) || lk_wave_on(route, 1));
         const int32_t ny = RY[d], base = ny + lb;
         const uint16_t lc = !heard ? LK_LABEL : route == DR_LFO_BOTH ? LK_INK
                           : lk_mix(0x07060Bu, LK_LFO_TINT[route == DR_LFO_II], 1.0f);
@@ -1562,43 +1989,55 @@ static void lk_pic_lfo(void)
         cv_line(xa + 6, ay - 3, xa + 9, ay, lc);
         cv_line(xa + 6, ay + 3, xa + 9, ay, lc);
         const int32_t x = lk_key(xa + 12, base, LK_BKEY[g * 5 + (osc ? 1 : 3)]) + 3;
-        cv_text(x, ny, &LK_F_SMALL, osc ? (gpar(g, GP_OLFO_DEST) == DR_TO_XWAVE ? "x-wave" : "pitch")
+        cv_text(x, ny, &LK_F_SMALL, osc ? (gpar(g, GP_OLFO_DEST) == DR_TO_XWAVE ? xw_dest(g, 0) : "pitch")
                                         : (gpar(g, GP_FLFO_DEST) == DR_TO_RESO ? "reso" : "cutoff"),
                 heard ? LK_INK : LK_LABEL);
         if (!osc) {                            /* the drone's name and its bus, beside its two routes */
             const int32_t y0 = RY[d - 1] + 3, y1 = ny + (int32_t)LK_F_SMALL.h - 3;
-            cv_text(8, (y0 + y1) / 2 - (int32_t)LK_F_SMALL.h / 2, &LK_F_SMALL, g ? "d II" : "d I", LK_DRONE[g]);
-            cv_rect(33, y0, 1, y1 - y0, LK_DRONE[g]);
+            cv_text(8, (y0 + y1) / 2 - (int32_t)LK_F_SMALL.h / 2, &LK_F_SMALL, g ? "d II" : "d I",
+                    dh ? LK_DRONE[g] : LK_LABEL);
+            cv_rect(33, y0, 1, y1 - y0, dh ? LK_DRONE[g] : LK_UNLIT);
         }
     }
-    {   /* the LFOs, I over II: "I  Tri", its cycle, the rate at the right; "II  Rnd", its cycle, the Swell lock's state
-         * (Evan, 2026-11-03: "hold what?"). Two rows: on one, the longest names and "cycle 32 bars" ran into each other.
-         * The waves in one column (after the widest name, "2x Saw"), 13 px tall and 54 long, to x 127, short of the
-         * widest rate ("cycle 32 bars") and lock ("[D#4] on Swell"); Evan, 2026-11-07: on top, taller, longer */
-        const int32_t xw = 8 + text_w(&LK_F_SMALL, "II") + 3 + text_w(&LK_F_SMALL, "2x Saw") + 4;
+    {   /* the LFOs on one line (0.4, Evan 2026-11-29: room for the noise sends' SEL row; two rows before, I over II, with
+         * the rate and the Swell lock at the right): "I Tri ~   II Rnd ~", each name in a column as wide as its widest
+         * ("2x Exp", "Log tri"), the waves sharing the rest, so nothing moves when a wave changes */
+        int32_t mw[2] = {0, 0}, x0 = 8, wl;
+        int k;
+        for (w = 0; w < 2; w++)
+            for (k = 0; k < DR_LFO_NSHAPES; k++)
+                if (text_w(&LK_F_SMALL, LK_LFO_SHORT[w][k]) > mw[w])
+                    mw[w] = text_w(&LK_F_SMALL, LK_LFO_SHORT[w][k]);
+        wl = (232 - 8 - (text_w(&LK_F_SMALL, "I") + 3 + mw[0] + 4) - (text_w(&LK_F_SMALL, "II") + 3 + mw[1] + 4) - 14) / 2;
+        wl = wl > 54 ? 54 : wl;
         for (w = 0; w < 2; w++) {
             const int sh = proj.par[w ? P_LFO_W2 : P_LFO_W1];
-            const int32_t y = by + 17 * w;
-            cv_text(8, y, &LK_F_SMALL, w ? "II" : "I", lk_mix(0x07060Bu, LK_LFO_TINT[w], 1.0f));
-            cv_text(8 + text_w(&LK_F_SMALL, "II") + 3, y, &LK_F_SMALL,
-                    LK_LFO_SHORT[w][(unsigned)sh < DR_LFO_NSHAPES ? sh : 0], sh ? LK_INK : LK_LABEL);
-            lk_lfo_line(w, xw, y + (int32_t)LK_F_SMALL.h / 2, 6, 28, ph, 1);
-        }
-        if (!proj.par[P_MOVE]) {               /* why every route is gray: ALGORITHM's Movement at 0; in the rate's
-                                                * place, which isn't heard while nothing moves (Evan, 2026-11-04) */
-            cv_text(232 - text_w(&LK_F_SMALL, "mvmt 0%"), by, &LK_F_SMALL, "mvmt 0%", LK_VIOLET);   /* short, so the
-                                                * waves can be long (Evan, 2026-11-07) */
-        } else {
-            q = scopy(t, clock ? "cycle " : "rate ");
-            dr_param_text(clock ? P_LFO_DIV : P_LFO_RATE, proj.par[clock ? P_LFO_DIV : P_LFO_RATE], q);
-            cv_text(232 - text_w(&LK_F_SMALL, t), by, &LK_F_SMALL, t, LK_INK);
+            const int32_t y = by, xn = x0 + text_w(&LK_F_SMALL, w ? "II" : "I") + 3;
+            cv_text(x0, y, &LK_F_SMALL, w ? "II" : "I", lk_mix(0x07060Bu, LK_LFO_TINT[w], 1.0f));
+            cv_text(xn, y, &LK_F_SMALL, LK_LFO_SHORT[w][(unsigned)sh < DR_LFO_NSHAPES ? sh : 0], sh ? LK_INK : LK_LABEL);
+            lk_lfo_line(w, xn + mw[w] + 4, y + (int32_t)LK_F_SMALL.h / 2, 6, (int)(wl / 2), ph, 1);
+            x0 = xn + mw[w] + 4 + wl + 14;
         }
     }
-    {
-        /* locked with the Swell off, it waits for it: "on Swell" dimmed ("waits Swell" ran into the waves) */
-        const char *lt = lock ? "[D#4] on Swell" : "[D#4] free";
-        lk_ktext(232 - lk_ktext_w(&LK_F_SMALL, lt), by + 17, &LK_F_SMALL, lt,
-                 !lock ? LK_LABEL : proj.par[P_PULSE] ? LK_CORAL : lk_mix(0x07060Bu, 0xFF8F73u, 0.55f));
+    {   /* the SEL row (0.4, Evan 2026-11-29): the rate at its left ("rate 26s", "cycle 4 bars"; Movement at 0, why every
+         * route is gray, in its place: Evan, 2026-11-04), the noise sends' SEL at its right (SEL held, KNOB 2 / 4's cards
+         * say Noise). D#4's Swell lock isn't shown since ("not super important to know"; its banner says it) */
+        const int32_t ry = LK_PIC_H - (int32_t)LK_F_SMALL.h - 1;
+        (void)lock;
+        if (!proj.par[P_MOVE])
+            cv_text(8, ry, &LK_F_SMALL, "mvmt 0%", LK_VIOLET);
+        else {
+            q = scopy(t, clock ? "cycle " : "rate ");
+            dr_param_text(clock ? P_LFO_DIV : P_LFO_RATE, proj.par[clock ? P_LFO_DIV : P_LFO_RATE], q);
+            cv_text(8, ry, &LK_F_SMALL, t, LK_INK);
+        }
+#if OM_PLAITS
+        {
+            const int held = (int)(ui.btn >> B_SEL & 1u);
+            const int32_t w2 = text_w(&LK_F_SEL, "SEL") + 9 + text_w(&LK_F_SMALL, "noise");
+            lk_sel_tag_at(232 - w2, "noise", held);
+        }
+#endif
     }
 }
 
@@ -1612,11 +2051,11 @@ static void lk_pic_mods(void)
 {
     const int w1 = proj.par[P_LFO_W1], w2 = proj.par[P_LFO_W2], src = proj.par[P_LFO_RMOD_SRC], rmd = proj.par[P_LFO_RMOD];
     const int xm = proj.par[P_XMOD], amt = proj.par[P_XMOD_AMT];
-    float phs[37];
+    float phs[60];
     int32_t wy[2], x;
     int i, w;
     char t[24];
-    const float *ph = lk_lfo_phs(phs, 37);
+    const float *ph = lk_lfo_phs(phs, 60);
     {   /* the clock */
         dr_param_text(dr_ext_spb > 0.0f ? P_LFO_DIV : P_LFO_RATE, proj.par[dr_ext_spb > 0.0f ? P_LFO_DIV : P_LFO_RATE], t);
         x = text_w(&LK_F_TAG, t) + 8;
@@ -1628,27 +2067,26 @@ static void lk_pic_mods(void)
     for (w = 0; w < 2; w++) {                  /* "I · Triangle", its warped cycle */
         const int sh = w ? w2 : w1;
         const int32_t ny = w * 30, xn = x + 10;
-        const int32_t xe = cv_text(xn, ny, &LK_F_SMALL, w ? "II" : "I", lk_mix(0x07060Bu, LK_LFO_TINT[w], 1.0f));
-        dr_param_text(w ? P_LFO_W2 : P_LFO_W1, sh, t);
-        cv_text(xe + 5, ny, &LK_F_SMALL, t, sh ? LK_INK : LK_LABEL);    /* as LFO sends: the LFO in its tint, its
-                                                                         * shape white (Evan, 2026-11-03) */
+        /* the LFO by its number alone, in its tint (gray when Off): its wave's name is OCT's, on LFO sends; here the
+         * room goes to SPEED's title (Evan, 2026-11-28: "this page should be clearer") */
+        cv_text(xn, ny, &LK_F_SMALL, w ? "II" : "I", sh ? lk_mix(0x07060Bu, LK_LFO_TINT[w], 1.0f) : LK_LABEL);
         wy[w] = ny + (int32_t)LK_F_SMALL.h + 2;
         cv_line(x, 29, xn - 2, wy[w], LK_LABEL);      /* the clock branching to both */
-        lk_lfo_line(w, xn, wy[w], 4, 37, ph, 1);
+        lk_lfo_line(w, xn, wy[w], 4, 60, ph, 1);
     }
-    {   /* the rows: Speed mod from its Source, Delay mod from key 10's LFO */
-        const int dl = proj.par[P_DLY_LFO], dd = proj.par[P_DLY_LFO_DEPTH];
+    {   /* the row: Speed mod from its Source (the delay's LFO on FX LFO since 0.4) */
         const int sp_on = rmd && proj.par[P_MOVE] && (lk_wave_on(src, 0) || lk_wave_on(src, 1));
-        const int dl_on = dd && proj.par[P_MOVE] && (lk_wave_on(dl, 0) || lk_wave_on(dl, 1));
-        const int32_t my = (wy[0] + wy[1]) / 2;   /* "delay time" between the waves, the band's one way out */
         int32_t top = 61;
-        cv_text(158, my - (int32_t)LK_F_SMALL.h / 2, &LK_F_SMALL, "delay time", dl_on ? LK_INK : LK_LABEL);
+        {   /* its title at the right, as cross-mod's below ("SPEED  from II", "SPEED  off": the waves are named I, II beside it; Evan, 2026-11-28: the
+             * page's two things named, KNOB 1-2 this, KNOB 4 cross-mod) */
+            const char *does = !rmd ? "off" : src == DR_LFO_BOTH ? "from I+II" : src == DR_LFO_II ? "from II" : "from I";
+            const int32_t hb = LK_B(FONT_B), wd = text_w(&LK_F_TAG, does), xt = 232 - wd - 4 - text_w(&FONT_U1, "SPEED");
+            cv_text(xt, hb - LK_B(FONT_U1), &FONT_U1, "SPEED", rmd ? LK_INK : LK_LABEL);
+            cv_text(232 - wd, hb - LK_B(LK_F_TAG), &LK_F_TAG, does, LK_LABEL);
+        }
         for (w = 0; w < 2; w++) {
-            if (dl == w + 1 || dl == DR_LFO_BOTH)
-                cv_line(x + 86, wy[w], 155, my, dl_on && lk_wave_on(dl, w) ? lk_mix(0x07060Bu, LK_LFO_TINT[w], 0.85f)
-                                                                           : LK_UNLIT);
             if (src == w + 1 || src == DR_LFO_BOTH) {   /* Speed: the Source wave straight back into the clock */
-                cv_rect(x + 86, wy[w], 233 - x - 86, 1, sp_on && lk_wave_on(src, w) ? lk_mix(0x07060Bu, LK_LFO_TINT[w], 0.85f)
+                cv_rect(x + 130, wy[w], 233 - x - 130, 1, sp_on && lk_wave_on(src, w) ? lk_mix(0x07060Bu, LK_LFO_TINT[w], 0.85f)
                                                                                    : LK_UNLIT);
                 if (wy[w] < top)
                     top = wy[w];
@@ -1667,7 +2105,9 @@ static void lk_pic_mods(void)
     {   /* cross-mod: what it does, its key */
         static const char *const DOES[4] = {"off", "I moves II's cutoff", "bend each other", "Snarl"};
         const int on = xm > 0 && amt > 0;
-        const uint16_t ci = on ? LK_DRONE[0] : LK_LABEL, cii = on ? LK_DRONE[1] : LK_LABEL;
+        float br, cl;
+        const int h0 = lk_heard(0, &br, &cl), h1 = lk_heard(1, &br, &cl);   /* a drone out or silent: gray */
+        const uint16_t ci = on && h0 ? LK_DRONE[0] : LK_LABEL, cii = on && h1 ? LK_DRONE[1] : LK_LABEL;
         int16_t y[34];
         int g;
         const int32_t hb = 69 + LK_B(FONT_B);
@@ -1697,6 +2137,80 @@ static void lk_pic_mods(void)
         }
     }
 }
+
+/* FX LFO (0.4, ledger 30; a test build's picture, Figma after Evan's feel): the clock and the two waves as on Mods; under
+ * them D#5 and the LFO it sends ("[D#5] LFO I": the key picks LFO I, II or both, Evan 2026-11-28: the key alone "doesn't
+ * have any meaning"); from the tapped wave(s) a bracket to each effect, in a column at the right, lit with its depth.
+ * The whole centred between the header and the knobs' names */
+static void lk_pic_fxlfo(void)
+{
+    static const char *const TGT[4] = {"dly time", "repeats", "rev mix", "damp"};   /* as its knobs, short enough that the
+                                                                              * bracket has room (Evan, 2026-11-28) */
+    const int P4[4] = {P_DLY_LFO_DEPTH, P_FXL_REPEATS, P_FXL_REVMIX, P_FXL_REVTONE};
+    const int w1 = proj.par[P_LFO_W1], w2 = proj.par[P_LFO_W2], dl = proj.par[P_DLY_LFO];
+    const int32_t rows = 3 * 22 + (int32_t)LK_F_SMALL.h, dy = (LK_PIC_H - rows) / 2;   /* the column's height, centred */
+    float phs[37];
+    int32_t wy[2], x;
+    int w, k, any = 0;
+    char t[24];
+    const float *ph = lk_lfo_phs(phs, 37);
+    {   /* the clock */
+        dr_param_text(dr_ext_spb > 0.0f ? P_LFO_DIV : P_LFO_RATE, proj.par[dr_ext_spb > 0.0f ? P_LFO_DIV : P_LFO_RATE], t);
+        x = text_w(&LK_F_TAG, t) + 8;
+        cv_round(4, dy + 18, x, (int32_t)LK_F_TAG.h + 2, 6, LK_LABEL);
+        cv_round(5, dy + 19, x - 2, (int32_t)LK_F_TAG.h, 5, LK_BG);
+        cv_text(8, dy + 19, &LK_F_TAG, t, LK_INK);
+        x += 4;
+    }
+    for (w = 0; w < 2; w++) {                  /* "I · Triangle", its warped cycle */
+        const int sh = w ? w2 : w1;
+        const int32_t ny = dy + w * 26, xn = x + 10;
+        const int32_t xe = cv_text(xn, ny, &LK_F_SMALL, w ? "II" : "I", lk_mix(0x07060Bu, LK_LFO_TINT[w], 1.0f));
+        dr_param_text(w ? P_LFO_W2 : P_LFO_W1, sh, t);
+        cv_text(xe + 5, ny, &LK_F_SMALL, t, sh ? LK_INK : LK_LABEL);
+        wy[w] = ny + (int32_t)LK_F_SMALL.h + 2;
+        cv_line(x, dy + 25, xn - 2, wy[w], LK_LABEL);
+        lk_lfo_line(w, xn, wy[w], 4, 37, ph, 1);
+    }
+    for (k = 0; k < 4; k++)
+        any |= proj.par[P4[k]] && proj.par[P_MOVE] && (lk_wave_on(dl, 0) || lk_wave_on(dl, 1));
+    {   /* "[D#5] LFO I": the key and the LFO it sends to the effects, in the LFO's tint (white for both) */
+        const int32_t base = dy + rows - (int32_t)LK_F_SMALL.h + LK_B(LK_F_SMALL);
+        const uint16_t lc = !any ? LK_LABEL : dl == DR_LFO_BOTH ? LK_INK : lk_mix(0x07060Bu, LK_LFO_TINT[dl == DR_LFO_II], 1.0f);
+        const int32_t xl = lk_key(8, base, LK_BKEY[9]) + 4;
+        cv_text(xl, base - LK_B(LK_F_SMALL), &LK_F_SMALL, dl == DR_LFO_BOTH ? "LFO I+II" : dl == DR_LFO_II ? "LFO II" : "LFO I", lc);
+    }
+    {   /* the effects in a column, their left edges in line (the longest ending at the page's right, 232); from the
+         * tapped wave(s) a bracket: a level line to a short upright, and from it a level line to each effect, top to
+         * bottom, none crossing (Evan, 2026-11-28: "the lines should be from top to bottom"); each lit with its depth */
+        int32_t lx = 232, bx, top = 999, bot = -1;
+        for (k = 0; k < 4; k++)
+            if (232 - (int32_t)text_w(&LK_F_SMALL, TGT[k]) < lx)
+                lx = 232 - (int32_t)text_w(&LK_F_SMALL, TGT[k]);
+        bx = x + 92 < lx - 14 ? x + 92 : lx - 14;   /* the upright never into the words */
+        for (k = 0; k < 4; k++) {
+            const int on = proj.par[P4[k]] && proj.par[P_MOVE] && (lk_wave_on(dl, 0) || lk_wave_on(dl, 1));
+            const int32_t ty = dy + k * 22, my = ty + (int32_t)LK_F_SMALL.h / 2;
+            cv_text(lx, ty, &LK_F_SMALL, TGT[k], on ? LK_INK : LK_LABEL);
+            cv_rect(bx, my, lx - 4 - bx, 1, on ? LK_LABEL : LK_UNLIT);
+            if (my < top)
+                top = my;
+            if (my > bot)
+                bot = my;
+        }
+        for (w = 0; w < 2; w++)
+            if (dl == w + 1 || dl == DR_LFO_BOTH) {
+                const uint16_t c = any && lk_wave_on(dl, w) ? lk_mix(0x07060Bu, LK_LFO_TINT[w], 0.85f) : LK_UNLIT;
+                cv_rect(x + 86, wy[w], bx - x - 86, 1, c);
+                if (wy[w] < top)
+                    top = wy[w];
+                if (wy[w] > bot)
+                    bot = wy[w];
+            }
+        cv_rect(bx, top, 1, bot - top + 1, any ? LK_LABEL : LK_UNLIT);
+    }
+}
+
 
 /* ---------------------------------------------------- Setup 1's picture --- */
 /* a row per time (the board, GLO 130:1852; the spec, 2026-11-01): its title, the knob's word bold ("Time to fade in /
@@ -1842,14 +2356,17 @@ static void lk_pic_setup2(void)
             const float ph = (float)(plat_ms() % 4000u) * (1.0f / 4000.0f) + 0.5f * (float)g;
             int16_t xs[38];
             int s;
+            float br, cl;
+            const int heard = lk_heard(g, &br, &cl);   /* out or silent: the front strand, thin and gray */
             for (i = 0; i < 38; i++)           /* a smooth wave down the picture, slowly running (the board's) */
                 xs[i] = (int16_t)(xc + (int32_t)(5.0f * fm_sinf(6.2831853f * ((float)i / 18.5f + ph)) + 0.5f));
-            for (s = 0; s < 3; s++) {          /* three strands, the light one in front */
-                const uint16_t c = lk_ramp(g, (float)s / 2.0f);
+            for (s = heard ? 0 : 2; s < 3; s++) {   /* three strands, the light one in front */
+                const uint16_t c = heard ? lk_ramp_br(g, (float)s / 2.0f, br) : LK_UNLIT;
                 const int32_t o = 3 * (2 - s);
                 for (i = 1; i < 38; i++) {
                     cv_line(xs[i - 1] + o, 22 + 2 * (i - 1), xs[i] + o, 22 + 2 * i, c);
-                    cv_line(xs[i - 1] + o + 1, 22 + 2 * (i - 1), xs[i] + o + 1, 22 + 2 * i, c);
+                    if (heard)
+                        cv_line(xs[i - 1] + o + 1, 22 + 2 * (i - 1), xs[i] + o + 1, 22 + 2 * i, c);
                 }
             }
             text_c(138 + (g ? 1 : -1) * (int32_t)(8.0f + 9.0f * wid + 0.5f) + 3, 98, &LK_F_TAG, g ? "R" : "L",
@@ -1900,6 +2417,42 @@ static void lk_pic_setup2(void)
     }
 }
 
+
+/* ------------------------------------------------------ MIDI's picture --- */
+/* the board (GLO 3/3, 546:61; Evan 2026-11-25: a setup page, still, "no one will be looking at a setup screen to play
+ * it"), a drawing over its knobs: over KNOB 1-2 the 16 channels as numbers, 4 a row, the ones listened to lit (Split's
+ * one white, Multi's two in the drones' colors; Off none); over KNOB 3 the split, drone I's side amber, II's teal, the
+ * split note a white tick (gray unless Split); over KNOB 4 the clock, two bars of beats, each bar's first tall, white on
+ * Sync, gray off. Small words under each, as Setup 2's */
+static void lk_pic_midi(void)
+{
+    const int mode = proj.par[P_MIDI_MODE], c = proj.par[P_MIDI_CH] - 1, split = mode == DR_MIDI_SPLIT;
+    const int c0 = mode == DR_MIDI_MULTI && c > 14 ? 14 : c;
+    const uint16_t tk = proj.par[P_CLK_SYNC] ? LK_WHITE : LK_RING;
+    int i;
+    for (i = 0; i < 16; i++) {                 /* the channels, centers 26 apart from 25, baselines 19 apart from 26 */
+        char t[4];
+        uint16_t col = LK_RING;
+        if (split && i == c)
+            col = LK_WHITE;
+        else if (mode == DR_MIDI_MULTI && (i == c0 || i == c0 + 1))
+            col = LK_DRONE[i - c0];
+        itoa_u((uint32_t)(i + 1), t);
+        text_c(25 + 26 * (i % 4), 26 + 19 * (i / 4) - LK_B(LK_F_SMALL), &LK_F_SMALL, t, col);
+    }
+    text_c(64, 107 - LK_B(LK_F_SMALL), &LK_F_SMALL, "channels", LK_LABEL);
+    cv_rect(125, 59, 21, 2, split ? LK_DRONE[0] : LK_RING);   /* the split: I's side, II's, the note between */
+    cv_rect(150, 59, 21, 2, split ? LK_DRONE[1] : LK_RING);
+    cv_rect(147, 48, 2, 24, split ? LK_WHITE : LK_RING);
+    text_c(135, 47 - LK_B(LK_F_SMALL), &LK_F_SMALL, "I", split ? LK_DRONE[0] : LK_RING);
+    text_c(160, 47 - LK_B(LK_F_SMALL), &LK_F_SMALL, "II", split ? LK_DRONE[1] : LK_RING);
+    text_c(148, 107 - LK_B(LK_F_SMALL), &LK_F_SMALL, "split", LK_LABEL);
+    for (i = 0; i < 8; i++) {                  /* the beats: 2 px, a bar's first 32 tall, the rest 16, on y 60 */
+        const int32_t h = i % 4 ? 16 : 32;
+        cv_rect(183 + 6 * i, 60 - h / 2, 2, h, tk);
+    }
+    cv_text(183, 107 - LK_B(LK_F_SMALL), &LK_F_SMALL, "clock", LK_LABEL);
+}
 /* ------------------------------------------------------ the Swell's picture --- */
 /* two bars of the Swell, four breaths, as the engine shapes them (dr_pulse_wave: the first longer with Swing), the level
  * down the picture in dB (the top full, the bottom -30 dB or silence: the dip is the Depth). Five 2 px strands in the
@@ -2055,8 +2608,8 @@ static void lk_pic_delay(void)
                     lk_mix(0x07060Bu, lk_mix888(C[side][0], C[side][1], age), 1.0f - 0.4f * age - 0.35f * late));
         }
     }
-    cv_text(117 - text_w(&LK_F_SMALL, "2 s"), 2, &LK_F_SMALL, "2 s", LK_LABEL);   /* on the name's line, clear of
-                                                                                 * the echoes (the review, 2026-11-17) */
+    /* the axis's length (2 s) isn't written on the screen: it read as the delay's Time (the 0.4 QA; Evan, 2026-12-01:
+     * "take them off"); the manual's Space page says it */
 }
 
 /* the tail as rings on a time axis that opens out near the start (x 136 + 25.5 ln(1 + t / 1 s): 40 s at the half's
@@ -2092,7 +2645,91 @@ static void lk_pic_reverb(void)
         cv_text(138 + text_w(&FONT_XS, "echoes"), 104, &FONT_XS, "drones",                    /* Drones; at 15 (Evan), */
                 mix > 0.0f && into != 1 ? LK_INK : LK_LABEL);                                 /* one line under the rings */
     }
-    cv_text(233 - text_w(&LK_F_SMALL, "40 s"), 2, &LK_F_SMALL, "40 s", LK_LABEL);   /* on the name's line */
+    /* the axis's length (40 s) isn't written on the screen either: it read as the reverb's Length (Evan, 2026-12-01) */
+}
+
+/* THE STRINGS' picture (the board 486:2, redrawn 2026-11-19 as "the pinned lens": the free ends had looked like sperm
+ * swimming, Evan): eight strings the same length, each in its own lane (fixed, so a turn of Chord never swaps them),
+ * pinned at a nut and a bridge. Each is a vibrating string's blur: a lens widest at the pluck point (Hollow: its whole
+ * turn from the nut to the middle), carrying from there as far as Length lets it (Evan, 2026-11-19: Length had shown
+ * least; short, only near the pluck point, the rest of the string calm; long, to both ends), as wide as the strings are heard (Mix, and Length as they ring on), each string's
+ * share from its own line in the engine; inside it a ripple running along the string, tighter for a higher string (9
+ * half-cycles across at drone I's pitch, twice that an octave up), round at Tone 0 and pointed at 100 (Evan: the
+ * string's own wave, drawn small, "seemed kind of random"); paler as it rises; off (Mix 0), or on an FM-1 that can't
+ * run them, still gray lines */
+#define LK_ST_X0 13                          /* the nut's side (the board's 26) */
+#define LK_ST_X1 226                         /* the strings end here; the bridge at 227 (the board's 454, 12 px in as the nut) */
+#define LK_ST_W (LK_ST_X1 - LK_ST_X0)
+#define LK_ST_AMAX 5.0f                      /* a lens's half-width at most (lanes 12 apart) */
+#define LK_ST_TN 64                          /* the ripple's shape, a cycle */
+static const uint8_t LK_ST_LANE[DR_ST_N] = {4, 0, 2, 6, 7, 5, 1, 3};   /* each string's lane, from the bottom */
+static void lk_pic_strings(void)
+{
+    static float ph[DR_ST_N], sh[DR_ST_N];   /* each ripple's phase; each string's share of the loudest, lately */
+    const float heard = dr_st_heard(), m = fm_minf(1.0f, fm_sqrtf(heard) * 0.7f);   /* ~ Mix / 100 */
+    const float lit = fm_minf(1.0f, 3.0f * m), amax = LK_ST_AMAX * fm_sqrtf(m);
+    const float pl = fm_clampf((float)proj.par[P_ST_HOLLOW] * 0.005f, 0.06f, 0.5f);   /* the pluck point */
+    const float pw = 1.0f + 0.03f * (float)proj.par[P_ST_TONE];   /* Tone: 1 a sine, 4 pointed */
+    float semi[DR_ST_N], ev[LK_ST_W + 1], tw[LK_ST_TN], lv[DR_ST_N], top = 1.0f;
+    int i, x;
+    dr_st_semis(semi);
+    cv_rect(LK_ST_X0 - 1, 4, 1, 96, LK_RULE);          /* the nut */
+    cv_rect(LK_ST_X1 + 1, 4, 1, 96, LK_RULE);          /* the bridge */
+    const float lf = (float)proj.par[P_ST_LENGTH] * 0.01f, reach = 0.06f + 1.2f * lf * lf;   /* Length: how far */
+    for (x = 0; x <= LK_ST_W; x++) {                   /* the lens: up to the pluck point, then down to the bridge, */
+        const float u = (float)x * (1.0f / (float)LK_ST_W);   /* fading from the pluck point as far as Length carries */
+        ev[x] = (u < pl ? fm_sinf(0.5f * FM_PI * u / pl) : fm_sinf(0.5f * FM_PI * (1.0f - (u - pl) / (1.0f - pl)))) *
+                fm_exp2f(-1.4427f * fm_fabsf(u - pl) / reach);
+    }
+    for (x = 0; x < LK_ST_TN; x++) {                   /* the ripple: a sine, sharpened by Tone */
+        const float sv = fm_sinf(2.0f * FM_PI * (float)x * (1.0f / (float)LK_ST_TN)), av = fm_fabsf(sv);
+        tw[x] = av > 0.0f ? (sv < 0.0f ? -fm_powf(av, pw) : fm_powf(av, pw)) : 0.0f;
+    }
+    for (i = 0; i < DR_ST_N; i++) {                    /* each string's level: its line's peak over a cycle */
+        uint32_t w, j;
+        float cyc, p = 0.0f;
+        const int16_t *ln = dr_st_line(i, &w, &cyc);
+        const uint32_t nc = (uint32_t)fm_clampf(cyc, 8.0f, (float)DR_ST_LINE);
+        for (j = 1; j <= nc; j += 2)
+            p = fm_maxf(p, fm_fabsf((float)ln[(w - j) & (DR_ST_LINE - 1u)]));
+        lv[i] = p;
+        top = fm_maxf(top, p);
+    }
+    for (i = 0; i < DR_ST_N; i++) {
+        const int32_t cy = 94 - 12 * LK_ST_LANE[i];
+        const float n = fm_clampf(semi[i], -12.0f, 24.0f), t = (n + 12.0f) * (1.0f / 36.0f), r = fm_exp2f(n * (1.0f / 12.0f));
+        const uint32_t hue = (uint32_t)(120.0f + 81.0f * t) << 16 | (uint32_t)(173.0f + 73.0f * t) << 8 | 255u;
+        const uint32_t c24 = lk_mix888(0x07060Bu, hue, 0.35f + 0.65f * lit);   /* from its own blue, dim (Evan: from the
+                                                  unlit gray it passed a mauve, "kind of red ... not on brand") */
+        const uint16_t c = lk_mix(0x07060Bu, c24, 0.35f), cs = lk_mix(0x07060Bu, c24, 1.0f);
+        const float k = fm_clampf(9.0f * r, 3.0f, 36.0f);   /* half-cycles across */
+        float a;
+        int16_t prev = 0;
+        if (heard <= 0.0f) {                     /* still */
+            sh[i] = 0.0f;
+            cv_rect(LK_ST_X0, cy, LK_ST_W + 1, 1, LK_UNLIT);
+            continue;
+        }
+        sh[i] = fm_maxf(fm_sqrtf(lv[i] / top), sh[i] * 0.9f);   /* the square root evens them */
+        a = amax * (0.4f + 0.6f * sh[i]);
+        ph[i] += 0.35f * r;                      /* the ripple runs, faster for a higher string */
+        if (ph[i] > 1000.0f)
+            ph[i] -= 1000.0f;
+        for (x = 0; x < LK_ST_W; x += 2) {       /* the lens's edge, faint, then the ripple over it */
+            const int xn = x + 2 > LK_ST_W ? LK_ST_W : x + 2;
+            const int32_t e0 = (int32_t)fm_floorf(a * ev[x] + 0.5f), e1 = (int32_t)fm_floorf(a * ev[xn] + 0.5f);
+            cv_line(LK_ST_X0 + x, cy - e0, LK_ST_X0 + xn, cy - e1, c);
+            cv_line(LK_ST_X0 + x, cy + e0, LK_ST_X0 + xn, cy + e1, c);
+        }
+        for (x = 0; x <= LK_ST_W; x++) {
+            const float q = 0.5f * k * (float)x * (1.0f / (float)LK_ST_W) - ph[i] * (1.0f / (2.0f * FM_PI));
+            const int ti = (int)((q - fm_floorf(q)) * (float)LK_ST_TN) & (LK_ST_TN - 1);
+            const int16_t yy = (int16_t)(cy - (int32_t)fm_floorf(tw[ti] * a * ev[x] + 0.5f));
+            if (x)
+                cv_line(LK_ST_X0 + x - 1, prev, LK_ST_X0 + x, yy, cs);
+            prev = yy;
+        }
+    }
 }
 
 static void lk_pic_space(void)
@@ -2293,6 +2930,7 @@ static void lk_pic(void)
     case V_PLAY2: lk_pic_drones1(); break;
     case V_LIFE: lk_pic_life(); break;
     case V_TONE: lk_pic_tone(); break;
+    case V_NOISE2: lk_pic_noise2(); break;
     case V_OSC: lk_pic_osc(); break;
     case V_SOURCE: lk_pic_source(); break;
     case V_PARTNER: lk_pic_partner(); break;
@@ -2302,8 +2940,11 @@ static void lk_pic(void)
     case V_PULSE: lk_pic_swell(); break;
     case V_SETUP: lk_pic_setup1(); break;
     case V_SETUP2: lk_pic_setup2(); break;
+    case V_MIDI: lk_pic_midi(); break;
+    case V_FXLFO: lk_pic_fxlfo(); break;
     case V_FX:
     case V_FX2: lk_pic_space(); break;
+    case V_STRINGS: lk_pic_strings(); break;
     default: lk_pic_drones2(); break;
     }
     if (ui.view == V_FX2 && !msg) {            /* Details' second jobs, on the rule above Time and Type: the delay's
@@ -2318,6 +2959,71 @@ static void lk_pic(void)
                 dr_param_text(ps, proj.par[ps], t);
             lk_sel_tag(c, t, held);
         }
+    }
+#if OM_PLAITS
+    if (ui.view == V_OSC && !msg) {            /* Osc's SEL tags (row 128, lk_sel_col): "eng" over KNOB 1 / 3, the
+                                                * Harmonics by the engine's name over KNOB 2 / 4 ("spread 50",
+                                                * Wavetable "bank 40"), none on X-Wave; SEL held, the boxes fill (the
+                                                * cards say the rest) */
+        /* (no "turn [SEL] + KNOB 1 / 3: engine" hint on opening since row 128: the boxes over the knobs say it;
+         * Evan, 2026-11-27, it showed for a moment before them) */
+        const int held = (int)(ui.btn >> B_SEL & 1u);
+        int g;
+        for (g = 0; g < 2; g++) {
+            const int en = pl_shown(g), p = P_PL_HARM_0 + g;
+            char t[24], *q;
+            lk_sel_col(2 * g, held ? "" : "eng", held, g ? 128 : 8, g ? 232 : 112);   /* (row 128) */
+            if (en == PL_OURS)                 /* X-Wave: no Harmonics */
+                continue;
+            q = scopy(t, PL_KNOB[en][2]);
+            t[0] = (char)(t[0] + 32);          /* lower case, as Strings' "hollow 60" */
+            *q++ = ' ';
+            lk_text(p, proj.par[p], q);
+            lk_sel_col(2 * g + 1, held ? "" : t, held, g ? 128 : 8, g ? 232 : 112);
+        }
+    }
+#endif
+#if OM_PLAITS
+    if (ui.view == V_TONE && !msg) {           /* Noise's second jobs (0.4), as Osc's: each half's source from its
+                                                * left edge ("filtered"); SEL held, the boxes fill (the cards say the
+                                                * rest: Source by KNOB 1 / 3; KNOB 2 / 4 alone Color, or the
+                                                * engine's Reso or Density). No hint on opening (Evan, 2026-11-27, row
+                                                * 128: Osc's and Noise's both taken out) */
+        const int held = (int)(ui.btn >> B_SEL & 1u);
+        int g;
+        for (g = 0; g < 2; g++) {
+            const int src = proj.par[P_NZ_SRC_0 + g];
+            char t[24];
+            int k;
+            scopy(t, DR_NZ_NAME[src >= 0 && src < DR_NNZ ? src : 0]);   /* (its octave: Noise setup's) */
+            for (k = 0; t[k]; k++)             /* lower case, as Strings' "hollow 60" */
+                if (t[k] >= 'A' && t[k] <= 'Z')
+                    t[k] = (char)(t[k] + 32);
+            lk_sel_tag_at(g ? 128 : 8, held ? "" : t, held);
+        }
+    }
+#endif
+#if OM_PLAITS
+    if (ui.view == V_NOISE2 && !msg) {         /* Noise setup's one second job: each engine's octave, from its half's
+                                                * left edge ("+1 oct"); none on white-pink (not tuned) */
+        const int held = (int)(ui.btn >> B_SEL & 1u);
+        int g;
+        for (g = 0; g < 2; g++) {
+            char t[16];
+            if (proj.par[P_NZ_SRC_0 + g] == DR_NZ_OURS)
+                continue;
+            lk_text(P_NZ_OCT_0 + g, proj.par[P_NZ_OCT_0 + g], t);
+            lk_sel_tag_at(g ? 128 : 8, held ? "" : t, held);
+        }
+    }
+#endif
+    if (ui.view == V_STRINGS && !msg) {        /* Strings: Hollow over Tone, named (a number alone says nothing) */
+        char t[16] = "hollow ";
+        if (ui.btn >> B_SEL & 1u)
+            scopy(t, "tone");
+        else
+            itoa_u((uint32_t)proj.par[P_ST_HOLLOW], t + 7);
+        lk_sel_tag(2, t, (int)(ui.btn >> B_SEL & 1u));
     }
     if (msg)
         lk_banner();
@@ -2477,6 +3183,51 @@ static const felucca_font_t *lk_name_font(const char *s)
 static void lk_text(int p, int v, char *t)
 {
     dr_param_text(p, v, t);
+    if (p == P_MIDI_CH && proj.par[P_MIDI_MODE] == DR_MIDI_MULTI) {   /* Multi: drone I's channel and the next, "4-5" */
+        const int c = v < 15 ? v : 15;
+        itoa_u((uint32_t)c, t);
+        while (*t)
+            t++;
+        *t++ = '-';
+        itoa_u((uint32_t)(c + 1), t);
+        return;
+    }
+#if OM_PLAITS
+    if (p == P_PL_ENG_0 || p == P_PL_ENG_1) {  /* the engine, short to fit its card */
+        static const char *const SHORT[PL_NENG] = {"Wave", "Additive", "Str. m.", "Analog", "Swarm", "Wavetbl",
+                                                    "Formant"};
+        scopy(t, SHORT[v >= 0 && v < PL_NENG ? v : 0]);
+        return;
+    }
+    if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {   /* the Harmonics: 0..100, none on X-Wave (Wavetable's Bank too:
+                                                    * Plaits glides through its four banks over the first half, then
+                                                    * steps through them, lo-fi, over the second) */
+        if (pl_shown(p - P_PL_HARM_0) == PL_OURS)
+            scopy(t, "-");
+        else
+            itoa_u((uint32_t)(v < 0 ? 0 : v), t);
+        return;
+    }
+    if (p == P_NZ_SRC_0 || p == P_NZ_SRC_1) {  /* a noise source, short to fit its card (the tag says it whole) */
+        static const char *const SHORT[DR_NNZ] = {"W-pink", "Filtered", "Particle"};
+        scopy(t, SHORT[v >= 0 && v < DR_NNZ ? v : 0]);
+        return;
+    }
+    if (p == P_NZ_OCT_0 || p == P_NZ_OCT_1) {  /* the noise's octave: "note" on the drone's, "+2 oct" over it */
+        if (v <= 0) {
+            scopy(t, "note");
+        } else {
+            t[0] = '+';
+            t[1] = (char)('0' + (v > 9 ? 9 : v));
+            scopy(t + 2, " oct");
+        }
+        return;
+    }
+    if (pl_card_name(p)) {                     /* an engine's control: the plain 0..100 */
+        itoa_u((uint32_t)(v < 0 ? 0 : v), t);
+        return;
+    }
+#endif
     if (p == P_PULSE_RATE) {                   /* below 1 Hz the seconds a breath ("5.9s"), Hz above (the spec) */
         const float hz = dr_pulse_hz(v);
         if (hz < 1.0f) {
@@ -2523,6 +3274,16 @@ static void lk_text(int p, int v, char *t)
 /* a knob that does nothing heard just now, and why: Width (the pulse width) without a square in the wave */
 static const char *lk_unheard(int p)
 {
+    if (p == P_MIDI_CH && proj.par[P_MIDI_MODE] == DR_MIDI_OFF)   /* MIDI's channel with the notes off: gray in place */
+        return "notes off";
+    if (p == P_MIDI_SPLIT && proj.par[P_MIDI_MODE] != DR_MIDI_SPLIT)   /* the split note, but not split */
+        return "not split";
+    if (p >= P_ST_CHORD && p <= P_ST_HOLLOW && !proj.par[P_ST_MIX])   /* the strings off: their settings gray */
+        return "Mix 0";
+#if OM_PLAITS
+    if (pl_card_name(p))                        /* an engine: Width is always heard */
+        return 0;
+#endif
     if (p < P_XMOD && p % GP_N == GP_WIDTH && gpar(p / GP_N, GP_WAVE) < 70)
         return "needs sqr";
     if (p < P_XMOD && p % GP_N == GP_DETUNE && !gpar(p / GP_N, GP_PARTNER))   /* its partner off (Evan, 2026-11-08) */
@@ -2554,6 +3315,12 @@ static int lk_line2(int p, int v, char *t, char *t2)
     const float mv = (float)proj.par[P_MOVE] * 0.02f, d = (float)v * 0.01f, c = d * fm_fabsf(d) * mv;
     char *q;
     t2[0] = 0;
+    if (gp == GP_NOISE && v > 100) {           /* NOISE ONLY (0.4): past 100 the number runs on, "only" under it
+                                                * (Evan, 2026-11-23: A, the big number moving as the hand turns) */
+        itoa_u((uint32_t)v, t);
+        scopy(t2, "only");
+        return 1;
+    }
     if (p == P_CLK_SYNC) {                     /* what the clock is doing (the board's Sync states, 300:7) */
         if (!v) {
             scopy(t2, "free time");
@@ -2659,11 +3426,20 @@ cents:
         dec1(rk * fm_exp2f(fm_fabsf(rm)), scopy(q, "-"));
         return 2;
     }
-    if (p == P_DLY_LFO_DEPTH) {                /* up to ±25 % of the time */
+    if (p == P_DLY_LFO_DEPTH || p == P_FXL_REVMIX || p == P_FXL_REVTONE || p == P_FXL_REPEATS) {
+        /* up to ±25 % of the delay's time; ±100 of the reverb's mix or tone, ±85 of the repeats (squeezed at the ends) */
         if (!v)
             scopy(t2, "none");
         else
-            lk_swing(t2, fm_fabsf(c) * 25.0f, "%");
+            lk_swing(t2, fm_fabsf(c) * (p == P_DLY_LFO_DEPTH ? 25.0f : p == P_FXL_REPEATS ? 85.0f : 100.0f),
+                     p == P_DLY_LFO_DEPTH ? "%" : "");
+        return 2;
+    }
+    if (p == P_NZ_LFO_0 || p == P_NZ_LFO_1) {  /* the noise send: how far Clock or Density swings, of its range */
+        if (!v)
+            scopy(t2, "none");
+        else
+            lk_swing(t2, fm_fabsf(c) * 100.0f, "%");
         return 2;
     }
     if (p == P_XMOD_AMT) {                     /* what it moves, after an arrow: cutoff, pitch, snarl, off */
@@ -2698,6 +3474,98 @@ static void lk_ruler(int32_t cx, int32_t y, float frac, int g, int centred)   /*
         lk_dotrow(cx, y, frac, c0, c1, 0, 0);
 }
 
+/* A KNOB OF CHOICES TURNING (list_turn, 0.4): the readout's popup with the knob's name at its left and its list at its
+ * right, as Osc's engines had it in the picture: the choice shown white, the one before above and after below gray
+ * (Evan, 2026-11-27: "use the popup ... and put the same scroll there"). The picture stays, and changes when the
+ * sound takes the choice */
+#ifndef LK_LIST_NX
+#define LK_LIST_NX 62                          /* the name's center */
+#endif
+#ifndef LK_LIST_CX
+#define LK_LIST_CX 166                         /* the list's center, and its room */
+#endif
+#define LK_LIST_W 120
+static int lk_list_pop(void)
+{
+    const int p = ui.ls_p - 1;
+    const char *nm;
+    uint32_t col, h;
+    int v, k, two;
+    const char *a = ui.glab[0], *b;
+    if (!ui.ls_p || (int32_t)(ui.ls_until - plat_ms()) <= 0)
+        return 0;
+    for (b = list_name(p); *a && *a == *b; a++, b++)
+        ;
+    if (*a != *b)
+        return 0;                              /* (a later readout, SELECT's say, has the popup) */
+    v = p == LS_RESET ? 0 : list_shown(p);
+    h = hash(hash(hash(2166136261u, 0x4C4Cu), (uint32_t)p << 8 | (uint32_t)(uint8_t)v),
+             (uint32_t)(uintptr_t)ui.ls_n1 ^ (uint32_t)(uintptr_t)ui.ls_n2 << 1);
+    if (h == ui.sig[2])
+        return 1;
+    ui.sig[2] = h;
+    nm = list_name(p);
+    col = p == P_SUBW_0 || p == P_PL_ENG_0 || p == P_NZ_SRC_0 || (p < P_XMOD && p < GP_N) ? LK_DRONE[0]
+        : p == P_SUBW_1 || p == P_PL_ENG_1 || p == P_NZ_SRC_1 || p < P_XMOD ? LK_DRONE[1] : LK_VIOLET;
+    if (p == LS_RESET)                         /* the LFO's restart: no choices, its word alone */
+        two = 2;
+    else {     /* two choices (a black key's on / off, Pitch or Wave): the other once, before or after it, not on both sides */
+        const dr_param_t *in = dr_param_info(p);
+        two = in->hi - in->lo == 1 ? (v == in->lo ? 1 : -1) : 0;
+    }
+    cv_begin(240, LK_VAL_H, LK_BG);
+    cv_rect(8, 0, 224, 1, LK_RULE);
+    cv_round(9, 4, 222, 81, 5, LK_VIOLET);
+    cv_round(10, 5, 220, 79, 4, LK_BG);
+    if (ui.ls_n1) {                            /* why it isn't heard, gray under the name, where the eye is (Evan,
+                                                * 2026-11-29); the name moves up for it */
+        const int n = ui.ls_n2 ? 2 : 1, y0 = n == 2 ? 24 : 32;
+        text_c(LK_LIST_NX, y0 - (int32_t)FONT_T20.h / 2, &FONT_T20, nm, col);
+        lk_ktext(LK_LIST_NX - lk_ktext_w(&LK_F_SMALL, ui.ls_n1) / 2, y0 + 24 - (int32_t)LK_F_SMALL.h / 2,
+                 &LK_F_SMALL, ui.ls_n1, LK_LABEL);
+        if (ui.ls_n2)
+            lk_ktext(LK_LIST_NX - lk_ktext_w(&LK_F_SMALL, ui.ls_n2) / 2, y0 + 46 - (int32_t)LK_F_SMALL.h / 2,
+                     &LK_F_SMALL, ui.ls_n2, LK_LABEL);
+    } else if (p == P_PLOCK) {                 /* "Pitch lock" over "btwn scenes": it keeps the pitch when a scene or
+                                                * a Preset arrives, the knobs still tune (Evan, 2026-11-29: "lock"
+                                                * alone read as the knobs blocked) */
+        text_c(LK_LIST_NX, 30 - (int32_t)FONT_T20.h / 2, &FONT_T20, nm, col);
+        text_c(LK_LIST_NX, 58 - (int32_t)FONT_T20.h / 2, &FONT_T20, "btwn scenes", col);   /* ("between" ran past the
+                                                * popup's edge even a size down; Evan: "shorten to btwn") */
+    } else
+        text_c(LK_LIST_NX, 44 - (int32_t)FONT_T20.h / 2, &FONT_T20, nm, col);
+    for (k = -1; k <= 1; k++) {
+        char t[16];
+        const int c = k && p != LS_RESET ? list_step(p, v, k) : v;
+        const felucca_font_t *f = k ? &LK_F_SMALL : &FONT_T20;
+        if (k && (c == v || (two && k != two)))
+            continue;                          /* a list's end: nothing past it */
+        if (list_ends(p)) {                    /* named as its card names it ("+7/4" on a Tuning, "8 bars") */
+            char t2[16];
+            lk_text(p, c, t);
+            if (lk_line2(p, c, t, t2) && t2[0]) {
+                char *q = t;
+                while (*q)
+                    q++;
+                *q++ = ' ';
+                scopy(q, t2);
+            }
+        } else if (p == LS_RESET || p == P_LFO_LOCK) {
+            scopy(t, p == LS_RESET ? "Reset" : c ? "Locked" : "Free");
+        } else if (p < P_XMOD && p % GP_N == GP_OLFO_DEST && c) {
+            scopy(t, xw_dest(p / GP_N, 0));    /* what the send moves: "wave", or "osc" on an engine */
+            t[0] = (char)(t[0] - 32);
+        } else {
+            dr_param_text(p, c, t);
+        }
+        if (!k && text_w(f, t) > LK_LIST_W)
+            f = &LK_F_SMALL;
+        text_c(LK_LIST_CX, 44 + k * 22 - (int32_t)f->h / 2, f, t, k ? LK_LABEL : LK_WHITE);
+    }
+    cv_blit(0, LK_VAL_Y);
+    return 1;
+}
+
 /* SELECT, ALGORITHM or PRESETS turning (ui.glab): its name and value across the whole values row in one violet
  * outline (the spec); the page's picture stays (Evan, 2026-11-02: the old page showed behind it) */
 static int lk_readout(void)
@@ -2705,6 +3573,8 @@ static int lk_readout(void)
     const char *q;
     uint32_t h = hash(2166136261u, 0x4C47u);
     const felucca_font_t *fb;
+    if (lk_list_pop())
+        return 1;
     if (plat_ms() >= ui.glab_until)
         return 0;
     for (q = ui.glab[0]; *q; q++)
@@ -2739,13 +3609,18 @@ static void lk_values(void)
     for (i = 0; i < 4; i++) {
         const int p = knob_param((int)i);
         h = hash(h, (p < 0 ? 0xFFFFu : (uint32_t)(uint16_t)proj.par[p]) | (uint32_t)lit((int)i) << 16);
+#if OM_PLAITS
+        if (ui.view == V_OSC)                  /* a pick waiting; the cards' names follow the engine */
+            h = hash(h, (uint32_t)(pl_shown(0) | pl_shown(1) << 4));
+#endif
         if (VIEW_KNOB[ui.view][i].g < G)       /* a drone's knob may follow another of its settings (PW the wave,
                                                 * a send its key) */
             h = hash(h, (uint32_t)gpar(VIEW_KNOB[ui.view][i].g, GP_WAVE) |
                             (uint32_t)gpar(VIEW_KNOB[ui.view][i].g, GP_OLFO_DEST) << 8 |
                             (uint32_t)gpar(VIEW_KNOB[ui.view][i].g, GP_FLFO_DEST) << 9);
     }
-    h = hash(h, (uint32_t)clk.shown | (uint32_t)clk.following << 12 | (uint32_t)(dr_ext_spb > 0.0f) << 13);   /* Sync */
+    h = hash(h, (uint32_t)clk.shown | (uint32_t)clk.following << 12 | (uint32_t)(dr_ext_spb > 0.0f) << 13 |
+                    (uint32_t)dr_st_avail << 14);   /* Sync; the strings' core */
     h = hash(h, (uint32_t)proj.par[P_MOVE] | (uint32_t)proj.par[P_XMOD] << 8 | (uint32_t)proj.par[P_LFO_RMOD_SRC] << 12 |
                     (uint32_t)proj.par[P_LFO_W1] << 16 | (uint32_t)proj.par[P_LFO_W2] << 20);
     if (h == ui.sig[2])
@@ -2767,15 +3642,32 @@ static void lk_values(void)
         char t[16], t2[16], *sp;
         int pre, mode;
         int32_t wb, ws, y;
-        if (p < 0)
+        if (p < 0) {
+#if OM_PLAITS
+            if (ui.view == V_NOISE2 && !(i & 1))   /* Noise setup on white-pink: nothing to set (Evan, 2026-11-24: "keep
+                                                    * it"), in its half's place, gray */
+                for (y = 0; y < 2; y++)
+                    text_c(cx + 28, 20 + 22 * y, &LK_F_SMALL, y ? "no setup" : "white-pink:", LK_LABEL);
+#endif
             continue;
+        }
         v = proj.par[p];
+#if OM_PLAITS
+        if (p == P_PL_ENG_0 || p == P_PL_ENG_1)   /* a pick waiting to start shows at once */
+            v = pl_shown(p - P_PL_ENG_0);
+#endif
         if (is_pitch && (p == P_PLINK_OFF ? sh[1] != sh[0] : sh[g] != 0)) {
             v += p == P_PLINK_OFF ? sh[1] - sh[0] : sh[g];   /* Shift moving it: the pitch as heard, lit */
             on = 1;
         }
         lo = dr_param_info(p)->lo;
         hi = dr_param_info(p)->hi;
+        if (ui.view == V_STRINGS && !dr_st_avail) {   /* an FM-1 that can't run them: the names, gray, and a line */
+            name = second ? sel_job_name(p) : card_name(p);
+            fn = lk_name_font(name);
+            text_c(cx, 7 + (int32_t)(FONT_T20.h - fn->h) / 2, fn, name, LK_LABEL);
+            continue;
+        }
         if (on) {
             cv_round(x + 1, 4, 54, 81, 5, acc);
             cv_round(x + 2, 5, 52, 79, 4, LK_BG);
@@ -2868,7 +3760,8 @@ static void lk_values(void)
                    p != P_CLK_SYNC || text_w(&LK_F_TAG, t2) > 54 ? &FONT_U2 : &LK_F_TAG, t2,
                    p == P_CLK_SYNC && !clk.following ? LK_LABEL : LK_WHITE);   /* Sync: the tempo white, else gray;
                                                                                 * "keeps 120" smaller to fit */
-        if (p == P_CLK_SYNC)                   /* no meter: its line says it (the board) */
+        if (p == P_CLK_SYNC || p == P_MIDI_MODE || p == P_MIDI_CH || p == P_MIDI_SPLIT)   /* no meter: Sync's line says it, MIDI's picture
+                                                                     * the notes' (the board) */
             continue;
         if (mode == 2) {                       /* the swing in the meter band (the sliders are in the picture) */
             const int arrow = t2[0] == '>';
@@ -2886,6 +3779,14 @@ static void lk_values(void)
         {   /* the meter, the page's kind */
             const int gp = p < P_XMOD ? p % GP_N : -1;
             const float frac = hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f;
+#if OM_PLAITS
+            if (p == P_PL_ENG_0 || p == P_PL_ENG_1)   /* the engine: one of seven */
+                lk_one_of(cx, 70, PL_NENG, pl_pos(v), g);
+            else if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {   /* the Harmonics: none on X-Wave */
+                if (pl_shown(p - P_PL_HARM_0) != PL_OURS)
+                    lk_dots(cx, 70, frac, g, 0);
+            } else
+#endif
             if (p == P_REV_TYPE)               /* the reverb's type: four segments, one lit */
                 lk_one_of(cx, 70, hi - lo + 1, v - lo, g);
             else if (p == P_TUNING) {          /* a marker on a track: its place in the list (the spec) */
@@ -2898,7 +3799,7 @@ static void lk_values(void)
             else if (ui.view == V_PULSE)       /* ARP's pills; Shape's from the middle */
                 lk_pills(cx, 70, frac, p == P_PULSE_SHAPE);
             else if (p == P_WSCALE)            /* Scale's dots, one-word names too (Evan: Dorian had a ruler) */
-                lk_one_of_dots(cx, 72, hi - lo + 1, v - lo, g);
+                lk_one_of_dots(cx, 72, hi - lo + 1, list_pos(p, v), g);
             else if (ui.view == V_PARTNER || ui.view == V_MOVES)   /* SEQ's rulers; Shift's from the middle */
                 lk_ruler(cx, 70, frac, g, p == P_SHIFT_MOVE);
             else if (gp == GP_NCOLOR && ui.view == V_TONE)   /* a crossfade, white to pink (Evan, 2026-11-02) */
@@ -2906,7 +3807,7 @@ static void lk_values(void)
             else if (ui.view == V_LIFE || ui.view == V_TONE)   /* ENV's square cells */
                 lk_cells(cx, 70, frac, LK_RAMP[g][0], LK_RAMP[g][1], p == P_FEEDBACK);
             else if (second)
-                lk_one_of(cx, 70, hi - lo + 1, v - lo, g);
+                lk_one_of(cx, 70, hi - lo + 1, list_pos(p, v), g);
             else if (gp == GP_MIX)
                 lk_xfader(cx, 70, frac, g);
             else if (gp == GP_WAVE) {
@@ -2918,166 +3819,31 @@ static void lk_values(void)
                 lk_dots(cx, 70, frac, g, gp == GP_RESO);
         }
     }
+    if (ui.view == V_STRINGS && !dr_st_avail)  /* (the second core can't run them: Evan, 2026-11-18, "say it on the page") */
+        text_c(120, 42, &FONT_T20, "Not on this FM-1", LK_INK);
     cv_blit(0, LK_VAL_Y);
 }
 
-/* ---------------------------------------------------- SEL held: the key map --- */
-/* the keyboard in the picture's place (the board 321:284): the white keys dark, each black key lit in its group's
- * color when on (drone I amber, the global two neutral, drone II cyan, the links green; on the LFO pages the LFO's
- * routing), the groups named above a bracket each, the one touched outlined in white with a mark under it; the top
- * four whites the banks (1 2 3 P), the one playing in gold. In the values' place the key touched, its group and
- * setting ("LINKS · [D#5]", "HARD SYNC ON"); none yet, how to ask. The header "KEYS [SEL] held" */
-typedef struct {
-    uint8_t k0, n;
-    const char *name;
-    uint32_t col;
-} lk_kgroup_t;
-static const lk_kgroup_t LK_KG[2][4] = {
-    {{0, 3, "I", 0xFF9A1Fu}, {3, 2, "global", 0xE8E4F0u}, {5, 3, "II", 0x1FC8FFu}, {8, 3, "links", 0x7FE0A8u}},
-    {{0, 4, "I", 0xFF9A1Fu}, {4, 1, "both", 0xE8E4F0u}, {5, 4, "II", 0x1FC8FFu}, {9, 2, "mods", 0xC9A6FFu}}};
-static const uint8_t LK_KX[11] = {11, 26, 41, 71, 86, 116, 131, 146, 176, 191, 221};   /* each black key's left */
-#define LK_KEY_Y 20                          /* the keys' top in the picture (the board's y 96) */
-#define LK_KEY_BH 62                         /* a black key's height (124) */
-#define LK_KEY_WH 100                        /* a white key's (200) */
-#define LK_WHITE_KEY RGB(46, 43, 56)
-static const lk_kgroup_t *lk_kgroup(int k)
+/* a frame of the new look (every page since 0.3's PR H) */
+/* between the bands: the knobs and keys read again, so a turn waits for one band's drawing, not three (on the FM-1
+ * the audio nests in the drawing: at a 66 % load the picture alone took ~7 ms of wall time, the knobs 12-18 ms behind,
+ * 53-75 ms when the bands changed together). A page changed: the rest waits for the next frame, which
+ * draws them afresh */
+static int lk_between(void)
 {
-    const lk_kgroup_t *g = LK_KG[sw_layer() == SW_LFO];
-    int i;
-    for (i = 0; i < 3; i++)
-        if (k < g[i].k0 + g[i].n)
-            return &g[i];
-    return &g[3];
+    const int v = ui.view;
+    input();
+    return ui.view != v;
 }
-static int lk_key_on(int k)                   /* as the panel lights it: 0 dark, 1 dim, 2 lit (a third choice winking
-                                               * with the panel's clock) */
-{
-    const int v = sw_look(sw_layer()[k]);
-    return v == 3 ? (blink(1000u) ? 2 : 0) : v;
-}
-static uint32_t lk_keymap_sig(void)
-{
-    uint32_t h = hash(2166136261u, 0x4B4Du | (uint32_t)(uint8_t)ui.km_key << 16 | (uint32_t)proj.bank << 24 |
-                                       (uint32_t)(sw_layer() == SW_LFO) << 28);
-    int i;
-    for (i = 0; i < 11; i++)
-        h = hash(h, (uint32_t)lk_key_on(i) | (uint32_t)proj.par[P_LFO_LOCK] << 4);
-    return h;
-}
-
-static void lk_keymap(void)
-{
-    const uint32_t h = lk_keymap_sig();
-    const lk_kgroup_t *gs = LK_KG[sw_layer() == SW_LFO];
-    int i;
-    if (h == ui.sig[1])
-        return;
-    ui.sig[0] = ui.sig[1] = ui.sig[2] = h;
-    cv_begin(240, LK_BAR_H, LK_BG);            /* the header: KEYS [SEL] held */
-    {
-        const int32_t bl = (LK_BAR_H - (int32_t)LK_F_PAGE.h) / 2 + LK_B(LK_F_PAGE);
-        int32_t x = cv_text(8, bl - LK_B(LK_F_PAGE), &LK_F_PAGE, "KEYS", LK_WHITE);
-        lk_ktext(x + 8, bl - LK_B(LK_F_TAG), &LK_F_TAG, "[SEL] held", LK_LABEL);
-    }
-    cv_blit(0, 0);
-    cv_begin(240, LK_PIC_H, LK_BG);            /* the keyboard */
-    for (i = 0; i < 16; i++)                   /* the white keys, 15 px each, as outlines on the ground (Evan, 2026-11-07:
-                                                * the filled slate keyboard was the one big flat fill on any screen) */
-        lk_box(i * 15, LK_KEY_Y, 14, LK_KEY_WH, LK_WHITE_KEY);
-    {                                          /* G4-G5 with SEL: the banks, in a row (1 .. 6, the Presets' two) */
-        const int32_t base = LK_KEY_Y + 87;
-        cv_text(NPLAY * 15 - 4 - text_w(&LK_F_SMALL, "banks"), base - LK_B(LK_F_SMALL), &LK_F_SMALL, "banks", LK_LABEL);
-        for (i = 0; i < 8; i++) {
-            const int bk = KEY_BANK[i], on = proj.bank == bk;
-            const int32_t cx = (NPLAY + i) * 15 + 7;
-            const felucca_font_t *f = BANK_IS_PRESETS(bk) ? &FONT_U2 : &LK_F_SMALL;   /* "P1", "P2" at the units' size */
-            char l[3] = {BANK_L[bk], bk == BANK_PRESETS ? '1' : bk == BANK_PRESETS2 ? '2' : 0, 0};
-            if (on)
-                cv_round(cx - 7, base - 13, 14, 17, 2, LK_GOLD);
-            cv_text(cx - text_w(f, l) / 2, base - (BANK_IS_PRESETS(bk) ? LK_B(FONT_U2) : LK_B(LK_F_SMALL)), f, l,
-                    on ? LK_BG : LK_LABEL);
-        }
-    }
-    for (i = 0; i < 11; i++) {                 /* the black keys, lit as the panel's */
-        const int32_t x = LK_KX[i];
-        const int on = lk_key_on(i);
-        const uint32_t c = lk_kgroup(i)->col;
-        cv_rect(x - 1, LK_KEY_Y, 11, LK_KEY_BH + 1, LK_BG);   /* the gap around it, as on the keyboard */
-        if (on) {                              /* lit: outlined in its group's color, glowing dimly inside; dim (a first
-                                                * choice), outlined only, darker */
-            const uint32_t cc = on == 1 ? lk_mix888(0x07060Bu, c, 0.55f) : c;   /* dim: a first choice */
-            cv_round(x, LK_KEY_Y, 9, LK_KEY_BH, 2, lk_mix(cc, cc, 0.0f));
-            cv_round(x + 2, LK_KEY_Y + 2, 5, LK_KEY_BH - 4, 1, on == 1 ? LK_BG : lk_mix(0x07060Bu, cc, 0.3f));
-        } else {
-            cv_round(x, LK_KEY_Y, 9, LK_KEY_BH, 2, LK_TRACK);
-            cv_round(x + 1, LK_KEY_Y + 1, 7, LK_KEY_BH - 2, 1, LK_BG);
-        }
-        if (i == ui.km_key) {                  /* the one touched: outlined in white, marked */
-            lk_box(x - 2, LK_KEY_Y - 1, 13, LK_KEY_BH + 2, LK_WHITE);
-            cv_rect(x - 2, LK_KEY_Y + LK_KEY_BH + 3, 13, 2, LK_WHITE);
-        }
-    }
-    for (i = 0; i < 4; i++) {                  /* the groups: a bracket over their keys, the name above it */
-        const int32_t a = LK_KX[gs[i].k0], b = LK_KX[gs[i].k0 + gs[i].n - 1] + 9;
-        const uint16_t c = lk_mix(gs[i].col, gs[i].col, 0.0f);
-        int32_t x = (a + b) / 2 - text_w(&FONT_U1, gs[i].name) / 2;
-        cv_rect(a, LK_KEY_Y - 4, b - a, 2, c);
-        if (x + text_w(&FONT_U1, gs[i].name) > 236)
-            x = 236 - text_w(&FONT_U1, gs[i].name);
-        cv_text(x, 12 - LK_B(FONT_U1), &FONT_U1, gs[i].name, c);
-    }
-    cv_blit(0, LK_PIC_Y);
-    cv_begin(240, LK_VAL_H, LK_BG);            /* the values' place: the key touched */
-    cv_rect(8, 0, 224, 1, LK_RULE);
-    if (ui.km_key < 0) {
-        lk_box(9, 4, 222, 64, LK_UNLIT);
-        text_c(120, 36 - (int32_t)FONT_T20.h / 2, &FONT_T20, "touch a key: what it does", LK_LABEL);
-    } else {
-        const lk_kgroup_t *g = lk_kgroup(ui.km_key);
-        const uint16_t c = lk_mix(g->col, g->col, 0.0f);
-        const char *name, *st;
-        char t[24], v[28], *q;
-        const felucca_font_t *f;
-        int n;
-        sw_text(sw_layer()[ui.km_key], &name, &st);
-        cv_round(9, 4, 222, 64, 5, c);
-        cv_round(10, 5, 220, 62, 4, LK_BG);
-        for (n = 0, q = t; g->name[n]; n++)    /* "LINKS · [D#5]" */
-            *q++ = (char)(g->name[n] >= 'a' && g->name[n] <= 'z' ? g->name[n] - 32 : g->name[n]);
-        q = scopy(scopy(scopy(q, " \xC2\xB7 ["), LK_BKEY[ui.km_key]), "]");
-        lk_ktext(120 - lk_ktext_w(&FONT_T20, t) / 2, 9, &FONT_T20, t, c);
-        for (q = v; *name && q < v + 13; name++)   /* "HARD SYNC ON": the setting and its state, in capitals */
-            *q++ = (char)(*name >= 'a' && *name <= 'z' ? *name - 32 : *name);
-        *q++ = ' ';
-        for (; *st && q < v + sizeof v - 1; st++)
-            *q++ = (char)(*st >= 'a' && *st <= 'z' ? *st - 32 : *st);
-        *q = 0;
-        f = text_w(&FONT_N2, v) <= 210 ? &FONT_N2 : &FONT_U1;
-        text_c(120, 59 - lk_fbase(f), f, v, LK_WHITE);   /* on the board's line (y 382-432) */
-    }
-    {                                          /* what SEL does with the white keys and OCT */
-        const char *hint = "[G4]-[G5] bank \xC2\xB7 [OCT] wave back";
-        lk_ktext(120 - lk_ktext_w(&LK_F_SMALL, hint) / 2, 70, &LK_F_SMALL, hint, LK_LABEL);
-    }
-    cv_blit(0, LK_VAL_Y);
-}
-
-/* a frame of the new look (every page since 0.3's PR H), the key map while SEL is held */
 static void lk_frame(void)
 {
-    static int was = -1;                       /* into or out of the key map: every band afresh */
-    const int km = keymap_on();
-    if (km != was) {
-        was = km;
-        ui.sig[0] = ui.sig[1] = ui.sig[2] = 0;
-        lcd_fill(0, 0, 240, 240, LK_BG);
-    }
-    if (km) {
-        lk_keymap();
-        return;
-    }
+    lk_osc_keep();
     lk_bar();
+    if (lk_between())
+        return;
     lk_pic();
+    if (lk_between())
+        return;
     if (!lk_readout())
         lk_values();
 }

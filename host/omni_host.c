@@ -452,8 +452,6 @@ static int expect(const char *what, const char *val)
         got = (int)(dr_fade * 100.0f + 0.5f);
     else if (!strcmp(what, "view"))
         got = ui.view;
-    else if (!strcmp(what, "keymap"))             /* the black keys' map showing (SEL held) */
-        got = keymap_on();
     else if (!strcmp(what, "mtime"))              /* Gesture time, 0..100 (PRESETS; 50 as set, higher slower) */
         got = proj.mtime;
     else if (!strcmp(what, "dirty"))
@@ -488,6 +486,8 @@ static int expect(const char *what, const char *val)
     }
     else if (!strncmp(what, "klvl", 4))           /* klvlK: key K's light, 0..255 (w0..w15 white, b0..b10 black) */
         got = lvl_keys[key_of(what + 4)];
+    else if (!strcmp(what, "gshow"))              /* the gesture the header shows (lk_gesture), -1 none */
+        got = lk_gesture();
     else if (!strncmp(what, "gam", 3)) {         /* gamN: gesture N's amount now, x 100 (0-3 the top keys, 4-7 G4-C5) */
         int g = atoi(what + 3);
         got = g >= 0 && g < DR_NGEST ? (int)(ui.g_amt[g] * 100.0f + 0.5f) : -1;
@@ -539,6 +539,8 @@ static int expect(const char *what, const char *val)
         got = (int)(dr_pitch[atoi(what + 5)] * 100.0f + 0.5f);
     else if (!strcmp(what, "dlyt"))               /* the delay's time now, with its LFO, ms x 10 */
         got = (int)(dr_dly_ms * 10.0f + 0.5f);
+    else if (!strncmp(what, "reso", 4))           /* resoG: group G's resonance now, with its LFO, 0..1000 */
+        got = (int)(dr_reso[atoi(what + 4)] + 0.5f);
     else if (!strncmp(what, "cut", 3))            /* cutG: group G's cutoff now (gliding), knob units x 100 */
         got = (int)(dr_cut[atoi(what + 3)] * 100.0f + 0.5f);
     else if (!strncmp(what, "level", 5))          /* levelG: group G's output level x 100 */
@@ -570,6 +572,7 @@ static int expect(const char *what, const char *val)
 }
 
 #ifndef OM_WEB
+void lk_host_reboot(void);
 int main(int argc, char **argv)
 {
     FILE *sc;
@@ -591,6 +594,13 @@ int main(int argc, char **argv)
         said_log_f = fopen(getenv("OMNI_SAID_LOG"), "a");
         sim_listen = 1;
         said_print = 0;
+    }
+    {                                                    /* "plainstart" anywhere: a new FM-1 on the defaults (project.c) */
+        extern int om_plain_start;
+        while (fgets(line, sizeof line, sc))
+            if (!strncmp(line, "plainstart", 10))
+                om_plain_start = 1;
+        rewind(sc);
     }
     boot();
     if (sim_listen)
@@ -684,7 +694,9 @@ int main(int argc, char **argv)
             run_ms(1);
         } else if (!strcmp(cmd, "savecut")) {      /* savecut 1: a save cuts an audio block, as on the FM-1 */
             save_cut = atoi(a);
-        } else if (!strcmp(cmd, "phones"))         /* phones 1: headphones in (the Speaker cut out) */
+        } else if (!strcmp(cmd, "cpu1"))           /* cpu1 0: an FM-1 whose second core can't run the strings */
+            dr_st_avail = (uint8_t)atoi(a);
+        else if (!strcmp(cmd, "phones"))           /* phones 1: headphones in (the Speaker cut out) */
             phones = atoi(a);
         else if (!strcmp(cmd, "master"))
             master = (uint32_t)atoi(a);
@@ -767,7 +779,10 @@ int main(int argc, char **argv)
             run_ms(50);
         } else if (!strcmp(cmd, "reboot")) {
             memset(&proj, 0, sizeof proj);
+            lk_host_reboot();
             boot();
+        } else if (!strcmp(cmd, "plainstart")) {
+            /* read before the boot */
         } else if (!strcmp(cmd, "echo"))
             printf("%s", line + 5);
         else {

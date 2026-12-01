@@ -15,6 +15,13 @@
 #else
 #define OM_POOL __attribute__((section(".pool")))
 #endif
+/* OM_SPARE: a buffer in NOINIT's room past the reset-kept records (~15 KB, outside the 102 KB of RAM), zeroed at boot
+ * as .bss; for one that need not survive a reset (Charles Vestal's PLAT_SPARE, fm1-base 30397702) */
+#ifdef OM_HOST
+#define OM_SPARE
+#else
+#define OM_SPARE __attribute__((section(".spare")))
+#endif
 
 /* panel controls, by printed label (Felucca's panel.c map turns these into matrix ids; Felucca
  * calls the second button SCL, the panel prints SEL) */

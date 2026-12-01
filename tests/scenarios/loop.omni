@@ -1,4 +1,5 @@
 # from the starting sound before 2026-10-17 (these checks were made on it)
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 classic
 # Pitch lock off (on at start since 2026-10-19): these move the pitch
 set 74 0
@@ -9,7 +10,8 @@ set 74 0
 tap LFO
 spin K2 -25
 expect par17 0
-tap ENV
+page 2
+wait 80
 expect view 2
 spin K2 -30
 expect par52 0

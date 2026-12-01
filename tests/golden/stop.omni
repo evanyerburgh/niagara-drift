@@ -3,6 +3,7 @@
 # the fade and settle on one thin gray line, as at power-up (Evan, 2026-11-10: they had stayed lit); Drones 2's
 # waves the same. Then Shimmer switched off (it washes out over 6 s) and on again: it starts clean, not with its last audio. Not a test of
 # its own (no expectations).
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 wav stop.wav
 wait 300

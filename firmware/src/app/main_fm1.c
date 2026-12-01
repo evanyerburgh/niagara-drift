@@ -2,8 +2,9 @@
  * Boot, audio ISR and main loop adapted from Felucca's main.c / audio.c, Copyright (C) 2026
  * Leo Kuroshita (@kurogedelic), Hugelton Instruments. */
 /* FoMni on the FM-1 (from X0X's): boot (WDT first, boot-loop guard, guards), LCD, input (TIMER5
- * 10 kHz), audio (ALNK0), USB; then the main loop: UI at ~60 frames/s, input polled in between. */
+ * 5 kHz: fm1_input.h FM1_INPUT_HZ), audio (ALNK0), USB; then the main loop: UI at ~60 frames/s, input polled in between. */
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
+extern uint32_t _spare_start[], _spare_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 
 /* --------------------------------------------------------------- audio --- */
@@ -25,28 +26,46 @@ struct om_dbg {
 } om_dbg __attribute__((section(".noinit")));
 static uint8_t safe_mode;                           /* two failed boots: no audio, USB on (safe_main) */
 
+/* how well the main loop keeps up beside the audio (query 0x78, tools/fm1_cpu.py): it turns the knobs and keys into
+ * settings (ui_input_only, ui_frame) and draws the screen in the time the audio leaves, so under load nothing is
+ * skipped but everything comes later. Its passes and the screen's frames counted, and the longest gap between two of
+ * each: since power-on, and since the last query (cleared by it) */
+static struct {
+    uint32_t passes, pass_t, pass_max_us, pass_win_us, frames, frame_max_ms, frame_win_ms;
+} ui_rate;
+
 #if OM_CPU2
-/* THE SECOND CORE (felucca-bsp's fm1_cpu1.h; 0.4's strings are its job): started at power-on, with no work of its own
- * yet. Its tests run only when a debug query asks (tools/fm1_cpu.py --cores), never in normal use:
+/* THE SECOND CORE (felucca-bsp's fm1_cpu1.h): started at power-on; its job is the strings (dsp/drone_strings.c), handed
+ * over at each block's start while they're on (dr_st_job_on) and waited for in dr_render (dr_st_wait), before the
+ * effects. Its tests run only when a debug query asks (tools/fm1_cpu.py --cores), never in normal use, in place of
+ * the strings' job for those blocks:
  * - the soak (0x79 1): each audio block a job that keeps CPU1 busy ~2 ms (the strings' share), summing a 256 B table
  *   CPU0 wrote (a misread counts a bad sum) and writing a pattern CPU0 checks after its wait (the cores see each
  *   other's writes: a bad echo); 0x79 0 stops it;
  * - the failures, one job each (0x79 2 a misread: the check word spoiled; 3 late: the job runs 7 ms; 4 a fault: the
- *   job calls through a bad pointer): CPU1 is retired, the audio plays on, and it stays retired until power-off.
- * A misread, a fault or a late job retires CPU1 (FM1_CPU1_FALLBACK: one core until power-off) and is counted. */
+ *   job calls through a bad pointer; 5 the strings' output spoiled, a NaN, which st_mix's check catches): CPU1 is
+ *   retired, the audio plays on, and it stays retired until power-off.
+ * A misread, a fault, a late job or a bad output retires CPU1 (FM1_CPU1_FALLBACK: one core until power-off) and is
+ * counted; the strings then stop and their page says "Not on this FM-1" (dr_st_avail). */
 #define C2_WORDS 64u
 #define C2_ECHO 16u
 #define C2_BUSY_US 2000u
-enum { C2_IDLE, C2_SOAK, C2_MISREAD, C2_LATE, C2_FAULT };
+enum { C2_IDLE, C2_SOAK, C2_MISREAD, C2_LATE, C2_FAULT, C2_NAN };
 static uint32_t c2_table[C2_WORDS];
 static uint32_t c2_sum;                             /* the table's, as CPU0 made it */
 static struct {                                     /* the job's (CPU1 writes, CPU0 reads after the wait) */
     volatile uint32_t passes, bad, last_us, max_us;
     volatile uint32_t echo[C2_ECHO];
+    volatile uint32_t st_done, st_t;                /* OM_PL_EARLY: the strings' part of this job done (its number), and
+                                                     * when (fm1_ticks): the engines' part is timed from there */
 } c2_job __attribute__((aligned(32)));
 static struct {                                     /* CPU0's */
     uint32_t two, off_ms, wait_max_us, rails_boot, bad_echo, seed;
+    uint32_t blk_wait_us, wait_last_us, wait_q8;    /* this block's waits for CPU1 so far, the last block's, and their
+                                                     * share of a block smoothed as the load (x256): 0x77 */
     volatile uint32_t mode;                         /* the debug query's (C2_*): the next blocks' test */
+    uint32_t both, both_seq;                        /* OM_PL_EARLY: this block's job has the engines' part after the
+                                                     * strings' (their wait is for st_done, not the job); its number */
 } c2;
 
 static uint32_t c2_table_sum(void)
@@ -76,6 +95,117 @@ static void c2_work(uint32_t arg)                   /* on CPU1, from the flash, 
         c2_job.max_us = us;
 }
 
+static void c2_strings(uint32_t arg)                /* on CPU1, from the flash: the strings for a block */
+{
+    uint32_t t0 = fm1_ticks(), us;
+    dr_st_job(arg);
+    us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;
+    c2_job.passes++;
+    c2_job.last_us = us;
+    if (us > c2_job.max_us)
+        c2_job.max_us = us;
+}
+
+static void c2_plaits(uint32_t arg)                 /* on CPU1, from the flash: the drones' engines for a block */
+{
+    uint32_t t0 = fm1_ticks(), us;
+    dr_pl_job(arg);
+    us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;
+    c2_job.passes++;
+    c2_job.last_us = us;
+    if (us > c2_job.max_us)
+        c2_job.max_us = us;
+}
+#if OM_PL_EARLY
+static void c2_both(uint32_t arg)                   /* on CPU1, from the flash: the strings' block (bit 0), then the
+                                                     * engines' (bit 1); the strings' part marked done between them */
+{
+    uint32_t t0 = fm1_ticks(), us;
+    if (arg & 1u)
+        dr_st_job(0);
+    c2_job.st_t = fm1_ticks();
+    fm1_cpu1_sync();                                /* (what the strings wrote, before the mark) */
+    c2_job.st_done = arg >> 2;
+    fm1_cpu1_sync();
+    if (arg & 2u)
+        dr_pl_job(0);
+    us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;
+    c2_job.passes++;
+    c2_job.last_us = us;
+    if (us > c2_job.max_us)
+        c2_job.max_us = us;
+}
+static int c2_hand_both(int st, int pl)             /* dr_render, the block's start: one job (the tests: none) */
+{
+    int r;
+    dr_st_two = 0;
+    c2.both = 0;
+    if (c2.mode != C2_IDLE || !fm1_cpu1_on)
+        return 0;
+    c2.both_seq = (c2.both_seq + 1u) & 0x3FFFFFFFu;
+    r = fm1_cpu1_run(c2_both, (c2.both_seq << 2) | (st ? 1u : 0u) | (pl ? 2u : 0u));
+    dr_st_two = st && r;
+    c2.both = r && pl;
+    return r;
+}
+#endif
+static int c2_pl_hand(void)                         /* mid-block, no job out: the Plaits job over (the tests: none) */
+{
+    return c2.mode == C2_IDLE && fm1_cpu1_on && fm1_cpu1_run(c2_plaits, 0);
+}
+
+static int c2_wait(void)                            /* dr_render's wait for the strings' job (OM_PL_EARLY: the job) */
+{
+    uint32_t w0 = fm1_ticks(), w;
+    int r = fm1_cpu1_wait();
+    w = (fm1_ticks() - w0) / FM1_TICKS_PER_US;
+    if (w > c2.wait_max_us)
+        c2.wait_max_us = w;
+    c2.blk_wait_us += w;
+    return r;
+}
+
+#if OM_PL_EARLY
+static int c2_wait_st(void)                         /* the strings' wait: with the engines' part after them, only for
+                                                     * theirs (st_done); a job refused, faulted or late, the job's wait */
+{
+    uint32_t w0, w;
+    if (!c2.both)
+        return c2_wait();
+    w0 = fm1_ticks();
+    for (;;) {
+        fm1_cpu1_sync();
+        if (c2_job.st_done == c2.both_seq) {
+            fm1_cpu1_sync();                        /* (what the strings wrote is read after this) */
+            break;
+        }
+        if (!fm1_cpu1_busy() || (uint32_t)(fm1_ticks() - w0) >= FM1_CPU1_TIMEOUT_US * FM1_TICKS_PER_US)
+            return c2_wait();                       /* (done, or a failure: the job's wait settles it) */
+    }
+    w = (fm1_ticks() - w0) / FM1_TICKS_PER_US;
+    if (w > c2.wait_max_us)
+        c2.wait_max_us = w;
+    c2.blk_wait_us += w;
+    return 0;
+}
+#endif
+
+#if OM_PL_EARLY
+static int c2_wait_pl(void)                         /* pl_end: the job back. Its engines' part gets the same time as
+                                                     * when it was a job of its own: FM1_CPU1_TIMEOUT_US (5 ms) from the
+                                                     * strings' end, not from the hand-over (the stress test's second
+                                                     * run, 2026-11-24: strings and engines together passed 5 ms at
+                                                     * PLAY and the second core was retired as late) */
+{
+    fm1_cpu1_sync();
+    if (c2.both && c2_job.st_done == c2.both_seq) {
+        fm1_cpu1_sync();
+        fm1_cpu1_t_run = c2_job.st_t;
+    }
+    return c2_wait();
+}
+#endif
+
 static void c2_start(void)                          /* power-on, before the audio and the timers */
 {
     static const char when[] = __DATE__ " " __TIME__;
@@ -88,13 +218,32 @@ static void c2_start(void)                          /* power-on, before the audi
     fm1_cpu1_bar_build(id);                         /* a bar a crash set for an earlier build is lifted */
     if (!bootguard.failed && !safe_mode)            /* not after a failed start: one core */
         c2.two = fm1_cpu1_start() == 0;
+#if OM_PL_EARLY
+    dr_st_wait = c2_wait_st;
+    dr_pl_wait = c2_wait_pl;
+    dr_c2_hand = c2_hand_both;
+#else
+    dr_st_wait = c2_wait;
+#endif
+    dr_pl_hand = c2_pl_hand;
+    dr_st_avail = (uint8_t)(c2.two && fm1_cpu1_on);
 }
 
-static int c2_hand_over(void)                       /* the audio block's start: a test job, if one is asked for */
+static int c2_hand_over(void)                       /* the audio block's start: 1 a test job, 2 the strings', 0 none */
 {
     const uint32_t m = c2.mode;
-    if (m == C2_IDLE || !fm1_cpu1_on)
-        return 0;
+    if (m == C2_IDLE || m == C2_NAN || !fm1_cpu1_on) {
+        if (m == C2_NAN) {                          /* the strings' output spoiled once (if they're on) */
+            dr_st_poison = 1;
+            c2.mode = C2_IDLE;
+        }
+#if OM_PL_EARLY
+        return 0;                                   /* (dr_render hands over the strings' and the engines' job) */
+#else
+        dr_st_two = dr_st_job_on() && fm1_cpu1_run(c2_strings, 0);
+        return dr_st_two ? 2 : 0;
+#endif
+    }
     if (m != C2_SOAK)
         c2.mode = C2_IDLE;                          /* a failure is tried once */
     c2.seed++;
@@ -121,7 +270,9 @@ static void render_block(int32_t *o)                /* ALNK0: one half, measured
 {
     uint32_t t0 = fm1_ticks(), us, budget = HALF_FRAMES * 1000000u / FS;
 #if OM_CPU2
-    int on2 = c2_hand_over();
+    int on2;
+    c2.blk_wait_us = 0;
+    on2 = c2_hand_over();
 #endif
     om_dbg.in_audio = 1;
 #if FELUCCA_UAC
@@ -137,17 +288,37 @@ static void render_block(int32_t *o)                /* ALNK0: one half, measured
         }
     }
 #if OM_CPU2
-    if (on2)
+    if (on2 == 1)
         c2_collect();
+    if (dr_st_failed && fm1_cpu1_on) {              /* the strings' output failed its check: a misread in the data */
+        dr_st_failed = 0;
+        fm1_cpu1_retire(FM1_CPU1_MISREAD);
+    }
     if (fm1_cpu1_outstanding())                     /* the backstop: no job outlives this interrupt (CPU1's jobs run
                                                      * from the flash, which the main loop may turn off); a refused or
                                                      * faulted one retires CPU1 here, so the flash isn't held */
         fm1_cpu1_wait();
     if (c2.two && fm1_cpu1_gave_up && !c2.off_ms)
         c2.off_ms = fm1_ms | 1u;                    /* when it was retired */
+    dr_st_avail = fm1_cpu1_on;                      /* (retired: the strings' page says so) */
 #endif
     us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;
-    om_dbg.cpu_q8 = (om_dbg.cpu_q8 * 15u + (us * 256u) / budget) / 16u;
+    {                                               /* the load over ~16 blocks, kept at x65536: at x256 the
+                                                     * division by 16 rounded down every block, so the reading
+                                                     * stuck up to 15/256 (~6 points) under the blocks' own */
+        static uint32_t cpu_acc;
+        cpu_acc = cpu_acc - (cpu_acc >> 4) + (us * 4096u) / budget;
+        om_dbg.cpu_q8 = (cpu_acc + 128u) >> 8;
+    }
+#if OM_CPU2
+    {                                               /* the part of it spent waiting for CPU1 (ledger 104: the load
+                                                     * alone can't tell CPU0's own work from the wait) */
+        static uint32_t wait_acc;
+        c2.wait_last_us = c2.blk_wait_us;
+        wait_acc = wait_acc - (wait_acc >> 4) + (c2.blk_wait_us * 4096u) / budget;
+        c2.wait_q8 = (wait_acc + 128u) >> 8;
+    }
+#endif
     audio_cpu_pct = (om_dbg.cpu_q8 * 100u) >> 8;
     om_dbg.halves++;
     om_dbg.last_us = us;
@@ -200,7 +371,7 @@ void fm1_timer5_irq(void)
     /* 2 kHz: all USB SIE traffic lives here. This ISR now nests into the audio render (so the key
      * matrix keeps its rhythm, below); USB shares the MIDI queues with the audio ISR, so a poll that
      * falls inside the render waits for the first tick outside it, as it did before the nesting. */
-    if (sub % 5u == 0u) {
+    if (sub % (FM1_INPUT_HZ / 2000u) == 0u) {     /* (every 5th tick at 10 kHz, every 2nd at 5: 2.5 kHz) */
         usb_due = 1;
 #if FELUCCA_UAC
         /* the USB audio stream cannot wait for the render (one packet per 1 ms frame, a render takes
@@ -381,6 +552,8 @@ static int rx_index(uint32_t obj)                   /* obj's place in the journa
 static void rx_run(void)                            /* the main loop: the answer, the minute, the restart */
 {
     if (rx_restart && fm1_ms >= rx_restart) {
+        bootguard.pending = 0;                      /* intentional restart (a restore just after an install, inside
+                                                     * the first 30 s, had counted as a failed start: one core) */
         fm1_reboot();
     } else if (rx_asking) {
         int a = ui_restore_answer();
@@ -469,9 +642,39 @@ static void backup_cmd(uint32_t cmd, const uint8_t *b, uint32_t n)
         }
     } else if (cmd == 0x73u) {
         fm1_delay_ms(50);                           /* the reply to the last commit out first */
+        bootguard.pending = 0;                      /* intentional restart: not a failed start */
         fm1_reboot();
     }
 }
+
+#if !OM_CPU2
+#define FM1_CPU1_USTACK_BYTES 0u           /* (no second core: query 0x76 says 0) */
+#endif
+/* CPU0's stacks marked at power-on, so query 0x76 reads how deep each has gone (app.ld sizes them from the build's
+ * static worst, tools/stack_depth.py: this is the device's word on it). The main stack below this frame, less a
+ * 256-byte gap; the interrupt stack whole (nothing runs on it before the interrupts are on). stack_mark must stay a
+ * leaf (no calls, its own frame inside the gap): it writes the marks below its caller's frame, so a call from here
+ * would mark over its own stack. The depth 0x76 reads is a lower bound: a frame that reserves space it never writes
+ * leaves its marks, and so does a word that happens to hold the mark. */
+extern char _ustack_top[];       /* (the others: fm1_guard.h) */
+#define STACK_MARK 0x5AC3A55Cu
+static void stack_mark(uint32_t *top)
+{
+    uint32_t *p;
+    for (p = (uint32_t *)(uintptr_t)_ustack_lo; p < top - 64; p++)
+        *p = STACK_MARK;
+    for (p = (uint32_t *)(uintptr_t)_sstack_lo; p < (uint32_t *)(uintptr_t)_sstack_top; p++)
+        *p = STACK_MARK;
+}
+
+static uint32_t stack_used(const char *lo, const char *top)   /* bytes from the top to the deepest unmarked word */
+{
+    const uint32_t *p = (const uint32_t *)(uintptr_t)lo, *t = (const uint32_t *)(uintptr_t)top;
+    while (p < t && *p == STACK_MARK)
+        p++;
+    return (uint32_t)((t - p) * 4);
+}
+
 
 static void dbg_service(void)
 {
@@ -496,12 +699,43 @@ static void dbg_service(void)
         for (i = 0; i < 32u; i++)
             b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
         ota_send_msg(0x7E, b, sizeof b);
+    } else if (d == 7u && ota_dec[2] == 0x78) {     /* the main loop beside the audio (ui_rate): the screen's frames,
+                                                     * the loop's passes, their longest gaps since power-on and since the
+                                                     * last query (those two cleared), the time (ms) */
+        const uint32_t w[8] = {ui_rate.frames, ui_rate.passes, ui_rate.frame_max_ms, ui_rate.frame_win_ms,
+                               ui_rate.pass_max_us, ui_rate.pass_win_us, fm1_ms, 0};
+        uint8_t b[32];
+        uint32_t i;
+        ui_rate.frame_win_ms = ui_rate.pass_win_us = 0;
+        for (i = 0; i < 32u; i++)
+            b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
+        ota_send_msg(0x78, b, sizeof b);
+    } else if (d == 7u && ota_dec[2] == 0x76) {     /* the stacks, for tools/fm1_cpu.py --cores: CPU0's main and
+                                                     * interrupt stacks, how deep each has gone since power-on and its
+                                                     * size; the second core's jobs' stack size (its depth: 0x7A) */
+        const uint32_t w[8] = {stack_used(_ustack_lo, _ustack_top), (uint32_t)(_ustack_top - _ustack_lo),
+                               stack_used(_sstack_lo, _sstack_top), (uint32_t)(_sstack_top - _sstack_lo),
+                               FM1_CPU1_USTACK_BYTES, 0, 0, 0};
+        uint8_t b[32];
+        uint32_t i;
+        for (i = 0; i < 32u; i++)
+            b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
+        ota_send_msg(0x76, b, sizeof b);
     }
 #if OM_CPU2
-    else if (d == 8u && ota_dec[2] == 0x79) {       /* the second core's tests (above): 0 off, 1 the soak, 2-4 a failure */
-        if (ota_dec[6] <= C2_FAULT)
+    else if (d == 8u && ota_dec[2] == 0x79) {       /* the second core's tests (above): 0 off, 1 the soak, 2-5 a failure */
+        if (ota_dec[6] <= C2_NAN)
             c2.mode = ota_dec[6];
         ota_send_msg(0x79, ota_dec + 6, 1u);
+    } else if (d == 7u && ota_dec[2] == 0x77) {     /* the first core's wait for CPU1, for tools/fm1_cpu.py: its
+                                                     * smoothed share (x256), the last block's and the longest (us),
+                                                     * the load at the same moment (x256) */
+        const uint32_t w[8] = {c2.wait_q8, c2.wait_last_us, c2.wait_max_us, om_dbg.cpu_q8, 0, 0, 0, 0};
+        uint8_t b[32];
+        uint32_t i;
+        for (i = 0; i < 32u; i++)
+            b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
+        ota_send_msg(0x77, b, sizeof b);
     } else if (d == 7u && (ota_dec[2] == 0x7B || ota_dec[2] == 0x7A)) {   /* its report: 0x7B and 0x7A, 8 words each */
         uint32_t w[8], i;
         uint8_t b[32];
@@ -579,6 +813,8 @@ static void fm1_main(void)
     project_apply();
 #if OM_CPU2
     c2_start();
+#else
+    dr_st_avail = 0;                                /* one core: no strings (CPU0 can't run them as well) */
 #endif
     audio_init();
     usb_start();
@@ -598,6 +834,17 @@ static void fm1_main(void)
 
     for (;;) {
         fm1_wdt_feed();
+        {
+            uint32_t now = fm1_ticks(), g = (now - ui_rate.pass_t) / FM1_TICKS_PER_US;
+            if (ui_rate.passes) {
+                if (g > ui_rate.pass_max_us)
+                    ui_rate.pass_max_us = g;
+                if (g > ui_rate.pass_win_us)
+                    ui_rate.pass_win_us = g;
+            }
+            ui_rate.pass_t = now;
+            ui_rate.passes++;
+        }
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
@@ -657,6 +904,13 @@ static void fm1_main(void)
         cdc_task();
 #endif
         if (fm1_ms - last_frame >= 16u) {           /* ~60 frames/s at most; input in between */
+            if (ui_rate.frames++) {                 /* (om_dbg's count lives on through a soft restart) */
+                uint32_t g = fm1_ms - last_frame;
+                if (g > ui_rate.frame_max_ms)
+                    ui_rate.frame_max_ms = g;
+                if (g > ui_rate.frame_win_ms)
+                    ui_rate.frame_win_ms = g;
+            }
             last_frame = fm1_ms;
             om_dbg.ui_frames++;
             ui_frame();
@@ -669,6 +923,8 @@ static void fm1_main(void)
 void fm1_cstart(void)
 {
     uint32_t *s, *d, p3, src, wdt, rails, tries;
+    volatile uint32_t here = 0;
+    stack_mark((uint32_t *)(uintptr_t)&here);
     fm1_cpu1_stop();                                /* a reset that left the second core running: held first */
     fm1_time_init();
     fm1_reset_reason();
@@ -697,6 +953,8 @@ void fm1_cstart(void)
     p3 |= (bootguard.failed >= 2u) << 8;            /* two failed boots: safe mode (kept past the .bss clear) */
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++)
+        *d = 0;
+    for (d = _spare_start; d < _spare_end; d++)     /* (NOINIT's spare room: zeroed as .bss, the records kept) */
         *d = 0;
     for (d = _pool_start; d < _pool_end; d++)
         *d = 0;

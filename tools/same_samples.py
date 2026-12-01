@@ -53,14 +53,17 @@ def build(tree):
 
 def run_all(tree, scripts, out, problems, new=frozenset()):
     """Each script through this tree's host. A golden script must run clean; a scenario may fail its expectations
-    (the base doesn't know a PR's new behaviour), but must not crash or stop early; a script new in this branch
-    (new: their names) may use a host command the base hasn't got yet: there, it stops, and only its files differ."""
+    (the base doesn't know a PR's new behavior), but must not crash or stop early; a script new in this branch
+    (new: their names) is the branch's own test of what the base hasn't got: on the base it may fail, stop or crash
+    (its parameters and pages aren't there), and only its files differ; on the branch it is held to the rules above."""
     host, render = build(tree)
     for s in scripts:
         d = out / s.parent.name / s.stem
         d.mkdir(parents=True, exist_ok=True)
         r = subprocess.run([str(host), str(s), str(d)], cwd=tree, capture_output=True, text=True)
-        crashed = r.returncode < 0 or ("unknown command" in r.stdout + r.stderr and s.name not in new)
+        if s.name in new:
+            continue
+        crashed = r.returncode < 0 or "unknown command" in r.stdout + r.stderr
         if crashed or (r.returncode and s.parent.name == "golden"):
             tail = (r.stdout + r.stderr).strip().splitlines()[-5:]
             problems.append(f"{tree.name}: {s.parent.name}/{s.name} exited {r.returncode}: " + " / ".join(tail))

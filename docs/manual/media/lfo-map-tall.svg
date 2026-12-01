@@ -22,7 +22,7 @@
 <text x="180" y="200" font-size="13" fill="#dcbcff" text-anchor="middle">× Movement (ALGORITHM)</text>
 <rect x="34.0" y="222" width="56" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="62" y="241" font-size="14" fill="#fbe9f2" text-anchor="middle" font-family="IBM Plex Mono, Menlo, monospace">F#3</text>
-<text x="104" y="235" font-size="15" fill="#ffb04a" text-anchor="start" font-weight="600">I pitch · X-Wave</text>
+<text x="104" y="235" font-size="15" fill="#ffb04a" text-anchor="start" font-weight="600">I pitch · wave</text>
 <text x="104" y="252" font-size="12.5" fill="#d3b3c4" text-anchor="start">G#3 on · KNOB 1</text>
 <rect x="34.0" y="292" width="56" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="62" y="311" font-size="14" fill="#fbe9f2" text-anchor="middle" font-family="IBM Plex Mono, Menlo, monospace">A#3</text>
@@ -30,7 +30,7 @@
 <text x="104" y="322" font-size="12.5" fill="#d3b3c4" text-anchor="start">C#4 on · KNOB 2</text>
 <rect x="34.0" y="362" width="56" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="62" y="381" font-size="14" fill="#fbe9f2" text-anchor="middle" font-family="IBM Plex Mono, Menlo, monospace">F#4</text>
-<text x="104" y="375" font-size="15" fill="#45e3d3" text-anchor="start" font-weight="600">II pitch · X-Wave</text>
+<text x="104" y="375" font-size="15" fill="#45e3d3" text-anchor="start" font-weight="600">II pitch · wave</text>
 <text x="104" y="392" font-size="12.5" fill="#d3b3c4" text-anchor="start">G#4 on · KNOB 3</text>
 <rect x="34.0" y="432" width="56" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="62" y="451" font-size="14" fill="#fbe9f2" text-anchor="middle" font-family="IBM Plex Mono, Menlo, monospace">A#4</text>
@@ -38,8 +38,8 @@
 <text x="104" y="462" font-size="12.5" fill="#d3b3c4" text-anchor="start">C#5 on · KNOB 4</text>
 <rect x="34.0" y="502" width="56" height="28" rx="6" fill="#24081f" stroke="#fbe9f2" stroke-width="1.5"/>
 <text x="62" y="521" font-size="14" fill="#fbe9f2" text-anchor="middle" font-family="IBM Plex Mono, Menlo, monospace">D#5</text>
-<text x="104" y="515" font-size="15" fill="#ffd6f0" text-anchor="start" font-weight="600">Delay time</text>
-<text x="104" y="532" font-size="12.5" fill="#d3b3c4" text-anchor="start">Mods KNOB 3</text>
+<text x="104" y="515" font-size="15" fill="#ffd6f0" text-anchor="start" font-weight="600">Delay and reverb</text>
+<text x="104" y="532" font-size="12.5" fill="#d3b3c4" text-anchor="start">FX LFO KNOB 1–4</text>
 <path d="M100 158 V176 M260 158 V176 M16 176 H260 M16 176 V516" fill="none" stroke="#dcbcff" stroke-width="2"/>
 <path d="M16 236 H32" fill="none" stroke="#dcbcff" stroke-width="2" marker-end="url(#lfo-map-tall-a)"/>
 <path d="M16 306 H32" fill="none" stroke="#dcbcff" stroke-width="2" marker-end="url(#lfo-map-tall-a)"/>

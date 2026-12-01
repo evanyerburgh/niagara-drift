@@ -14,7 +14,8 @@ typedef struct {               /* proportional, see tools/gen_font.py */
 } felucca_font_t;
 #include "felucca_font.h"
 
-#define CV_MAX (240u * 144u)      /* X0X: the main area, both bands, is 240 x 144 */
+#define CV_MAX (240u * 124u)      /* the tallest canvas drawn: look.c's picture band, 240 x 124 (X0X's was 240 x 144;
+                                  * 20 rows no page draws, 9.4 KB of the pool: look.c checks it) */
 static uint16_t cv_px[CV_MAX] __attribute__((section(".pool")));
 static uint32_t cv_w, cv_h;
 static int32_t cv_oy;            /* y offset for graph drawing */

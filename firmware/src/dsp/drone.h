@@ -60,8 +60,9 @@ enum {
     GP_FLFO,        /* the filter's LFO tap: DR_LFO_OFF, _I, _II, _BOTH (a switch) */
     GP_FLFO_DEPTH,  /* -100..100: up to +-5 octaves of cutoff, or the whole resonance range at 100; 0 none */
     GP_FLFO_DEST,   /* what the filter's LFO moves: DR_TO_CUTOFF, DR_TO_RESO (a switch) */
-    GP_NOISE,       /* NOISE, 0..100: its level, added to the oscillators (they stay as they are); 100 is level
-                     * with a saw, 50 about -7 dB, 25 -12 */
+    GP_NOISE,       /* NOISE, 0..200: its level, added to the oscillators (they stay as they are); 100 is level
+                     * with a saw, 50 about -7 dB, 25 -12; past 100 the oscillators, partner and sub fade out, the
+                     * noise alone at 200 (0.4) */
     GP_NCOLOR,      /* the noise's COLOUR, 0..100: white .. pink (-3 dB/oct), a blend (v0.2; it was 0 / 1) */
     GP_N
 };
@@ -157,6 +158,48 @@ enum {
                                      * 2026-10-30; a sound's since 2026-11-08, ledger 3): 0 12-tone .. the 22 shrutis */
     P_CLK_SYNC,                     /* follow a MIDI clock (1, as since v0.3's step 3) or not (0: the clock ignored, its
                                      * tempo forgotten); a room setting (v0.3, Evan 2026-11-01, ledger item 5) */
+    P_ST_MIX,                       /* THE STRINGS (0.4, FX's third page; drone_strings.c): 0..100, 0 off; from 0 they
+                                     * wash in over 4 s, to 0 out (70: the test builds' level) */
+    P_ST_CHORD,                     /* 0..100: Rings' Structure, the strings' chord (its jumps kept) */
+    P_ST_TONE,                      /* 0..100: Rings' Brightness */
+    P_ST_LENGTH,                    /* 0..100: Rings' Damping, how long they ring */
+    P_ST_HOLLOW,                    /* 0..100: where the drones touch them, the nut .. the middle (Rings' Position 0..0.5;
+                                     * SEL + Tone) */
+    P_PL_ENG_0, P_PL_ENG_1,         /* each drone's oscillator (0.4, the Plaits engines; DR_ENG_NAME): 0 ours, then
+                                     * Mutable Instruments Plaits' Additive, String machine, Analog, Swarm, Wavetable,
+                                     * Formant (Osc page, SEL + Wave); on an engine Wave is its Timbre, Width its
+                                     * Morph */
+    P_PL_HARM_0, P_PL_HARM_1,       /* 0..100: the engine's Harmonics (SEL + Width) */
+    P_NZ_SRC_0, P_NZ_SRC_1,         /* EACH DRONE'S NOISE SOURCE (0.4; DR_NZ_NAME): 0 ours, white .. pink (Color); 1 Plaits'
+                                     * Filtered noise; 2 its Particle noise; tuned P_NZ_OCT octaves over the drone, in where
+                                     * our random numbers go (Noise page, SEL + KNOB 1 / 3) */
+    P_NZ_RESO_0, P_NZ_RESO_1,       /* 0..100: Filtered's Reso, airy to a whistle (KNOB 2 / 4 on Filtered) */
+    P_NZ_DENS_0, P_NZ_DENS_1,       /* 0..100: Particle's Density, single drops to a rush (KNOB 2 / 4 on Particle) */
+    P_NZ_OCT_0, P_NZ_OCT_1,         /* 0..3: the noise engine's octaves over the drone's note (0: on it), +1 to start (Evan,
+                                     * 2026-11-24, on the FM-1: "+1 octave"; "I do like the octave selector option") */
+    P_NZ_CLOCK_0, P_NZ_CLOCK_1,     /* 0..100: Filtered's Clock, the noise's own rate, grainy .. smooth (its Timbre) */
+    P_NZ_FILT_0, P_NZ_FILT_1,       /* 0..100: Filtered's Filter, low-pass .. band-pass .. high-pass (its Harmonics) */
+    P_NZ_RING_0, P_NZ_RING_1,       /* 0..100: Particle's Ring, each drop's resonance, a tap .. a long ping (its Morph's
+                                     * upper half: the lower half, a diffuser, isn't ported) */
+    P_NZ_SCAT_0, P_NZ_SCAT_1,       /* 0..100: Particle's Scatter, how far the drops' pitches spread (its Harmonics) */
+    P_MIDI_CH,                      /* MIDI IN's NOTES (0.4, ledger 107; Evan 2026-11-25: GLO's third page, MIDI): the
+                                     * channel, 1..16 (Multi: drone I's, drone II's the next, 15 at most); a room setting */
+    P_MIDI_MODE,                    /* how notes reach the drones: DR_MIDI_OFF, _SPLIT (one channel: keys under the split
+                                     * note drone I, from it up drone II), _MULTI (a channel each, as always before); a
+                                     * room setting */
+    P_MIDI_SPLIT,                   /* Split's note, MIDI's numbers 24 (C1) .. 108 (C8), 60 (C4) to start; a room setting */
+    P_FXL_REVMIX,                   /* THE EFFECTS LFO (0.4, ledger 30; LFO's third page, FX LFO): the LFO (its tap
+                                     * P_DLY_LFO) on the effects, a depth each, -100..100, 0 none, squared as the other
+                                     * depths: the delay's time is P_DLY_LFO_DEPTH (+-25 %, as always); this the reverb's
+                                     * mix (+-1: dry .. all wet at 100, Movement 50 %) */
+    P_FXL_REVTONE,                  /* ... the reverb's tone, Damp +-100 */
+    P_FXL_REPEATS,                  /* ... the delay's repeats +-85, each half squeezed so the sweep turns at 85 (where
+                                     * they'd run away) and at 0: it never sits at an end and never howls */
+    P_NZ_LFO_0, P_NZ_LFO_1,         /* EACH DRONE'S NOISE SEND (0.4, row 30(b); Evan, 2026-11-29: its own, not tied to the
+                                     * cutoff send): -100..100, squared as the other depths, how far the cutoff send's LFO
+                                     * (its tap, GP_FLFO) moves the noise engine's Clock (Filtered) or Density (Particle);
+                                     * LFO sends, SEL + KNOB 2 / 4. A new sound +85 / -85, as the cutoff sends; saves
+                                     * before 54: 0 */
     DR_NPARAMS
 };
 
@@ -222,6 +265,12 @@ extern volatile uint32_t dr_ext_seq, dr_ext_start;
 #define DR_NSUBW 4                             /* the sub's waves */
 enum { DR_SUBW_SQUARE, DR_SUBW_SINE, DR_SUBW_TRI, DR_SUBW_SAW };
 extern const char *const DR_SUBW_NAME[DR_NSUBW];
+#define DR_NENG 7                              /* the drones' oscillators: ours and six Plaits engines (drone_plaits.h) */
+extern const char *const DR_ENG_NAME[DR_NENG];
+#define DR_NNZ 3                               /* the noise sources: ours, Filtered, Particle (P_NZ_SRC) */
+enum { DR_NZ_OURS, DR_NZ_FILTERED, DR_NZ_PARTICLE };
+enum { DR_MIDI_OFF, DR_MIDI_SPLIT, DR_MIDI_MULTI };   /* P_MIDI_MODE: off, split by a note, a channel each */
+extern const char *const DR_NZ_NAME[DR_NNZ];
 #define DR_NTUNING 11                          /* the pitch knobs' grids: 12-tone, quarter tones, 19-, 31-, 53-tone equal,
                                                 * just intonation, La Monte Young's (The Well-Tuned Piano's), the
                                                 * harmonics, the 22 shrutis, Lou Harrison's (his National Steel
@@ -262,6 +311,9 @@ void dr_voice(int group, int on);              /* fade one drone in / out */
  * a pitch knob sends each detent's change with the time until the next detent is expected, so a turn at
  * any speed is one continuous slide */
 void dr_slide(int group, int ms);
+void dr_switch_fade(float s);                  /* a scene gliding: its switches fade over at least s (renewed each frame) */
+void dr_iv_blend(int g, int from, int to, float x);   /* a scene gliding drone g's partner between two intervals,
+                                                       * x of the way (0..1); x < 0 ends it */
 /* the next change of parameter p glides there over ms (1..30000), as a knob's detent does; otherwise a
  * change glides over 25 ms */
 void dr_pslide(int param, int ms);
@@ -287,6 +339,8 @@ extern volatile float dr_dly_ms;              /* the delay's time now, with its 
 extern volatile float dr_cut[DR_NGROUPS];      /* each drone's cutoff now, gliding, with its LFO (knob units 0..100) */
 extern volatile float dr_xw[DR_NGROUPS];       /* ... its X-WAVE now, with its LFO and Wander (knob units 0..100), and */
 extern volatile float dr_reso[DR_NGROUPS];     /* its resonance (0..1000); both updated while the drones play */
+extern volatile float dr_nz_clock[2], dr_nz_dens[2];   /* its noise engine's Clock and Density as heard, with the cutoff
+                                                * send (knob units 0..100; 0.4) */
 extern volatile float dr_fb;                   /* FEEDBACK's share of the sound now, 0..1 (v0.3; was the loop's level) */
 extern volatile float dr_snarl;                /* SNARL's bend now (how far it moves the drones' speed), 0..1 */
 extern volatile float dr_pulse_ph;             /* the pulse's phase now, 0..2 (its two beats) */
@@ -315,3 +369,34 @@ extern volatile uint32_t dr_scope_t0[DR_NGROUPS];   /* each capture's start, in 
 extern volatile float dr_scope_ci[DR_NGROUPS];      /* ... its oscillator's cycles a sample then */
 extern volatile uint16_t dr_scope_dec[DR_NGROUPS];  /* ... samples a point */
 extern volatile float dr_pitch[DR_NGROUPS];    /* each drone's pitch now (MIDI note, fractional while sliding) */
+/* THE STRINGS (drone_strings.c): Rings' sympathetic strings, on the second core one block behind */
+extern volatile uint8_t dr_st_avail;           /* the platform: 0 the second core can't run them (none, or retired) */
+extern int (*dr_st_wait)(void);                /* the platform's wait for the job (0 done, -1 dropped); NULL: the host */
+extern volatile int dr_st_two;                 /* the platform: 1 = it handed this block's job to the second core */
+extern volatile uint8_t dr_st_failed;          /* the job's output failed its check: the platform retires the core */
+extern volatile uint8_t dr_st_poison;          /* a debug query: the next output spoiled, to try that check */
+extern int dr_st_late;                         /* the host's test: the job run at the wait, not the block's start */
+int dr_st_job_on(void);                        /* a job this block? (the platform, once a block, before dr_render) */
+void dr_st_job(uint32_t arg);                  /* the job */
+/* THE PLAITS ENGINES (drone_plaits.c): a Plaits engine as drone g's oscillators, P_PL_ENG_0 + g */
+void dr_pl_fade(int g, int ms);                /* the next change of drone g's engine crossfades over ms */
+void dr_nz_fade(int g, int ms);                /* the next change of drone g's noise source crossfades over ms */
+float dr_root_note(void);                      /* the note the strings follow (MIDI): drone I's, drone II's main
+                                               * pitch (no Wander) while drone I is out */
+extern int (*dr_pl_hand)(void);                /* the platform: hand the Plaits job to the second core (1 handed) */
+void dr_pl_job(uint32_t arg);                  /* the job */
+#ifndef OM_PL_EARLY
+#define OM_PL_EARLY 1                          /* 1: the engines' job handed over at the block's start, after the strings'
+                                               * in one job, so the second core works beside all of CPU0's block (the
+                                               * stress test, 2026-11-24: mid-block, beside the effects alone, CPU0
+                                               * waited ~1.3 ms a block); 0: mid-block, after the strings' wait */
+#endif
+extern int (*dr_c2_hand)(int st, int pl);      /* OM_PL_EARLY, the platform at the block's start: hand over the strings'
+                                               * job (st) and the engines' (pl) as one; 1 handed (dr_st_two says if the
+                                               * strings' part is in it) */
+extern int (*dr_pl_wait)(void);                /* OM_PL_EARLY, the platform: the whole job back (0 done, -1 dropped) */
+float dr_st_heard(void);                       /* the picture's: the strings' level as heard */
+void dr_st_semis(float *dst);                  /* ... each of the 8 strings' notes, semitones over drone I */
+const int16_t *dr_st_line(int i, uint32_t *w, float *len);   /* ... string i's line, its write point, a cycle's length */
+#define DR_ST_N 8
+#define DR_ST_LINE 1024u

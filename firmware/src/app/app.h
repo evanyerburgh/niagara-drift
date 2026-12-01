@@ -11,7 +11,22 @@
 #define OM_VERSION "DEV"
 #endif
 #define PROJ_MAGIC 0x314E5244u           /* "DRN1" */
-#define PROJ_FORMAT 44u                  /* 44: the LFO's depth on X-Wave and the resonance, 100 their whole range
+#define PROJ_FORMAT 54u                  /* 54: each drone's noise send (145 values; before, 0: the noise still);
+                                          * 53: FX LFO, the effects LFO's depths on the reverb's mix and tone and the
+                                          * delay's repeats (143 values; before, 0: the delay's time alone, as always);
+                                          * 52: MIDI in's notes, Notes (Off, Split, Multi), Channel and the split note
+                                          * (140 values; 49's and before widened as Multi 1-2, as always before; 50's
+                                          * channels kept; 51's, a test build's, the split at C4);
+                                          * 51: a test build's (139 values; never released);
+                                          * 50: a test build's notes' channels (138 values; never released);
+                                          * 49: each drone's noise source, its octave and the engines' six
+                                          * controls (137 values; 46's widened, our white .. pink);
+                                          * 47, 48: test builds' noise (124, 131 values; never released: read as
+                                          * 46, the noise at its defaults);
+                                          * 46: the drones' engines and their Harmonics (121 values; 45's widened,
+                                          * our oscillators);
+                                          * 45: the strings' five (117 values; 41-44's widened, the strings off);
+                                          * 44: the LFO's depth on X-Wave and the resonance, 100 their whole range
                                           * (43's read, converted to the same range);
                                           * 43: the LFO rate 0..152, every second from 100 s to 10 s (41's and 42's
                                           * read, converted);
@@ -71,7 +86,11 @@ typedef struct {
                                           * never had them where 0.2 did, so they start seen */
     int8_t tun_off[3];                   /* each pitch knob's offset off the Tuning's grid, cents (SEL's fine tuning; drone
                                           * I, drone II, the link offset; v0.3): the player's, not a scene's */
-    uint8_t rsv[4];                      /* room to grow: an older, shorter project loads (zeros here) */
+    uint8_t snd_at;                      /* where the sound began, for the header ("P5 changed"): bank << 4 | key, + 1
+                                          * (0: none); kept through a power-off (Evan, 2026-11-30: players want to know
+                                          * where a sound of theirs started from) */
+    uint8_t snd_chg;                     /* ... and whether a hand has moved it since */
+    uint8_t rsv[2];                      /* room to grow: an older, shorter project loads (zeros here) */
     uint16_t scene_used;                 /* bank A: bit n, scene n holds a sound */
     int16_t scene[NSCENES][DR_NPARAMS];  /* bank A: every parameter, recalled but for the room's settings */
 } project_t;

@@ -16,7 +16,7 @@
  *   .. pink) · EDIT Osc (X-Wave, PW), Sub · Drive (Osc/Sub, Drive) · LFO LFO sends (each drone's two sends), Mods
  *   (Speed mod, Source, Delay mod, Cross-mod) · SEQ Partner, Pitch moves · FX Space (Repeats, Mix, Length, Mix),
  *   Details (Drive, Time, Damp, Type) · GLO Setup 1 (Fade, Morph, Scene time),
- *   Setup 2 (Tuning, Tune, Stereo, Pressure) (global). The top bar shows a dot for each of a
+ *   Setup 2 (Tuning, Tune, Stereo, Pressure), MIDI (Notes, Channel, Split at, Sync) (global). The top bar shows a dot for each of a
  *   button's pages.
  *   OCT- / OCT+    the LFO's Wave I / Wave II (LFO I and II on screen): a tap is the next shape, round and
  *                  round; SEL + OCT the one before; lit while its wave is up
@@ -43,14 +43,16 @@
  *   ENV            Life: Feedback, Drift, Character, Age (first: review 5, 2026-10-28; reordered 2026-10-31); again: Tone: each
  *                  drone's noise and colour
  * Saving: SAVE, and by itself a few seconds after a change while stopped (a flash write stops the audio
- * for a moment). MIDI in: notes on channel 1 tune drone I, on channel 2 drone II. */
+ * for a moment). MIDI in: notes tune the drones (GLO's MIDI page: Split by a note on one channel, Multi on two, or off). */
 
 /* ------------------------------------------------------------- pages --- */
 /* the pages (2026-10-10, from the review: what's played together sits together, no half-empty pages) */
 enum { V_PLAY, V_PLAY2, V_LIFE, V_TONE, V_OSC, V_SOURCE, V_LFO, V_LFO2, V_PARTNER, V_MOVES, V_SETUP, V_SETUP2,
-       V_PULSE, V_FX, V_FX2, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Drones", "Pitch", "Life", "Tone", "Osc", "Sub · Drive", "LFO sends",
-                                              "Mods", "Partner", "Pitch moves", "Setup 1", "Setup 2", "Swell", "Space", "Details"};
+       V_PULSE, V_FX, V_FX2, V_STRINGS, V_NOISE2, V_MIDI, V_FXLFO, NVIEWS };   /* V_NOISE2 and V_MIDI last, so no page's number
+                                                                * moves (ENV's and GLO's third pages: PAGE_BTN's pg_view) */
+static const char *const VIEW_NAME[NVIEWS] = {"Drones", "Pitch", "Life", "Noise", "Osc", "Sub · Drive", "LFO sends",
+                                              "Mods", "Partner", "Pitch moves", "Setup 1", "Setup 2", "Swell", "Space", "Details",
+                                              "Strings", "Noise setup", "MIDI", "FX LFO"};
 /* what each knob moves on each page: a drone's parameter (g 0 or 1, GP_*), a global one (g G, P_*), or
  * nothing (g NONE) */
 #define G 2
@@ -68,11 +70,14 @@ static const knob_t VIEW_KNOB[NVIEWS][4] = {
     {{0, GP_WAVE}, {0, GP_WIDTH}, {1, GP_WAVE}, {1, GP_WIDTH}},
     {{0, GP_MIX}, {0, GP_DRIVE}, {1, GP_MIX}, {1, GP_DRIVE}},
     {{0, GP_OLFO_DEPTH}, {0, GP_FLFO_DEPTH}, {1, GP_OLFO_DEPTH}, {1, GP_FLFO_DEPTH}},
-    {{G, P_LFO_RMOD}, {G, P_LFO_RMOD_SRC}, {G, P_DLY_LFO_DEPTH}, {G, P_XMOD_AMT}},   /* the LFO's three, then cross-mod */
+    {{G, P_LFO_RMOD}, {G, P_LFO_RMOD_SRC}, {NONE, 0}, {G, P_XMOD_AMT}},   /* two things, as the picture's two halves
+                                                                         * (Evan, 2026-11-28): the LFO's speed (KNOB
+                                                                         * 1-2), cross-mod (KNOB 4); KNOB 3 empty since
+                                                                         * the delay's LFO went to FX LFO (0.4) */
     {{0, GP_INTERVAL}, {0, GP_DETUNE}, {1, GP_INTERVAL}, {1, GP_DETUNE}},
     {{G, P_SHIFT_MOVE}, {G, P_GLIDE}, {G, P_WANDER}, {G, P_WSCALE}},   /* Shift's move, Glide; Wander, its scale */
     /* GLO: the room's settings only, none in a sound (Evan, 2026-10-18): the times, then the unit and the room */
-    {{G, P_FADE}, {G, P_MORPH}, {G, P_SCENE_T}, {G, P_CLK_SYNC}},   /* Sync on KNOB 4 (v0.3) */
+    {{G, P_FADE}, {G, P_MORPH}, {G, P_SCENE_T}, {NONE, 0}},   /* KNOB 4 empty: Sync to MIDI (0.4) */
     {{G, P_TUNING}, {G, P_TUNE}, {G, P_WIDTH}, {G, P_PRESS_SENS}},   /* Tuning and Tune side by side (2026-11-01) */
     {{G, P_PULSE_RATE}, {G, P_PULSE_DEPTH}, {G, P_PULSE_SHAPE}, {G, P_PULSE_SWING}},
     /* FX (v0.3, Evan, 2026-11-08): Space, the amounts played (the delay's repeats and mix, the reverb's length and
@@ -80,27 +85,105 @@ static const knob_t VIEW_KNOB[NVIEWS][4] = {
      * SEL the delay's type over Time and what goes into the reverb over Type (sel_job) */
     {{G, P_DLY_REPEATS}, {G, P_DLY_MIX}, {G, P_REV_LEN}, {G, P_REV_MIX}},
     {{G, P_DLY_DRIVE}, {G, P_DLY_TIME}, {G, P_REV_DAMP}, {G, P_REV_TYPE}},
+    /* STRINGS (0.4, Evan 2026-11-16..18: FX's third page): Mix, Chord, Tone, Length; SEL + Tone Hollow (sel_job) */
+    {{G, P_ST_MIX}, {G, P_ST_CHORD}, {G, P_ST_TONE}, {G, P_ST_LENGTH}},
+    /* NOISE SETUP (0.4, Evan 2026-11-24: ENV's third page, as Details behind Space): each drone's noise engine's other
+     * two controls (Filtered: Clock, Filter; Particle: Ring, Scatter; white-pink none), by its source (knob_par); SEL +
+     * KNOB 1 / 3 the octave (sel_job) */
+    {{0, GP_NOISE}, {0, GP_NCOLOR}, {1, GP_NOISE}, {1, GP_NCOLOR}},
+    /* MIDI (0.4, Evan 2026-11-25: GLO's third page; "it isn't a common setup thing", so not SEL's): the notes' three in
+     * the order they're set (how they come: Off, Split, Multi; the channel; the split note), then Sync, on KNOB 4 as it
+     * was on Setup 1 */
+    {{G, P_MIDI_MODE}, {G, P_MIDI_CH}, {G, P_MIDI_SPLIT}, {G, P_CLK_SYNC}},
+    /* FX LFO (0.4, ledger 30; Evan 2026-11-28: a page of its own, a depth each, cross-mod left on Mods; "they should
+     * match the parameters on the FX page"): the delay's half, its time (Mods' KNOB 3 before) and repeats, then the
+     * reverb's, its mix and damp, named and placed as on Space and Details */
+    {{G, P_DLY_LFO_DEPTH}, {G, P_FXL_REPEATS}, {G, P_FXL_REVMIX}, {G, P_FXL_REVTONE}},
 };
 /* A KNOB's SECOND JOB with SEL held, on the pages that have one (its card shows both, the second "+ SEL"): the
  * choices set before playing, so a player who never finds them loses nothing. FX's KNOB 4: the delay's type, what goes
  * into the reverb; Sub · Drive's Osc mix knobs: each drone's sub wave (Evan, 2026-10-28) */
+#if OM_PLAITS
+static int pl_shown(int g);
+#endif
 static int sel_job(int v, int i)
 {
     if (v == V_FX2 && (i == 1 || i == 3))      /* Details: the delay's type by its Time, Into by the reverb's Type */
         return i == 1 ? P_DLY_TYPE : P_DLY_ROUTE;
     if (v == V_SOURCE && (i == 0 || i == 2))
         return i ? P_SUBW_1 : P_SUBW_0;
+    if (v == V_STRINGS && i == 2)              /* Strings: Hollow by Tone */
+        return P_ST_HOLLOW;
+#if OM_PLAITS
+    if (v == V_LFO && (i & 1))                 /* LFO sends: each drone's noise send by its cutoff send (0.4, row 30(b);
+                                                * Evan, 2026-11-29: the noise's own depth, the cutoff send's LFO) */
+        return P_NZ_LFO_0 + i / 2;
+#endif
+#if OM_PLAITS
+    if (v == V_TONE && !(i & 1))               /* Noise: each drone's source by its KNOB 1 / 3 (0.4, the SEL rule, Evan
+                                                * 2026-11-27, row 128: on a drone page SEL + KNOB 1 / 3 picks what kind
+                                                * of sound, as the sub's wave; Evan, 2026-11-23: a noise per drone) */
+        return P_NZ_SRC_0 + i / 2;
+    if (v == V_NOISE2 && !(i & 1))             /* Noise setup: its octave by KNOB 1 / 3, on an engine (Evan, 2026-11-24:
+                                                * "only one sel per page"; white-pink isn't tuned) */
+        return proj.par[P_NZ_SRC_0 + i / 2] != DR_NZ_OURS ? P_NZ_OCT_0 + i / 2 : -1;
+#endif
+#if OM_PLAITS
+    if (v == V_OSC) {                          /* Osc: each drone's engine by Wave, its Harmonics by Width (0.4; the
+                                                * places swapped 2026-11-27, row 128: SEL + KNOB 1 / 3 picks what
+                                                * kind of sound); X-Wave has no Harmonics, its KNOB 2 / 4 stays Width
+                                                * (Evan, 2026-11-22: "Harm. -" was confusing) */
+        if (!(i & 1))
+            return P_PL_ENG_0 + i / 2;
+        return pl_shown(i / 2) ? P_PL_HARM_0 + i / 2 : -1;
+    }
+#endif
     return -1;
 }
-static int page_jobs(int v) { return sel_job(v, 0) >= 0 || sel_job(v, 1) >= 0 || sel_job(v, 3) >= 0; }
-static const char *sel_job_name(int p) { return p == P_DLY_ROUTE ? "Into" : p == P_DLY_TYPE ? "Type" : "Wave"; }
+static int page_jobs(int v) { return sel_job(v, 0) >= 0 || sel_job(v, 1) >= 0 || sel_job(v, 2) >= 0 || sel_job(v, 3) >= 0; }
+static const char *pl_sel_name(int p);
+static const char *sel_job_name(int p)
+{
+#if OM_PLAITS
+    if (pl_sel_name(p))
+        return pl_sel_name(p);
+#endif
+    return p == P_DLY_ROUTE ? "Into" : p == P_DLY_TYPE ? "Type" : p == P_ST_HOLLOW ? "Hollow"
+         : p == P_NZ_SRC_0 || p == P_NZ_SRC_1 ? "Source" : p == P_NZ_OCT_0 || p == P_NZ_OCT_1 ? "Octave"
+         : p == P_NZ_LFO_0 || p == P_NZ_LFO_1 ? "Noise" : "Wave";
+}
 /* the page buttons: each shows its first page, pressed again the next */
 static const struct {
     uint8_t btn, first, n;
-} PAGE_BTN[] = {{B_HOME, V_PLAY, 2}, {B_ENV, V_LIFE, 2}, {B_EDIT, V_OSC, 2}, {B_LFO, V_LFO, 2},
-                {B_SEQ, V_PARTNER, 2}, {B_GLO, V_SETUP, 2}, {B_FX, V_FX, 2},
+} PAGE_BTN[] = {{B_HOME, V_PLAY, 2}, {B_ENV, V_LIFE, 2 + OM_PLAITS}, {B_EDIT, V_OSC, 2}, {B_LFO, V_LFO, 3},
+                {B_SEQ, V_PARTNER, 2}, {B_GLO, V_SETUP, 3}, {B_FX, V_FX, 3},
                 {B_ARP, V_PULSE, 1}};                                    /* ARP: on its page, a tap toggles */
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])
+/* a button's page k: its first + k; but ENV's are Noise, Noise setup, Life (Evan, 2026-11-24: the noise is more to
+ * play than Life, where only Feedback is; Noise setup behind the page it sets up; Noise setup last in the list, so
+ * no page's number moved) */
+static int pg_view(int i, int k)
+{
+#if OM_PLAITS
+    static const uint8_t ENV_PG[3] = {V_TONE, V_NOISE2, V_LIFE};
+    if (PAGE_BTN[i].btn == B_ENV)
+        return ENV_PG[k];
+#endif
+    if (PAGE_BTN[i].btn == B_GLO && k == 2)    /* GLO's third: MIDI (last in the list) */
+        return V_MIDI;
+    if (PAGE_BTN[i].btn == B_LFO && k)         /* LFO's: LFO sends, FX LFO, Mods (Evan, 2026-11-29: FX LFO sends as
+                                                * LFO sends does; Mods, the setup, last) */
+        return k == 1 ? V_FXLFO : V_LFO2;
+    return PAGE_BTN[i].first + k;
+}
+static int pg_of(int i, int v)                         /* which of button i's pages v is, or -1 */
+{
+    int k;
+    for (k = 0; k < PAGE_BTN[i].n; k++)
+        if (pg_view(i, k) == v)
+            return k;
+    return -1;
+}
 #define HOLD_MS 400u                   /* a page button held this long (or a knob turned) is a peek */
 
 /* ------------------------------------------------------------ switches --- */
@@ -147,6 +230,10 @@ static const uint16_t K_DRONE[DR_NGROUPS] = {RGB(255, 176, 74), RGB(69, 227, 211
 static struct {
     uint8_t view;
     uint8_t playing;                   /* PLAY on: the drone faded in, or fading in */
+    uint8_t snd_out;                   /* the drones out as the last scene or Preset set them (P_II_OUT's bits 0-1);
+                                        * at power-on as saved. HOME / SEL + PLAY are for now: plain PLAY from
+                                        * stopped starts the drones so (row 131, Evan 2026-11-27: "undo a one-drone
+                                        * start", a drone taken out by hand too) */
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
     int8_t hold_btn;                   /* the page button held (B_*), or -1 */
@@ -156,12 +243,10 @@ static struct {
     uint32_t act_t;
     uint32_t chg_t;                    /* the last change to the project, by a hand or not (a scene gliding, the loop) */
     uint32_t saved_t;                  /* the last autosave tried */
+    uint32_t quiet_t;                  /* when the drones last went quiet (stopped, the fade done) */
     int8_t save_q;                     /* a save waiting for the dip (something heard): -2 none, -1 the sound, -3 the
                                         * autosave, N scene N */
     uint32_t save_t;                   /* ... asked then */
-    uint8_t page_last[8];              /* each page button's page last shown (0: its first): opened again there */
-    uint32_t sel_t;                    /* when SEL went down (held 0.4 s: the black keys' map) */
-    int8_t km_key;                     /* the black key touched while SEL is held (named, not switched), or -1 */
     uint8_t jack;                      /* the headphone jack as last read (1: in), and since when */
     uint32_t jack_t;
     uint32_t rst_t;                    /* when the LFO reset key went down (a hold locks the LFO to the pulse) */
@@ -173,11 +258,23 @@ static struct {
     char glab[2][16];                  /* SELECT / ALGORITHM / PRESETS turned: their name and value (top bar) */
     uint32_t glab_until;
     uint32_t touch_t[4];               /* each knob: lit until then (each its own timer: two hands) */
+    uint8_t pl_pend[2];                /* each drone's engine picked on Osc, not yet started: 1 + the engine (0: none) */
+    uint32_t pl_t[2];                  /* ... picked then (it starts PL_PICK_MS after) */
+    int16_t lp_p, lp_v, lp_from;       /* a knob of choices turned, its choice waiting to start: 1 + the parameter (0:
+                                        * none), the choice, and the sound's when it was turned */
+    uint32_t lp_t;                     /* ... turned then (it starts LIST_PICK_MS after the hand rests) */
+    int16_t ls_p;                      /* the list popup: 1 + the parameter it shows (0: none) ... */
+    uint32_t ls_until;                 /* ... until then */
+    const char *ls_n1, *ls_n2;         /* ... and why it isn't heard, under its name (0: nothing to say) */
+    uint8_t pl_keep[2][7][3];          /* each drone's engines' Harmonics, Wave and Width as last left (+1; 0: never
+                                        * played, its start), X-Wave's wave and width too, until power-off (Evan,
+                                        * 2026-11-30: "Keep my settings") */
     uint32_t filt_t[2];                /* each drone's filter key: Pitch shows its type and key, and its filter's
                                         * curve under its wave, until then */
     uint8_t sel_lit;                   /* bit i: knob i last turned with SEL held, on a page where that's a second job */
-    uint8_t sel_turned;                /* a second job turned since SEL went down (the key map stays away) */
     int8_t morph;                      /* the scene being morphed to (VISIT_BACK: back from a visit), or -1 */
+    uint8_t morph_lin;                 /* ... in a straight line: the rest of a press, as the finger moved it (else
+                                        * eased: scene_morph) */
     int8_t visit;                      /* the white key held (a visit, if it's held long), or -1 */
     uint32_t visit_t;                  /* ... since */
     int16_t visit_back[DR_NPARAMS];    /* ... and the sound before it: where letting go morphs back to */
@@ -198,6 +295,7 @@ static struct {
     int16_t undo[DR_NPARAMS];          /* UNDO (SEL + SAVE, v0.3): the sound before the last scene tap or blend */
     int8_t undo_ok, undo_at;           /* ... there is one; the scene it was (-1: a sound of its own) */
     uint16_t tip_q;                    /* the one-time tips waiting for the screen (bit TIP_*) */
+    uint32_t tip_t;                    /* when the last tip showed: never two in a row (TIP_GAP_MS) */
     char msg_next[24];                 /* a message's second part, shown after it (too long for one) */
     uint32_t press_t0, press_hi_t;     /* ... since; above the commit level since (0: not) */
     uint32_t press_ft;                 /* ... the last frame's time (its glide toward the pressure) */
@@ -210,6 +308,8 @@ static struct {
                                         * time x1) it goes: as long as it was held (Evan, 2026-10-18); 0: the swell */
     float g_out_s[DR_NGEST];
     float g_amt[DR_NGEST];             /* ... how far in each is, 0..1 */
+    uint8_t g_knob;                    /* ... set by SELECT while held (bit g): latched there, on its way at its time */
+    uint32_t g_mv_t[DR_NGEST];         /* ... when its amount last moved (the header shows it 2 s after) */
     int16_t g_sent[DR_NGEST];          /* ... as the engine has it, 0..1000 */
     uint32_t g_last;                   /* the last swell step's time */
     uint64_t hands[(DR_NPARAMS + 63) / 64];   /* the values a hand has moved since a scene switch began: the
@@ -247,16 +347,20 @@ static void mark_dirty(void) { ui.dirty = 1; ui.chg_t = plat_ms(); }
 /* ONE-TIME TIPS (v0.3): the first time a player does a thing, a line on what's next to it, once (the project keeps
  * what's been seen, the player's, as the Gesture time is). A tip waits for the screen: after any message */
 enum { TIP_BLEND, TIP_NAMES, TIP_GEST, TIP_FX, TIP_INTO, TIP_XMOD, TIP_CLOCK, TIP_UNDO, TIP_KN_LIFE, TIP_KN_MODS,
-       TIP_KN_SETUP2, TIP_KEEP, TIP_KN_DRONES, TIP_KN_SPACE, NTIPS };
+       TIP_KN_SETUP2, TIP_KEEP, TIP_KN_DRONES, TIP_KN_SPACE, TIP_PLOCK, NTIPS };
 static const char *const TIP_TEXT[NTIPS] = {   /* one line, the banner's width (~23) */
-    "PRESS HARDER: BLEND", "HOLD [SEL]: KEY NAMES", "HOLD: IN · TAP: LATCH", "TAP [FX]: TIME, TYPES",
+    "PRESS HARDER: BLEND", "HOLD [SEL]: KEY NAMES" /* unused since the key map went (0.4): kept, the seen bits after it stay */, "HOLD: IN · TAP: LATCH", "TAP [FX]: TIME, TYPES",
     "[SEL]+KNOB 4: INTO REV", "[F#5]: PITCH, SNARL", "SWELL KNOB 1: DIVISION", "[SEL] + [SAVE]: UNDO",
     /* the knobs 0.3 moved (Evan, 2026-11-01), the first time a player from 0.2 opens their page (SEEN1_MOVED) */
     "FEEDBACK NOW KNOB 1", "X-MOD NOW KNOB 4", "TUNE NOW KNOB 2",
     "TAP [SEL]: KEEP IT",                      /* SEL glowing while a blend or a gesture can be kept */
-    "PITCH: TAP [HOME] AGAIN", "DRIVE, TIME: TAP [FX]"};   /* the pages 0.3 rearranged (2026-11-08), as the knobs */
+    "PITCH: TAP [HOME] AGAIN", "DRIVE, TIME: TAP [FX]",   /* the pages 0.3 rearranged (2026-11-08), as the knobs */
+    "PITCH LOCKED: [C#4]"};   /* the first scene or Preset tapped with the lock on (0.4: since #85 the knobs tune
+                                * through the lock and nothing said it was on; Evan 2026-11-29: "There's not really a
+                                * way for people to discover pitch lock ... the first time a person taps a scene") */
 /* (a button or key in [ ]: the new look draws it in a box, the spec's rule 19; the old screen drops the brackets) */
 #define TIP_MS 3500u
+#define TIP_GAP_MS 20000u                      /* after a tip, no other for this long */
 static int tip_seen(int t) { return proj.seen[t >> 3] >> (t & 7) & 1u; }
 static void tip(int t)
 {
@@ -276,12 +380,20 @@ static void tips_run(void)                             /* each frame: a tip wait
     }
     if (!ui.tip_q)
         return;
+    if (ui.tip_t && plat_ms() - ui.tip_t < TIP_GAP_MS) {
+        ui.tip_q = 0;                                  /* never two tips in a row (Evan, 2026-11-29: "too much to
+                                                        * read"): the others wait for their next trigger, unseen */
+        return;
+    }
     for (t = 0; !(ui.tip_q >> t & 1u); t++)
         ;
-    ui.tip_q &= (uint16_t)~(1u << t);
+    if (ui.tip_q >> TIP_PLOCK & 1u)
+        t = TIP_PLOCK;                                 /* first: it's about what the scene tap just did */
+    ui.tip_q = 0;                                      /* one tip at a time; the rest come back on their triggers */
     if (tip_seen(t))
         return;
     proj.seen[t >> 3] |= (uint8_t)(1u << (t & 7));   /* saved with the next save (no write of its own) */
+    ui.tip_t = plat_ms() | 1u;
     say_c(TIP_TEXT[t], 0, K_GOLD);
     ui.msg_tip = 1;
     ui.msg_until = plat_ms() + TIP_MS;
@@ -347,6 +459,19 @@ static int knob_own(int i)
         return k.p;
     if (k.g == 1 && k.p == GP_PITCH && proj.par[P_PLINK])
         return P_PLINK_OFF;
+#if OM_PLAITS
+    if (ui.view == V_NOISE2) {                 /* Noise setup: the engine's other two (Filtered Clock, Filter; Particle
+                                                * Ring, Scatter: Evan, 2026-11-24, on the FM-1, Scatter
+                                                * "works well with ring"); white-pink has none */
+        const int src = proj.par[P_NZ_SRC_0 + k.g], b = i & 1;
+        return src == DR_NZ_FILTERED ? (b ? P_NZ_FILT_0 : P_NZ_CLOCK_0) + k.g
+             : src == DR_NZ_PARTICLE ? (b ? P_NZ_SCAT_0 : P_NZ_RING_0) + k.g : -1;
+    }
+    if (k.g < G && k.p == GP_NCOLOR && proj.par[P_NZ_SRC_0 + k.g] != DR_NZ_OURS)   /* Noise: Color is ours; on an
+                                                * engine the knob is its own setting (Evan's picks: Filtered's Reso,
+                                                * Particle's Density) */
+        return (proj.par[P_NZ_SRC_0 + k.g] == DR_NZ_FILTERED ? P_NZ_RESO_0 : P_NZ_DENS_0) + k.g;
+#endif
     return DR_GP(k.g, k.p);
 }
 static int knob_param(int i)                           /* ... or, SEL held, its second job */
@@ -499,8 +624,10 @@ static void depth_hint(int p)
         else if (p == DR_GP(g, GP_FLFO_DEPTH))
             tap = proj.par[DR_GP(g, GP_FLFO)];
     }
-    if (p == P_DLY_LFO_DEPTH)
+    if (p == P_DLY_LFO_DEPTH || p == P_FXL_REVMIX || p == P_FXL_REVTONE || p == P_FXL_REPEATS)
         tap = proj.par[P_DLY_LFO];
+    if (p == P_NZ_LFO_0 || p == P_NZ_LFO_1)    /* the noise send: the cutoff send's LFO */
+        tap = proj.par[DR_GP(p - P_NZ_LFO_0, GP_FLFO)];
     if (tap < 0 || !proj.par[p])
         return;
     if (proj.par[P_MOVE] == 0)
@@ -516,13 +643,403 @@ static int knob_list(int p)
 {
     return p == P_DLY_TYPE || p == P_REV_TYPE || p == P_DLY_ROUTE || p == P_WSCALE || p == P_SUBW_0 || p == P_SUBW_1 ||
            p == P_TUNING || p == P_LFO_RMOD_SRC ||   /* Mods' Source: I, II, I+II, I again (Evan, 2026-11-03) */
-           p == P_CLK_SYNC;                    /* Sync: On, Off, On */
+           p == P_CLK_SYNC ||                  /* Sync: On, Off, On */
+           p == P_MIDI_MODE ||                 /* MIDI's Notes: Off, Split, Multi (0.4) */
+           p == P_PL_ENG_0 || p == P_PL_ENG_1 || /* the drones' engines (0.4) */
+           p == P_NZ_SRC_0 || p == P_NZ_SRC_1; /* each drone's noise source (0.4) */
+}
+
+/* A KNOB OF CHOICES WAITS AND SHOWS ITS LIST (0.4, Evan, 2026-11-27: "for the sound, wait until the hand stops"; the
+ * list in the popup OCT's waves used, "and change the OSC to that version too"): each turn moves the choice shown, the
+ * one before and after it gray in the popup over the values row; the sound takes it LIST_PICK_MS after the hand
+ * rests, crossfading as that setting does, so scrolling past a choice never plays it and spends no crossfade on it.
+ * The engines wait as they did (PL_PICK_MS, pl_commit: their starting settings); the rest here. Not Sync (two choices,
+ * the page shows it) */
+#define LIST_PICK_MS 600u
+#define LIST_SHOW_MS 1500u                     /* the popup after the last turn (a subtitle's time) */
+static void list_show(int p)
+{
+    ui.ls_p = (int16_t)(p + 1);
+    ui.ls_until = plat_ms() + LIST_SHOW_MS;
+}
+/* lists with ends, ordered by size (Evan, 2026-11-29, "Yes, all four"): Partner's interval (like a pitch, it has ends:
+ * the rule above) and the three a MIDI clock gives (the Swell's Division, the delay's note, Scene bars) wait and show
+ * their list as the others, but stop at the first and the last */
+static int list_ends(int p)
+{
+    return p == DR_GP(0, GP_INTERVAL) || p == DR_GP(1, GP_INTERVAL) || p == P_PULSE_DIV || p == P_DLY_NOTE ||
+           p == P_SCENE_BARS;
+}
+static int list_waits(int p) { return (knob_list(p) && p != P_CLK_SYNC) || list_ends(p); }
+#define LS_RESET DR_NPARAMS                    /* the popup's LFO reset (D#4 tapped): no setting, a name and "Reset" */
+static const char *list_name(int p);
+/* what the popup's list can't say, in the popup under the setting's name, gray as a page's "why" (Evan, 2026-11-29:
+ * "The popup attracts the eye, so that should be in the popup"; banners before) */
+static void list_note(int p, int v)
+{
+    const char *n1 = 0, *n2 = 0;
+    if (p < P_XMOD && p % GP_N == GP_SUBOCT && proj.par[p - GP_SUBOCT + GP_MIX] <= 2) {
+        n1 = "turn up sub";                    /* the sub not heard: OSC MIX (Sub · Drive) is at the oscillators */
+        n2 = "[EDIT] page 2";
+    } else if (p == P_LFO_LOCK && v && !proj.par[P_PULSE]) {
+        n1 = "turn on Swell";                  /* locked to a Swell that's off: ARP opens it, a tap there turns it on */
+        n2 = "[ARP] twice";
+#if OM_PLAITS
+    } else if (p == P_SYNC && v && pl_shown(1) != 0) {   /* (0: PL_OURS, X-Wave) */
+        n1 = "needs Wave";                     /* drone II on an engine (its engine: SEL + KNOB 3 on Osc): sync restarts X-Wave's wave, not an engine's
+                                                * (Evan, 2026-11-22: say so) */
+        n2 = "on drone II";
+#endif
+    }
+    ui.ls_n1 = n1;
+    ui.ls_n2 = n2;
+}
+static void list_say(int p, int v)             /* the popup, and the screen reader's line (it reads the readout) */
+{
+    char t[16];
+    list_show(p);
+    if (p == LS_RESET)
+        scopy(t, "Reset");
+    else if (p == P_LFO_LOCK)
+        scopy(t, v ? "Locked" : "Free");
+    else
+        dr_param_text(p, v, t);
+    scopy(ui.glab[0], list_name(p));
+    scopy(ui.glab[1], t);
+    ui.glab_until = ui.ls_until;
+    list_note(p, v);
+}
+
+#if OM_PLAITS
+#include "dsp/drone_plaits.h"
+_Static_assert(sizeof ui.pl_keep[0] / sizeof ui.pl_keep[0][0] == PL_NENG, "a memory for each engine");
+/* THE DRONES' ENGINES (0.4, drone_plaits.c): X-Wave or one of Mutable Instruments Plaits' six. On Osc the SEL rule
+ * (Evan, 2026-11-22, after the layout review: SEL + a knob picks what kind of thing it shapes, its card says so; the
+ * knob alone plays how much; row 128, 2026-11-27: on a drone page SEL + KNOB 1 / 3 picks what kind of sound):
+ * SEL + Wave (KNOB 1 / 3) a drone's engine, round; SEL + Width (KNOB 2 / 4) its Harmonics,
+ * named by the engine; Wave and Width play the engine's Timbre and Morph, named by it. A pick shows at once and starts
+ * PL_PICK_MS after the hand rests, crossfading over 1 s (Evan: "the player can scroll through the sounds and then land
+ * on one ... without playing one they don't want"; no crossfade spent on a sound nobody hears) */
+#define PL_PICK_MS 600u
+/* each engine's names for its three controls, as Plaits' manual describes them (Evan, 2026-11-21: "add the knob
+ * names"): Wave (Timbre), Width (Morph), SEL + Width (Harmonics) */
+static const char *const PL_KNOB[PL_NENG][3] = {
+    {"Wave", "Width", ""},             /* ours (X-Wave in the code; "Wave" on screen since 2026-11-22, Evan:
+                                        * one word for one thing, Plaits' own stays "Analog"): no Harmonics */
+    {"Peak", "Shape", "Spread"},       /* Additive: the loudest harmonic, the hump's shape, how many */
+    {"Tone", "Voice", "Chord"},        /* String machine: filter and chorus, strings to organ, the chord */
+    {"Square", "Saw", "Detune"},       /* Analog: pulse to sync, triangle to notched saw, the two waves apart */
+    {"Density", "Overlap", "Scatter"}, /* Swarm: how dense, each saw's length, how far they scatter in pitch */
+    {"Row", "Column", "Bank"},         /* Wavetable: across the 8 x 8 grid, which of 4 banks */
+    {"Freq", "Shape", "Ratio"},        /* Formant: the formant's frequency, its width and shape, the two formants' ratio */
+};
+/* the round SEL + Wave turns through (Evan, 2026-11-22: from simple to many): one oscillator (Wave, Analog, Wavetable),
+ * built from harmonics (Additive, Formant), many voices (String machine, Swarm), Swarm's saws round to Wave again. The
+ * saved values are the engines' own numbers (PL_*), so the order is the screen's alone */
+static const uint8_t PL_ROUND[PL_NENG] = {PL_OURS, PL_VA, PL_WAVETABLE, PL_ADDITIVE, PL_FORMANT, PL_STRINGMACH, PL_SWARM};
+static int pl_pos(int en)                       /* an engine's place in the round */
+{
+    int i;
+    for (i = 0; i < PL_NENG; i++)
+        if (PL_ROUND[i] == en)
+            return i;
+    return 0;
+}
+static int pl_shown(int g)                      /* drone g's engine as Osc shows it: a pick waiting, else the saved */
+{
+    const int e = ui.pl_pend[g & 1] ? ui.pl_pend[g & 1] - 1 : proj.par[P_PL_ENG_0 + (g & 1)];
+    return e < 0 || e >= PL_NENG ? PL_OURS : e;
+}
+static const char *pl_card_name(int p)          /* a Wave or Width card's name on an engine; 0: the usual */
+{
+    int en, gp;
+    if (p < 0 || p >= P_XMOD)
+        return 0;
+    gp = p % GP_N;
+    en = pl_shown(p / GP_N);
+    if (en == PL_OURS || (gp != GP_WAVE && gp != GP_WIDTH))
+        return 0;
+    return PL_KNOB[en][gp == GP_WIDTH];
+}
+static const char *pl_sel_name(int p)           /* Osc's SEL cards: "Engine", the Harmonics by the engine's name */
+{
+    if (p == P_PL_ENG_0 || p == P_PL_ENG_1)
+        return "Engine";
+    if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {
+        const int en = pl_shown(p - P_PL_HARM_0);
+        return en ? PL_KNOB[en][2] : "Harm.";
+    }
+    return 0;
+}
+/* GOOD OUT OF THE BOX (Evan, 2026-11-22: "like having the microwave make popcorn with one button"; picked: each engine
+ * starts at its best settings when it's landed on): Harmonics, Wave (Timbre), Width (Morph), where the try levelled
+ * each engine and Evan heard it on the FM-1; one played before comes back as it was left (pl_keep) */
+static const int8_t PL_START[PL_NENG][3] = {
+    {0, 0, 0},                          /* X-Wave: its own, kept */
+    {70, 40, 40},                       /* Additive */
+    {0, 50, 30},                        /* String machine: octaves */
+    {50, 50, 50}, {50, 50, 50}, {50, 50, 50}, {50, 50, 50},   /* Analog, Swarm, Wavetable, Formant */
+};
+static void pl_commit(void)                     /* (every frame) a pick the hand has rested on starts */
+{
+    int g;
+    for (g = 0; g < 2; g++)
+        if (ui.pl_pend[g] && plat_ms() - ui.pl_t[g] >= PL_PICK_MS) {
+            const int en = ui.pl_pend[g] - 1, was = proj.par[P_PL_ENG_0 + g];
+            ui.pl_pend[g] = 0;
+            if (en == was)
+                continue;
+            {                                   /* the one left, as it was, for coming back */
+                uint8_t *k = ui.pl_keep[g][was < PL_NENG ? was : PL_OURS];
+                k[0] = (uint8_t)(proj.par[P_PL_HARM_0 + g] + 1);
+                k[1] = (uint8_t)(proj.par[DR_GP(g, GP_WAVE)] + 1);
+                k[2] = (uint8_t)(proj.par[DR_GP(g, GP_WIDTH)] + 1);
+            }
+            dr_pl_fade(g, 1000);
+            param_set(P_PL_ENG_0 + g, en);   /* saved with the sound */
+            {                                   /* the one landed on: as last left, else its start (X-Wave: its
+                                                 * own, as it is) */
+                const uint8_t *k = ui.pl_keep[g][en];
+                if (k[0]) {
+                    if (en != PL_OURS)
+                        param_set(P_PL_HARM_0 + g, k[0] - 1);
+                    param_set(DR_GP(g, GP_WAVE), k[1] - 1);
+                    param_set(DR_GP(g, GP_WIDTH), k[2] - 1);
+                } else if (en != PL_OURS) {
+                    param_set(P_PL_HARM_0 + g, PL_START[en][0]);
+                    param_set(DR_GP(g, GP_WAVE), PL_START[en][1]);
+                    param_set(DR_GP(g, GP_WIDTH), PL_START[en][2]);
+                }
+            }
+        }
+}
+static void pl_turn(int i, int32_t e)           /* SEL + a knob on Osc: the engine (Wave), its Harmonics (Width) */
+{
+    const int g = i >> 1;
+    ui.btn_used |= 1u << B_SEL;                 /* SEL let go: not a tap */
+    ui.sel_lit |= (uint8_t)(1u << i);
+    if (!(i & 1)) {
+        const int en = PL_ROUND[(pl_pos(pl_shown(g)) + (e > 0 ? 1 : PL_NENG - 1)) % PL_NENG];
+        ui.pl_pend[g] = (uint8_t)(en + 1);
+        ui.pl_t[g] = plat_ms();
+        list_say(P_PL_ENG_0 + g, en);
+    } else if (pl_shown(g) != PL_OURS)          /* X-Wave has no Harmonics */
+        param_set(P_PL_HARM_0 + g, proj.par[P_PL_HARM_0 + g] + (int)accel(EN_K1 + i, e, 100));
+}
+#else
+static const char *pl_sel_name(int p) { (void)p; return 0; }
+static int pl_shown(int g) { (void)g; return 0; }
+#endif
+
+static void hands_on(int p);
+/* the choice a list shows: one waiting, else the sound's (an engine: Osc's, pl_shown) */
+static int list_shown(int p)
+{
+#if OM_PLAITS
+    if (p == P_PL_ENG_0 || p == P_PL_ENG_1)
+        return pl_shown(p - P_PL_ENG_0);
+#endif
+    return ui.lp_p == p + 1 ? ui.lp_v : proj.par[p];
+}
+/* THE KNOBS' ORDER IS LOGICAL, NOT ALPHABETICAL (Evan, 2026-11-27: "logical, fix the few"): neighbors alike, so one
+ * more click is a little more of the same. Two lists turn in an order of their own, the saved values unchanged (as
+ * the engines' PL_ROUND): the sub waves pure to rich, Scale sparse to full, the noise sources as used most */
+static const uint8_t SUBW_ROUND[] = {1, 2, 3, 0};          /* Sine, Triangle, Saw, Square */
+static const uint8_t WSCALE_ROUND[] = {2, 0, 1, 3, 4, 5};
+static const uint8_t NZSRC_ROUND[] = {DR_NZ_FILTERED, DR_NZ_PARTICLE, DR_NZ_OURS};   /* the noise sources in the order
+                                                            * they're used most (Evan, 2026-11-30), white-pink last */
+static const uint8_t TAP_ROUND[] = {DR_LFO_I, DR_LFO_II, DR_LFO_BOTH};   /* a route's key: I, II, I+II, I (sw_flip) */  /* 5ths + 8ves, Minor pent, Major pent, Whole tone, Dorian,
+                                                            * Just 1-8 */
+static const uint8_t *list_round(int p, int *n)
+{
+    if (p == P_SUBW_0 || p == P_SUBW_1) {
+        *n = (int)sizeof SUBW_ROUND;
+        return SUBW_ROUND;
+    }
+    if (p == P_NZ_SRC_0 || p == P_NZ_SRC_1) {
+        *n = (int)sizeof NZSRC_ROUND;
+        return NZSRC_ROUND;
+    }
+    if (p == P_WSCALE) {
+        *n = (int)sizeof WSCALE_ROUND;
+        return WSCALE_ROUND;
+    }
+    if (p == P_DLY_LFO || (p < P_XMOD && (p % GP_N == GP_OLFO || p % GP_N == GP_FLFO))) {
+        *n = (int)sizeof TAP_ROUND;
+        return TAP_ROUND;
+    }
+#if OM_PLAITS
+    if (p == P_PL_ENG_0 || p == P_PL_ENG_1) {
+        *n = PL_NENG;
+        return PL_ROUND;
+    }
+#endif
+    return 0;
+}
+/* a choice's place on its knob (the meters show it) */
+static int list_pos(int p, int v)
+{
+    int n, i;
+    const uint8_t *r = list_round(p, &n);
+    if (!r)
+        return v - dr_param_info(p)->lo;
+    for (i = 0; i < n; i++)
+        if (r[i] == v)
+            return i;
+    return 0;
+}
+/* the choice after v (dir 1) or before it (-1), round, in the knob's order; on a list with ends, v itself past one */
+static int list_step(int p, int v, int dir)
+{
+    const dr_param_t *in;
+    int n;
+    const uint8_t *r = list_round(p, &n);
+    if (r)
+        return r[(list_pos(p, v) + (dir > 0 ? 1 : n - 1)) % n];
+    in = dr_param_info(p);
+    if ((p == DR_GP(0, GP_INTERVAL) || p == DR_GP(1, GP_INTERVAL)) && proj.par[P_TUNING] != DR_TUN_12 &&
+        proj.par[P_TUNING] != DR_TUN_24) {     /* on a Tuning "+5th" and "+5th just" are its one fifth (dr_partner_semi):
+                                                * the just twins skipped, so every click is another interval (Evan,
+                                                * 2026-11-29: "1, skip the twin") */
+        const uint32_t JUST = 1u << 2 | 1u << 4 | 1u << 7 | 1u << 9 | 1u << 11 | 1u << 13 | 1u << 16;
+        const int v0 = v;
+        int c;
+        if (JUST >> v & 1u)
+            v--;                               /* a just one saved: from its tempered twin */
+        for (c = v + dir; c >= in->lo && c <= in->hi; c += dir)
+            if (!(JUST >> c & 1u))
+                return c;
+        return v0;                             /* the end: nothing past it */
+    }
+    if (list_ends(p))
+        return dir > 0 ? (v < in->hi ? v + 1 : v) : (v > in->lo ? v - 1 : v);
+    n = in->hi - in->lo + 1;
+    return in->lo + ((v - in->lo + (dir > 0 ? 1 : -1)) % n + n) % n;
+}
+/* the popup's name for a list: the knob's, with its drone where there are two */
+static const char *list_name(int p)
+{
+    switch (p) {
+    case P_DLY_TYPE: return "Delay type";
+    case P_REV_TYPE: return "Reverb type";
+    case P_DLY_ROUTE: return "Into reverb";
+    case P_WSCALE: return "Scale";
+    case P_SUBW_0: return "Sub wave I";
+    case P_SUBW_1: return "Sub wave II";
+    case P_TUNING: return "Tuning";
+    case P_LFO_RMOD_SRC: return "Source";
+    case P_MIDI_MODE: return "Notes";
+    case P_PL_ENG_0: return "Engine I";
+    case P_PL_ENG_1: return "Engine II";
+    case P_NZ_SRC_0: return "Noise I";
+    case P_NZ_SRC_1: return "Noise II";
+    case P_LFO_W1: return "LFO I";
+    case P_LFO_W2: return "LFO II";
+    case P_PULSE_DIV: return "Division";
+    case P_DLY_NOTE: return "Delay note";
+    case P_SCENE_BARS: return "Scene bars";
+    case P_PLOCK: return "Pitch lock";      /* the black keys' (0.4), named as the key map named them */
+    case P_PLINK: return "Pitch link";
+    case P_SYNC: return "Hard sync";
+    case P_XMOD: return "X-mod";
+    case P_DLY_LFO: return "FX LFO";
+    case LS_RESET: return "LFO";          /* "LFO  Reset", as its banner read */
+    case P_LFO_LOCK: return "LFO to Swell"; /* D#4 held: the LFO locked to the Swell's bars, or free */
+    }
+    if (p < P_XMOD) {                          /* a drone's key: its name and the drone ("Partner I") */
+        static const char *const KN[GP_N] = {[GP_PARTNER] = "Partner ", [GP_SUBOCT] = "Sub ", [GP_MODE] = "Filter ",
+                                             [GP_OLFO] = "Osc LFO ", [GP_OLFO_DEST] = "Osc to ",
+                                             [GP_FLFO] = "Filt LFO ", [GP_FLFO_DEST] = "Filt to "};
+        static char nb[16];
+        if (KN[p % GP_N]) {
+            scopy(scopy(nb, KN[p % GP_N]), p / GP_N ? "II" : "I");
+            return nb;
+        }
+    }
+    if (p == DR_GP(0, GP_INTERVAL) || p == DR_GP(1, GP_INTERVAL))
+        return p == DR_GP(0, GP_INTERVAL) ? "Interval I" : "Interval II";
+    return "";
+}
+/* a turn (or an OCT tap) on a list: the next choice shown, the sound's after the hand rests; another list waiting
+ * starts at once */
+static void list_commit(int now);
+static int key_list(int p);
+static void list_pick(int p, int v)            /* choice v shown, the sound's after the hand rests */
+{
+    if (ui.lp_p && ui.lp_p != p + 1)
+        list_commit(1);
+    if (ui.lp_p != p + 1)
+        ui.lp_from = (int16_t)proj.par[p];
+    ui.lp_v = (int16_t)v;
+    ui.lp_p = (int16_t)(p + 1);
+    if (key_list(p))
+        hands_on(p);                           /* a key tapped in a scene's glide is the hand's at once: the scene
+                                                * leaves it alone while its taps rest (2026-10-25's rule) */
+    ui.lp_t = plat_ms();
+    list_say(p, v);
+}
+static void list_turn(int p, int dir) { list_pick(p, list_step(p, list_shown(p), dir)); }
+/* a black key that steps through a list (the sub, the filter, cross-mod, the LFO keys' routes): its taps wait as OCT's
+ * do (Evan, 2026-11-29: "It allows the user to choose the change instead of having to play through them") */
+static int key_list(int p)
+{
+    const int gp = p < P_XMOD ? p % GP_N : -1;
+    return p == P_XMOD || p == P_DLY_LFO || gp == GP_SUBOCT || gp == GP_MODE || gp == GP_OLFO || gp == GP_FLFO;
+}
+/* (every frame, or now) a choice the hand has rested on starts, as the knob did at once before */
+static void list_commit(int now)
+{
+    int p, v;
+    if (!ui.lp_p || (!now && plat_ms() - ui.lp_t < LIST_PICK_MS))
+        return;
+    p = ui.lp_p - 1;
+    v = ui.lp_v;
+    ui.lp_p = 0;
+    if (v == proj.par[p] || proj.par[p] != ui.lp_from)
+        return;                                /* (a scene, a Preset or Undo set it meanwhile: theirs stands) */
+#if OM_PLAITS
+    if (p == P_NZ_SRC_0 || p == P_NZ_SRC_1)    /* a noise source by hand: over half a second */
+        dr_nz_fade(p - P_NZ_SRC_0, 500);
+#endif
+    if (p == P_LFO_W1 || p == P_LFO_W2 || key_list(p)) {
+        hands_on(p);                           /* a scene on its way leaves it alone */
+        ui.scene_at = -1;
+    }
+    param_set(p, v);
+    loop_note(p, v, 0);
+    if (p == P_TUNING)
+        tun_keep_t = -1;                       /* the hand chose it: nothing kept comes back */
+}
+
+/* the LFO's X-Wave send names what it moves: "Wave" on our oscillator (Evan, 2026-11-22: a player didn't read "x-wave" as
+ * moving between the waves), or on an engine "Osc": it moves the Osc page's two knobs, the second a quarter cycle on
+ * (0.4, row 30(b); Evan, 2026-11-29: both knobs' names didn't fit, shortened they read poorly; until then it named the
+ * first, "peak"); up: in capitals, for a banner */
+static const char *xw_dest(int g, int up)
+{
+    static char b[12];
+    const char *n = "Wave";
+    int i;
+#if OM_PLAITS
+    if (pl_shown(g) != PL_OURS)
+        n = "Osc";
+#endif
+    for (i = 0; n[i] && i < 11; i++)
+        b[i] = (char)(up ? (n[i] >= 'a' && n[i] <= 'z' ? n[i] - 32 : n[i]) : (n[i] >= 'A' && n[i] <= 'Z' ? n[i] + 32 : n[i]));
+    b[i] = 0;
+    return b;
 }
 
 static void knob_turn(int i, int32_t e)
 {
     int p = knob_param(i);
     knob_t k = VIEW_KNOB[ui.view][i];
+#if OM_PLAITS
+    if (ui.view == V_OSC && (ui.btn >> B_SEL & 1u) && sel_job(V_OSC, i) >= 0) {
+        pl_turn(i, e);
+        return;
+    }
+#endif
     if (p < 0)
         return;
     if (sel_job(ui.view, i) >= 0) {                  /* which half of the knob's card lights */
@@ -530,10 +1047,8 @@ static void knob_turn(int i, int32_t e)
             ui.sel_lit |= (uint8_t)(1u << i);
         else
             ui.sel_lit &= (uint8_t)~(1u << i);
-        if (p == sel_job(ui.view, i)) {
-            ui.btn_used |= 1u << B_SEL;
-            ui.sel_turned = 1;
-        }               /* SEL let go: not a tap */
+        if (p == sel_job(ui.view, i))
+            ui.btn_used |= 1u << B_SEL;                /* SEL let go: not a tap */
     }
     if (k.g < 2 && DR_OUT(proj.par[P_II_OUT], k.g))   /* a drone out: say how it comes back, on any page (Evan, 2026-10-18) */
         say_c(k.g ? "II OFF" : "I OFF", k.g ? "turn on [SEL] + [PLAY]" : "turn on [HOME] + [PLAY]",
@@ -542,24 +1057,26 @@ static void knob_turn(int i, int32_t e)
         pitch_turn(k.g, p, EN_K1 + i, e);
     else if (dr_param_info(p)->hi - dr_param_info(p)->lo > 24)
         cont_turn(p, EN_K1 + i, e);
-    else if (knob_list(p)) {                           /* a list of choices goes round both ways, as the LFO waves
-                                                        * do (Evan, 2026-10-25) */
+    else if (list_waits(p))                            /* a list of choices goes round both ways, as the LFO waves
+                                                        * do (Evan, 2026-10-25), and waits for the hand (list_turn) */
+        list_turn(p, e > 0 ? 1 : -1);
+    else if (knob_list(p)) {                           /* Sync: at once */
         const dr_param_t *in = dr_param_info(p);
         int n = in->hi - in->lo + 1, v = (proj.par[p] - in->lo + (e > 0 ? 1 : -1)) % n;
         param_set(p, in->lo + (v < 0 ? v + n : v));
         loop_note(p, proj.par[p], 0);
-        if (p == P_TUNING)
-            tun_keep_t = -1;                           /* the hand chose it: nothing kept comes back */
     } else {
         param_set(p, proj.par[p] + accel(EN_K1 + i, e, dr_param_info(p)->hi - dr_param_info(p)->lo));
         loop_note(p, proj.par[p], 0);
     }
-    if (ui.view == V_LFO || ui.view == V_LFO2)
+    if (ui.view == V_LFO || ui.view == V_LFO2 || ui.view == V_FXLFO)
         depth_hint(p);
+    if ((p == P_MIDI_CH || p == P_MIDI_MODE) && proj.par[P_MIDI_MODE] == DR_MIDI_MULTI && proj.par[P_MIDI_CH] > 15)
+        param_set(P_MIDI_CH, 15);              /* Split: 15-16 the last pair */
 }
 
 /* ------------------------------------------------------------ switches --- */
-static const sw_t *sw_layer(void) { return ui.view == V_LFO || ui.view == V_LFO2 ? SW_LFO : SW_NORMAL; }
+static const sw_t *sw_layer(void) { return ui.view == V_LFO || ui.view == V_LFO2 || ui.view == V_FXLFO ? SW_LFO : SW_NORMAL; }
 
 /* a route's wave as the key shows it: I 0 (dark), II 1 (lit), I+II 2 (lit, winking) */
 static int tap_lit(int v) { return v == DR_LFO_BOTH ? 2 : v == DR_LFO_II; }
@@ -618,83 +1135,46 @@ static void link_set(int on)
 
 static void sw_flip(sw_t w)
 {
-    static const char *const DR[2] = {"I ", "II "};
-    static const char *const WAVES[4] = {"NO LFO", "LFO I", "LFO II", "LFO I+II"};
-    char a[24];
-    const char *what = 0, *st = 0, *next = 0;
-    int on = !sw_get(w), base = DR_GP(w.g, 0), tp = -1, nx;
-    /* a route's key goes round: Wave I, Wave II, both (I+II), Wave I */
-    if (w.s == S_OTAP || w.s == S_FTAP || w.s == S_DTAP)
-        tp = w.s == S_OTAP ? base + GP_OLFO : w.s == S_FTAP ? base + GP_FLFO : P_DLY_LFO;
-    nx = tp < 0 ? 0 : proj.par[tp] == DR_LFO_I ? DR_LFO_II : proj.par[tp] == DR_LFO_II ? DR_LFO_BOTH : DR_LFO_I;
-    char *q = scopy(a, DR[w.g]);
-    switch (w.s) {
-    case S_PARTNER: param_set(base + GP_PARTNER, on); what = "PARTNER"; st = on ? "ON" : "OFF"; break;
-    case S_SUBOCT: {                           /* round: -1 oct, -2 oct, 1/3, 1/5, -3 oct, -4 oct (v0.3: clicks) */
-        static const char *const SUB[7] = {"", "-1 OCT", "-2 OCT", "1/3", "1/5", "-3 OCT", "-4 OCT"};
-        int v = proj.par[base + GP_SUBOCT] % 6 + 1;
-        param_set(base + GP_SUBOCT, v);
-        what = "SUB";
-        st = SUB[v];
-        if (proj.par[base + GP_MIX] <= 2)      /* not heard: OSC MIX (Sub · Drive, EDIT twice) is at the oscillators */
-            next = "OSC MIX 0 · [EDIT] x2";
-        break;
-    }
-    case S_PLOCK: param_set(P_PLOCK, on); q = a; what = "PITCH LOCK"; st = on ? "ON" : "OFF"; break;
-    case S_HP: {                               /* round: LP, BP, HP */
-        static const char *const MODE[3] = {"LP", "BP", "HP"};
-        int m = (proj.par[base + GP_MODE] + 1) % 3;
-        param_set(base + GP_MODE, m);
-        ui.filt_t[w.g] = plat_ms() + 1500u;   /* Pitch shows the type, the key and the filter's curve a while, as for
-                                                * a Reso turned (Evan, 2026-11-17) */
-        what = "FILTER";
-        st = MODE[m];
-        break;
-    }
-    /* the LFO pages: the wave, then what it moves, as the picture reads ("LFO II -> I PITCH"; Evan, 2026-11-03) */
-    case S_OTAP: param_set(tp, nx); what = proj.par[base + GP_OLFO_DEST] == DR_TO_XWAVE ? "X-WAVE" : "PITCH";
-        st = WAVES[nx]; break;
-    case S_ODEST: param_set(base + GP_OLFO_DEST, on); what = on ? "X-WAVE" : "PITCH"; st = WAVES[proj.par[base + GP_OLFO]];
-        break;
-    case S_FDEST: param_set(base + GP_FLFO_DEST, on); what = on ? "RESONANCE" : "CUTOFF"; st = WAVES[proj.par[base + GP_FLFO]];
-        break;
-    case S_FTAP: param_set(tp, nx); what = proj.par[base + GP_FLFO_DEST] == DR_TO_RESO ? "RESONANCE" : "CUTOFF";
-        st = WAVES[nx]; break;
-    case S_PLINK: link_set(on); q = a; what = "PITCH LINK"; st = on ? "ON" : "OFF"; break;
-    case S_SYNC: param_set(P_SYNC, on); q = a; what = "HARD SYNC"; st = on ? "ON" : "OFF"; break;
-    case S_XMOD: {                             /* round: off, cutoff, pitch (v0.3: cross-FM), Snarl (v0.3) */
-        int m = (proj.par[P_XMOD] + 1) % (DR_XMOD_OUT + 1);
-        param_set(P_XMOD, m);
-        q = a;
-        what = "CROSS-MOD";
-        st = m == DR_XMOD_OUT ? "SNARL: OUT > I II" : m == DR_XMOD_FM ? "PITCH I <> II" : m ? "I > II CUTOFF" : "OFF";
-        if (m == 1)
+    const int on = !sw_get(w), base = DR_GP(w.g, 0);
+    /* a key that steps through a list: shown in the popup now, heard once the taps rest (list_pick), on every page (the
+     * page draws the setting heard: the popup shows the one coming); a route's key goes round LFO I, II, I+II */
+    const int tp = w.s == S_OTAP ? base + GP_OLFO : w.s == S_FTAP ? base + GP_FLFO : w.s == S_DTAP ? P_DLY_LFO : -1;
+    int kp;
+    if (w.s == S_SUBOCT || w.s == S_HP || w.s == S_XMOD || tp >= 0) {
+        const int lp = tp >= 0 ? tp : w.s == S_XMOD ? P_XMOD : base + (w.s == S_SUBOCT ? GP_SUBOCT : GP_MODE);
+        const int cur = list_shown(lp);
+        const int first = ui.ls_p != lp + 1 || plat_ms() >= ui.ls_until;   /* the first press only opens the popup
+                                                * on the setting it has; taps while it shows move (Evan, 2026-11-29: "the
+                                                * first press should be to open it"; on / off keys switch at once) */
+        const int v = tp >= 0 ? (cur == DR_LFO_I ? DR_LFO_II : cur == DR_LFO_II ? DR_LFO_BOTH : DR_LFO_I)
+                    : w.s == S_SUBOCT ? cur % 6 + 1          /* -1 oct, -2 oct, 1/3, 1/5, -3 oct, -4 oct */
+                    : w.s == S_HP ? (cur + 1) % 3            /* LP, BP, HP */
+                    : (cur + 1) % (DR_XMOD_OUT + 1);         /* off, cutoff, pitch (cross-FM), Snarl */
+        if (first)
+            list_say(lp, cur);
+        else
+            list_pick(lp, v);
+        if (w.s == S_HP)
+            ui.filt_t[w.g] = plat_ms() + 1500u;   /* Pitch shows the filter's curve a while (Evan, 2026-11-17) */
+        if (w.s == S_XMOD && v == 1 && !first)
             tip(TIP_XMOD);
-        break;
-    }
-    case S_LFORESET: dr_lfo_reset(); q = a; what = "LFO"; st = "RESET"; break;
-    case S_DTAP: param_set(tp, nx); q = a; what = "DELAY"; st = WAVES[nx]; break;
-    default: return;
-    }
-    if ((w.s == S_PARTNER && ui.view == V_PARTNER) || (w.s == S_SUBOCT && ui.view == V_SOURCE) ||
-        (w.s == S_HP && (ui.view == V_PLAY || ui.view == V_PLAY2)) || (w.s == S_XMOD && ui.view == V_LFO2) ||
-        (ui.view == V_LFO && (w.s == S_OTAP || w.s == S_ODEST || w.s == S_FTAP || w.s == S_FDEST)) ||
-        (w.s == S_DTAP && ui.view == V_LFO2))
-        return;                                /* the page shows it and its key: no banner (Evan, 2026-11-02; the LFO
-                                                * pages' keys, 2026-11-04: the routes on LFO sends, the delay's LFO
-                                                * and cross-mod on Mods; the rest keep theirs) */
-    if (w.s == S_OTAP || w.s == S_ODEST || w.s == S_FDEST || w.s == S_FTAP || w.s == S_DTAP) {
-        char b[24];
-        scopy(scopy(scopy(b, "\\ "), q == a ? "" : DR[w.g]), what);   /* "\\": a right arrow (gen_font.py) */
-        say_c(st, b, RGB(183, 145, 255));      /* in the LFO's lilac */
-        if (next)
-            scopy(ui.msg_next, next);
         return;
     }
-    scopy(q, what);
-    say_c(a, st, w.s == S_LFORESET || w.s == S_DTAP ? RGB(183, 145, 255) : w.g ? RGB(69, 227, 211) : RGB(255, 176, 74));
-    if (next)
-        scopy(ui.msg_next, next);
+    switch (w.s) {                             /* the rest are on / off: at once (nothing to play through) */
+    case S_PARTNER: kp = base + GP_PARTNER; param_set(kp, on); break;
+    case S_PLOCK: kp = P_PLOCK; param_set(kp, on); break;
+    case S_ODEST: kp = base + GP_OLFO_DEST; param_set(kp, on); break;
+    case S_FDEST: kp = base + GP_FLFO_DEST; param_set(kp, on); break;
+    case S_PLINK: kp = P_PLINK; link_set(on); break;
+    case S_SYNC: kp = P_SYNC; param_set(kp, on); break;
+    case S_LFORESET: kp = LS_RESET; dr_lfo_reset(); break;
+    default: return;
+    }
+    if ((w.s == S_PARTNER && ui.view == V_PARTNER) || (ui.view == V_LFO && (w.s == S_ODEST || w.s == S_FDEST)))
+        return;                                /* the page shows it and its key: nothing (Evan, 2026-11-02, 11-04) */
+    /* in the popup, as the knobs of choices and OCT show theirs (Evan, 2026-11-29: "All black keys": bigger, the choice
+     * among its neighbors, the picture left clear; LFO reset too) */
+    list_say(kp, kp == LS_RESET ? 0 : proj.par[kp]);   /* (Hard sync on an engine: "needs Wave" in it) */
 }
 
 static void hands_on(int p);
@@ -707,14 +1187,13 @@ static void sw_toggle(sw_t w)
     int k;
     memcpy(was, proj.par, sizeof was);
     sw_flip(w);
-    tip(TIP_NAMES);
     for (k = 0; k < DR_NPARAMS; k++)
         if (proj.par[k] != was[k])
             hands_on(k);
 }
 
 /* ------------------------------------------------------------ buttons --- */
-static int on_pages(int i) { return ui.view >= PAGE_BTN[i].first && ui.view < PAGE_BTN[i].first + PAGE_BTN[i].n; }
+static int on_pages(int i) { return pg_of(i, ui.view) >= 0; }
 static void set_view(int v)
 {
     uint32_t i;
@@ -735,9 +1214,6 @@ static void set_view(int v)
         tip(TIP_KN_MODS);
     else if (v == V_SETUP2)
         tip(TIP_KN_SETUP2);
-    for (i = 0; i < NPAGE_BTN; i++)                    /* remembered: the button opens it next time */
-        if (on_pages((int)i))
-            ui.page_last[i] = (uint8_t)(v - PAGE_BTN[i].first);
 }
 
 static int page_btn(int b)                             /* the index in PAGE_BTN, or -1 */
@@ -749,9 +1225,8 @@ static int page_btn(int b)                             /* the index in PAGE_BTN,
     return -1;
 }
 
-/* a page button pressed: the page of its last shown at once (the review: Reverb, Life, Moves couldn't be peeked;
- * HOME always Drones and FX always Space, the pages played: v0.3), unless already on its pages (then the next on a
- * tap) */
+/* a page button pressed: its first page at once, the one played (HOME Drones and FX Space since v0.3; every button
+ * since 0.4, Evan 2026-11-29: no page to remember), unless already on its pages (then the next on a tap) */
 static void page_down(int b)
 {
     int i = page_btn(b);
@@ -761,7 +1236,7 @@ static void page_down(int b)
     ui.hold_from = ui.view;
     ui.hold_cycle = (uint8_t)on_pages(i);
     if (!ui.hold_cycle)
-        set_view(PAGE_BTN[i].first + (b == B_HOME || b == B_FX ? 0 : ui.page_last[i]));   /* HOME and FX: the page played */
+        set_view(pg_view(i, 0));
 }
 /* let go: after a hold (or a knob turned while held), back where it was; after a tap, stay (or step on) */
 static void page_up(int b)
@@ -780,7 +1255,7 @@ static void page_up(int b)
         if (!ui.hold_cycle)
             set_view(ui.hold_from);
     } else if (ui.hold_cycle) {
-        set_view(PAGE_BTN[i].first + (ui.view - PAGE_BTN[i].first + 1) % PAGE_BTN[i].n);
+        set_view(pg_view(i, (pg_of(i, ui.view) + 1) % PAGE_BTN[i].n));
     }
     ui.hold_btn = -1;
 }
@@ -794,21 +1269,9 @@ static void hands_on(int p) { ui.hands[p / 64] |= (uint64_t)1 << (p % 64); }
 static int hands_has(int p) { return (int)(ui.hands[p / 64] >> (p % 64) & 1u); }
 static void hands_clear(void) { memset(ui.hands, 0, sizeof ui.hands); }
 
-static void wave_step(int w, int dir)
+static void wave_step(int w, int dir)          /* a tap: the list's next wave, started once the taps rest (0.4) */
 {
-    char t[12];
-    const int p = w ? P_LFO_W2 : P_LFO_W1, n = DR_LFO_NSHAPES;
-    int v = (proj.par[p] + dir + n) % n;
-    hands_on(p);                               /* a scene on its way leaves it alone */
-    param_set(p, v);
-    ui.scene_at = -1;
-    loop_note(p, v, 0);
-    if (ui.view == V_LFO)                      /* LFO sends draws both waves, named: no need to say it (Evan) */
-        return;
-    dr_param_text(p, v, t);
-    scopy(ui.glab[0], w ? "LFO II" : "LFO I");
-    scopy(ui.glab[1], t);
-    ui.glab_until = plat_ms() + 1500u;
+    list_turn(w ? P_LFO_W2 : P_LFO_W1, dir);
 }
 
 /* -------------------------------------------------------- motion loop --- */
@@ -837,7 +1300,7 @@ static loop_glide_t loop_gl[DR_NGEST + 1];             /* the gestures, then the
 static int16_t loop_bl_from[DR_NPARAMS], loop_bl_to[DR_NPARAMS];   /* playing a blend: the sound it began on, the scene */
 static uint8_t loop_bl_on;
 static void scene_play(int bank, int n);               /* (scenes, below) */
-static void sound_blend(const int16_t *from, const int16_t *to, float x);
+static void sound_blend(const int16_t *from, const int16_t *to, float x, float xv);
 static int scene_room(int p);
 
 /* a knob moved a value: noted while recording. Detents of the same knob within LOOP_JOIN of an event (a quick
@@ -919,7 +1382,7 @@ static void loop_apply(int p, int v, uint32_t slide)
     if (p == LP_BLEND_END) {                            /* let go: there, then the loop lets the sound be (a recorded
                                                          * knob on the scene's values isn't overwritten after) */
         if (loop_bl_on)
-            sound_blend(loop_bl_from, loop_bl_to, loop_gl[DR_NGEST].to);
+            sound_blend(loop_bl_from, loop_bl_to, loop_gl[DR_NGEST].to, loop_gl[DR_NGEST].to);
         loop_bl_on = 0;
         return;
     }
@@ -1019,8 +1482,10 @@ static void loop_run(void)                     /* every millisecond: recording's
         const loop_ev_t *e = &loop_ev[ui.loop_i++];
         loop_apply(e->p, e->v, (uint32_t)e->slide * 2u);
     }
-    if (loop_bl_on && ui.press < 0)                     /* a blend playing (a hand on a scene key takes over) */
-        sound_blend(loop_bl_from, loop_bl_to, loop_glide_now(&loop_gl[DR_NGEST]));
+    if (loop_bl_on && ui.press < 0) {                   /* a blend playing (a hand on a scene key takes over) */
+        const float x = loop_glide_now(&loop_gl[DR_NGEST]);   /* the loop's pressure: straight, as it was played */
+        sound_blend(loop_bl_from, loop_bl_to, x, x);
+    }
 }
 
 /* ------------------------------------------------------------- scenes --- */
@@ -1038,7 +1503,8 @@ static int scene_step(int p)                           /* a value that steps (a 
 static int scene_room(int p)
 {
     return p == P_FADE || p == P_TUNE || p == P_SPEAKER || p == P_WIDTH || p == P_PLOCK || p == P_MORPH ||
-           p == P_SCENE_T || p == P_PRESS_SENS || p == P_SCENE_BARS || p == P_CLK_SYNC;
+           p == P_SCENE_T || p == P_PRESS_SENS || p == P_SCENE_BARS || p == P_CLK_SYNC || p == P_MIDI_CH ||
+           p == P_MIDI_MODE || p == P_MIDI_SPLIT;
 }
 
 /* a scene's name: your banks' bank and key ("3.5", Evan 2026-11-13: no letter to read as a note); the Presets by number ("P2", their
@@ -1067,7 +1533,14 @@ static void save_now(int n)
         say_c("NOT SAVED", "RESTORING FROM USB", K_GOLD);
         return;
     }
-    ok = project_save() == 0;
+    {   /* the combos are for now (row 131): the sound is saved with its drones as the last scene or Preset set
+         * them, not as a combo left them (Evan's FM-1, 2026-11-27: the autosave stored drone I out by hand, and it
+         * came back out after a restart). A scene stored meanwhile keeps what's playing (scene_put, before) */
+        const int16_t ii = proj.par[P_II_OUT];
+        proj.par[P_II_OUT] = (int16_t)((ii & ~3) | ui.snd_out);
+        ok = project_save() == 0;
+        proj.par[P_II_OUT] = ii;
+    }
     if (ok)
         ui.dirty = 0;
     if (n == SAVE_AUTO) {                              /* the autosave: no banner */
@@ -1131,6 +1604,11 @@ static float scene_s(void)
     }
     return dr_time_s(P_SCENE_T, proj.par[P_SCENE_T]);
 }
+/* Bare's glide (SEL + its key): the sound there in BARE_MS, not the Scene time; its switches and engines fade over a
+ * third of that, as a scene's over a third of its own (0: a scene's glide, the Scene time) */
+#define BARE_MS 500u
+static float blend_fast;
+static float blend_s(void) { return blend_fast > 0.0f ? blend_fast : scene_s(); }
 
 #define VISIT_BACK NSCENES                     /* the morph's target: ui.visit_back (a visit's way back, an undo) */
 /* UNDO (v0.3, SEL + SAVE): back to the sound before the last scene tap or blend, over the Scene time; again, forward.
@@ -1165,9 +1643,29 @@ static void scene_undo(void)
     ui.press = -1;
     ui.visit = -1;
     ui.morph = VISIT_BACK;
+    ui.morph_lin = 0;
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
+    blend_fast = 0.0f;
     say_c("UNDO", "AGAIN: REDO", K_GOLD);
+}
+
+/* the sound already is this scene, at rest: every value a scene's glide would move is the scene's (the same rules as
+ * sound_blend: not the room's settings, nor the pitches under Pitch lock, nor the Swell's on a MIDI clock) */
+static int scene_here(const int16_t *sc)
+{
+    int k;
+    if (!sc || ui.morph >= 0)
+        return 0;
+    for (k = 0; k < DR_NPARAMS; k++) {
+        if (scene_room(k) || (dr_ext_spb > 0.0f && (k == P_PULSE || k == P_PULSE_DIV)) ||
+            (proj.par[P_PLOCK] && (k == DR_GP(0, GP_PITCH) || k == DR_GP(1, GP_PITCH) || k == P_PLINK_OFF ||
+                                   k == P_GL_0 + DR_G_SHIFT)))
+            continue;
+        if (proj.par[k] != sc[k])
+            return 0;
+    }
+    return 1;
 }
 
 static void scene_recall(int n, int keep)              /* a white key: morph there over the Scene time; keep: the
@@ -1181,19 +1679,61 @@ static void scene_recall(int n, int keep)              /* a white key: morph the
         say(t, "EMPTY: [SAVE]+KEY");
         return;
     }
+    if (scene_here(sc)) {                      /* there already (Evan, 2026-11-26: a tap on the scene you're on ran the
+                                                * header's glide, going nowhere, and Undo lost the sound before): no
+                                                * glide, Undo kept; its key's three quick flashes answer the tap */
+        ui.scene_at = (int8_t)n;
+        ui.flash_t = plat_ms();
+        return;
+    }
     if (keep)
         undo_keep();
+    if (proj.par[P_PLOCK])
+        tip(TIP_PLOCK);                        /* the first scene tapped: the lock keeps the pitch, say so once */
     for (k = 0; k < DR_NPARAMS; k++) {
         ui.morph_from[k] = proj.par[k];
         ui.morph_to[k] = sc[k];
     }
     hands_clear();                             /* a new switch: it moves everything again */
     ui.morph = (int8_t)n;
+    ui.morph_lin = 0;
     ui.scene_at = (int8_t)n;
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
+    blend_fast = 0.0f;
     /* (no banner: the header says where it's going, "→ P3 EERIE"; Evan, 2026-11-07) */
     loop_note(LP_SCENE, proj.bank << 4 | n, 0);
+}
+
+/* BARE AT ONCE (SEL + P16's key; Evan, 2026-11-30): the bare sound in half a second, not over the Scene time, for a
+ * player building from nothing ("just want a way for people to have control"): the effects' mixes and the Strings go
+ * down with it (their tails fade out with them), and the gestures, the motion loop stops; Pitch lock still keeps the pitches; Undo
+ * brings the sound back. P16's key alone says the move */
+static float mtime_k(void);
+static int gl_par(int g);
+static void bare_now(void)
+{
+    int g;
+    if (ui.loop != L_IDLE) {                   /* the motion loop stopped where it is: it would move the sound away */
+        ui.loop = L_IDLE;
+        loop_bl_on = 0;
+    }
+    scene_recall(PRESET_LOCKED - NPLAY, 1);
+    if (ui.morph >= 0) {
+        ui.morph_ms = BARE_MS;
+        blend_fast = (float)BARE_MS * 0.001f;
+    }
+    for (g = 0; g < DR_NGEST; g++) {           /* a latched gesture let go at once and out with it, not over its own
+                                                * time (Wash ~4 s) */
+        if (proj.par[gl_par(g)]) {
+            param_set(gl_par(g), 0);
+            hands_on(gl_par(g));               /* (the glide leaves it there) */
+        }
+        if (ui.g_amt[g] > 0.0f) {
+            ui.g_out[g] = ui.g_amt[g];
+            ui.g_out_s[g] = (float)BARE_MS * 0.001f / mtime_k();
+        }
+    }
 }
 
 /* the motion loop playing a scene it recorded: there over the Scene time, as the tap did (no banner, no undo; the
@@ -1210,9 +1750,11 @@ static void scene_play(int bank, int n)
     }
     hands_clear();
     ui.morph = (int8_t)n;
+    ui.morph_lin = 0;
     ui.scene_at = -1;
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
+    blend_fast = 0.0f;
 }
 
 /* a visit let go: morph back to the sound before it, over the Scene time */
@@ -1222,17 +1764,42 @@ static void scene_back(void)
     for (k = 0; k < DR_NPARAMS; k++)
         ui.morph_from[k] = proj.par[k];
     ui.morph = VISIT_BACK;
+    ui.morph_lin = 0;
     ui.scene_at = ui.visit_from;
     ui.morph_t0 = plat_ms();
-    ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);   /* (the header says "→ 1.5") */
+    ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
+    blend_fast = 0.0f;   /* (the header says "→ 1.5") */
 }
 
-/* the sound moved x of the way from one set of values to another: smooth values glide, steps flip half way;
- * the room's settings stay, and with Pitch lock on the pitches */
-
-static void sound_blend(const int16_t *from, const int16_t *to, float x)
+/* the sound moved x of the way from one set of values to another: smooth values glide, steps flip on the way;
+ * the room's settings stay, and with Pitch lock on the pitches.
+ * Each step flips at its own point from 20 % to 80 % of the way (Evan, 2026-11-22: "the whole scene transition is
+ * smooth except at the 50% point", every switch flipping at once; he picked staggering them: "the jolt in the middle
+ * is gone"): the steps in the parameters' order spread by the golden ratio, so the drones' and the effects' switches
+ * interleave */
+static uint8_t step_at[DR_NPARAMS], step_made;        /* where each step flips, x 1/255; worked out */
+static float scene_flip(int p)
 {
+    if (!step_made) {
+        int k, n = 0;
+        for (k = 0; k < DR_NPARAMS; k++)
+            if (scene_step(k) && k != P_PL_ENG_0 && k != P_PL_ENG_1 && k != P_NZ_SRC_0 && k != P_NZ_SRC_1) {
+                const float f = (float)n * 0.618034f - (float)(int)((float)n * 0.618034f);
+                step_at[k] = (uint8_t)(51.0f + f * 153.0f + 0.5f);   /* 0.2 .. 0.8 */
+                n++;
+            }
+        step_made = 1;
+    }
+    return step_at[p] ? (float)step_at[p] * (1.0f / 255.0f) : 0.5f;   /* 0: half way, the engines and the noise
+                                                                       * sources (they crossfade over the rest, the
+                                                                       * drones taking turns: sound_blend) */
+}
+
+static void sound_blend(const int16_t *from, const int16_t *to, float x, float xv)
+{                                                   /* x: the time's way (the switches flip on it); xv: the values' */
     int k;
+    dr_switch_fade(blend_s() * (1.0f / 3.0f));      /* its switches fade over a third of the glide at least, whatever the
+                                                     * Morph (Evan, 2026-11-26: at Morph 0 they snapped mid-glide) */
     for (k = 0; k < DR_NPARAMS; k++) {
         int v;
         if (scene_room(k) || hands_has(k))             /* the room's settings aren't a scene's; nor what a
@@ -1246,16 +1813,38 @@ static void sound_blend(const int16_t *from, const int16_t *to, float x)
             continue;                                  /* pitch lock: the drones keep their pitch (2026-10-17); Wander
                                                         * comes with the scene (Evan, 2026-11-08: a scene saved with
                                                         * Wander left it running through every scene after it) */
-        if (scene_step(k))
-            v = x >= 0.5f ? to[k] : from[k];
+        if (k < P_XMOD && k % GP_N == GP_INTERVAL && from[k] != to[k]) {
+            /* the partner's interval slides from one to the other in pitch (it stepped through every interval
+             * between them, heard as notes: Evan, 2026-11-26); the knob shows the nearer one */
+            v = xv >= 0.5f ? to[k] : from[k];
+            if (v != proj.par[k])
+                param_set(k, v);
+            dr_iv_blend(k / GP_N, from[k], to[k], x < 1.0f ? xv : -1.0f);
+            continue;
+        }
+        if (k == P_NZ_SRC_0 || k == P_NZ_SRC_1) {     /* a noise source flips where it's silent: at the start
+                                                        * from no noise, at the end to none (a quiet Preset's is
+                                                        * Filtered, a noisy one's often white-pink) */
+            const int g = k - P_NZ_SRC_0;
+            v = !from[DR_GP(g, GP_NOISE)] ? (x > 0.0f ? to[k] : from[k])
+              : !to[DR_GP(g, GP_NOISE)] ? (x >= 1.0f ? to[k] : from[k])
+              : x >= scene_flip(k) ? to[k] : from[k];
+        } else if (scene_step(k))
+            v = x >= scene_flip(k) ? to[k] : from[k];
         else
-            v = from[k] + (int)((float)(to[k] - from[k]) * x + (to[k] > from[k] ? 0.5f : -0.5f));
+            v = from[k] + (int)((float)(to[k] - from[k]) * xv + (to[k] > from[k] ? 0.5f : -0.5f));
+        if (k == P_II_OUT)                             /* the drones as this sound has them: PLAY's from stopped */
+            ui.snd_out = (uint8_t)(v & 3);
         if (v == proj.par[k])
             continue;
         if (k == DR_GP(0, GP_PITCH) || k == DR_GP(1, GP_PITCH))
             dr_slide(k / GP_N, 20);                    /* a frame's step of pitch, slid */
         else if (k == P_PLINK_OFF)
             dr_slide(1, 20);
+        else if (k == P_PL_ENG_0 || k == P_PL_ENG_1)   /* an engine flips half way: it crossfades over the rest */
+            dr_pl_fade(k - P_PL_ENG_0, (int)(blend_s() * 500.0f));
+        else if (k == P_NZ_SRC_0 || k == P_NZ_SRC_1)   /* a noise source the same */
+            dr_nz_fade(k - P_NZ_SRC_0, (int)(blend_s() * 500.0f));
         if (k == P_TUNING) {                           /* SEL's fine tuning: kept for its Tuning, back with it */
             const int back = v == tun_keep_t, was = proj.par[P_TUNING];
             int8_t off[3];
@@ -1283,7 +1872,11 @@ static void scene_morph(void)
     x = ui.morph_ms ? (float)(plat_ms() - ui.morph_t0) / (float)ui.morph_ms : 1.0f;
     if (x > 1.0f)
         x = 1.0f;
-    sound_blend(ui.morph_from, ui.morph == VISIT_BACK ? ui.visit_back : ui.morph_to, x);
+    /* EASED (Evan, 2026-11-26, from renders: straight, the values moved at one speed and stopped dead; eased, "I
+     * prefer the eased glide"): the values leave slowly, move fastest half way (1.5x) and settle into the scene; the
+     * switches keep their moments on the time (scene_flip), the pressure fader and the rest of a press stay straight */
+    sound_blend(ui.morph_from, ui.morph == VISIT_BACK ? ui.visit_back : ui.morph_to, x,
+                ui.morph_lin ? x : x * x * (3.0f - 2.0f * x));
     if (x >= 1.0f)
         ui.morph = -1;
 }
@@ -1306,6 +1899,7 @@ static void press_start(int n, const int16_t *sc)
 {
     int k;
     float x0 = 0.0f;
+    blend_fast = 0.0f;
     if (!(ui.morph == VISIT_BACK && ui.visit == -2 - n)) {  /* not already gliding back from this key: */
         for (k = 0; k < DR_NPARAMS; k++)                   /* where the blend starts from */
             ui.visit_back[k] = proj.par[k];
@@ -1382,7 +1976,7 @@ static void press_run(void)                            /* each frame, while a sc
         ui.press_ft = now;
         ui.press_x += fm_clampf(x - ui.press_x, -step, step);
     }
-    sound_blend(ui.visit_back, ui.press_to, ui.press_x);
+    sound_blend(ui.visit_back, ui.press_to, ui.press_x, ui.press_x);
     loop_note(LP_BLEND_X, (int)(ui.press_x * 1000.0f + 0.5f), 20);
     t[0] = 0;
     scene_name(t, proj.bank, ui.press);
@@ -1424,8 +2018,9 @@ static void press_end(void)                            /* the key let go */
     if (n < 0)
         return;
     if (!ui.press_done && now - ui.press_t0 < PR_TAP_MS) {
-        /* a tap (however far a crossfade had begun): there, over the Scene time */
-        press_undo();
+        /* a tap (however far a crossfade had begun): there, over the Scene time (there already: Undo kept) */
+        if (!scene_here(scene_get(proj.bank, n)))
+            press_undo();
         scene_recall(n, 0);
         tip(TIP_BLEND);
         return;
@@ -1434,8 +2029,10 @@ static void press_end(void)                            /* the key let go */
     for (k = 0; k < DR_NPARAMS; k++)
         ui.morph_from[k] = proj.par[k];
     ui.morph_t0 = now;                                 /* the rest of the way, at the same speed (a Scene time
-                                                        * the whole way) */
+                                                        * the whole way), straight on as the finger moved it */
+    ui.morph_lin = 1;
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f * (ui.press_done ? 1.0f - ui.press_x : ui.press_x));
+    blend_fast = 0.0f;
     if (ui.press_done) {                               /* taken: the rest of the way, and it's the scene now */
         for (k = 0; k < DR_NPARAMS; k++)
             ui.morph_to[k] = ui.press_to[k];
@@ -1472,7 +2069,7 @@ static void button(int b)                              /* the other buttons, on 
     }
 }
 
-/* MIDI in (USB and the TRS jack): a note on channel 1 tunes drone I to it, on channel 2 drone II */
+/* MIDI in (USB and the TRS jack): notes tune the drones (midi_note: GLO's MIDI page) */
 /* MIDI CLOCK IN (v0.3, step 3; a test build first, OM_CLOCK_TEST: the tempo and jitter on screen). 24 pulses a beat,
  * each stamped as it came in (us; the inputs are read between renders, so a pulse can wait one out). Over the last
  * two beats (48 pulses) a straight line through their times: its slope the tempo, how far each pulse sits off it the
@@ -1624,6 +2221,33 @@ static void clk_show(void)                             /* the test build: the cl
 }
 #endif
 
+/* MIDI IN's NOTES (GLO's MIDI page; Evan, 2026-11-25): a note tunes a drone, it never starts or stops one (PLAY and the
+ * drones' outs do), and the drone stays on it: nothing is held (Evan: "they are just latching the note"). Split, a new
+ * FM-1's: one channel, keys under the split note drone I, from it up drone II (one keyboard, no zones to set up).
+ * Multi: drone I's channel and the next, one each (as always before, on 1-2). Drone II with Partner's link on: its note
+ * sets the interval, as it follows drone I */
+static void midi_tune(int g, int n)
+{
+    const int c = n * 100;
+    if (g == 1 && proj.par[P_PLINK])
+        param_set(P_PLINK_OFF, c - proj.par[DR_GP(0, GP_PITCH)]);
+    else
+        param_set(DR_GP(g, GP_PITCH), c);
+}
+static void midi_note(uint32_t st, uint32_t n, uint32_t v)
+{
+    const uint32_t ch = st & 0x0Fu, c0 = (uint32_t)(proj.par[P_MIDI_CH] - 1);
+    if ((st & 0xF0u) != 0x90u || !v)
+        return;
+    if (proj.par[P_MIDI_MODE] == DR_MIDI_MULTI) {
+        const uint32_t c1 = c0 < 15u ? c0 : 14u;   /* 16 can't start a pair: 15-16 */
+        if (ch - c1 < 2u)
+            midi_tune((int)(ch - c1), (int)n);
+    } else if (ch == c0) {
+        midi_tune((int)n >= proj.par[P_MIDI_SPLIT], (int)n);
+    }
+}
+
 static void midi_in(void)
 {
     uint32_t pkt, us;
@@ -1653,13 +2277,8 @@ static void midi_in(void)
 #endif
             continue;
         }
-        if ((st == 0x90u || st == 0x91u) && v) {
-            int g = (int)(st & 1u), c = (int)n * 100;
-            if (g == 1 && proj.par[P_PLINK])
-                param_set(P_PLINK_OFF, c - proj.par[DR_GP(0, GP_PITCH)]);
-            else
-                param_set(DR_GP(g, GP_PITCH), c);
-        }
+        if (proj.par[P_MIDI_MODE] != DR_MIDI_OFF)
+            midi_note(st, n, v);
     }
 }
 
@@ -1668,7 +2287,8 @@ static void midi_in(void)
  * time stands in: held, a gesture comes in (over its own time x Gesture time), its parts in order; let go, it goes
  * over as long as it was held (x Gesture time, turned live: Evan, 2026-10-18). A tap (under GEST_TAP_MS: a press
  * needn't be quick) latches it on, all the way;
- * tapping a latched one lets it go (over its own time); SEL held as you let go keeps it where it is. No depth or
+ * tapping a latched one lets it go (over its own time); SEL held as you let go keeps it where it is; SELECT turned
+ * while it's held latches it where it's turned to (0.4, gesture_knob). No depth or
  * time of its own to set (Evan, 2026-10-18: how you play it sets them); Shift's move is on Moves. Latched
  * levels are values (P_GL_*): scenes keep them. v0.3: four more on keys 9-12 (G4-C5: Tick, Chord, Snarl, Stutter,
  * each the partner of the top key four to its right), which sense pressure: held, one goes toward how hard the key is
@@ -1690,6 +2310,7 @@ static void gesture_down(int g)
     ui.g_t0[g] = plat_ms();
     tip(TIP_GEST);
     ui.g_out_s[g] = 0.0f;
+    ui.g_knob &= (uint8_t)~(1u << g);
 }
 static void gesture_up(int g)
 {
@@ -1709,7 +2330,7 @@ static void gesture_up(int g)
     if (held < GEST_TAP_MS) {                          /* a tap: latched, at full */
         param_set(gl_par(g), 100);
         loop_note(gl_par(g), 100, 0);
-        hands_on(gl_par(g));                   /* the header says "latched" */
+        hands_on(gl_par(g));                   /* its key stays lit (the header shows it only while it moves) */
     } else if (ui.btn >> B_SEL & 1u) {                 /* SEL held: latched where it is */
         int v = (int)(ui.g_amt[g] * 100.0f + 0.999f);   /* rounded up: a hair less would read as letting go
                                                           * (QA 2026-10-20: Shift's chord swapped, Weight jumped) */
@@ -1728,26 +2349,79 @@ static float mtime_k(void)
     float m = (float)proj.mtime;
     return m > 50.0f ? 1.0f + (m - 50.0f) * 0.22f : fm_exp2f((m - 50.0f) * 0.04f);
 }
-static void mtime_turn(int32_t e)                      /* PRESETS: Gesture time, shown as Weight's time in (the
-                                                        * others scale with it): right is faster (Evan, 2026-10-24) */
+static void mtime_turn(int32_t e)                      /* PRESETS: Gesture time, shown as its factor (0.4: the
+                                                        * gestures' times differ and a let-go follows the hold, so
+                                                        * no one number of seconds is true; was Weight's time in,
+                                                        * "33 s" read as Shift's fall: Evan, 2026-11-20, ledger 106):
+                                                        * right is faster (Evan, 2026-10-24) */
 {
     int v = (int)proj.mtime - (int)e;
-    float t;
+    float k;
     char *q;
     proj.mtime = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
     mark_dirty();
-    t = fm_exp2f((float)DR_GEST_TIME[DR_G_WEIGHT] * 0.0490689f) * mtime_k();
+    k = mtime_k();
     scopy(ui.glab[0], "GESTURE TIME");
     q = ui.glab[1];
-    if (t < 9.95f)
-        q = dec1(t, q);
-    else
-        itoa_u((uint32_t)(t + 0.5f), q);
-    while (*q)
-        q++;
-    scopy(q, " s");
+    if (proj.mtime == MTIME_DEF)
+        scopy(q, "as set");
+    else {                                             /* "12x slower", "1.2x slower", "4x faster" */
+        float f = k > 1.0f ? k : 1.0f / k;
+        int c = (int)(f * 100.0f + 0.5f), dp = f < 1.995f ? 2 : f < 9.95f ? 1 : 0;   /* in hundredths; its places */
+        if (dp == 1)
+            c = (c + 5) / 10 * 10;
+        else if (dp == 0)
+            c = (c + 50) / 100 * 100;
+        itoa_u((uint32_t)(c / 100), q);
+        while (*q)
+            q++;
+        if (c % 100) {                                 /* no ".0": "4x", "1.5x", "1.03x" */
+            *q++ = '.';
+            *q++ = (char)('0' + c / 10 % 10);
+            if (c % 10)
+                *q++ = (char)('0' + c % 10);
+        }
+        scopy(q, k > 1.0f ? "x slower" : "x faster");
+    }
     ui.glab_until = plat_ms() + 1500u;
     ui.act_t = plat_ms();
+}
+/* SELECT while a gesture key is held (0.4, a player's request, #124; Evan 2026-11-25): where it goes, a percent a
+ * detent (faster when spun), latched at once, as a tap latches it at full: it gets there at its own time x Gesture
+ * time, so a slow one needn't be held all that while ("quickly latch at 50% without holding their finger there");
+ * let go, it goes on; tap the key to let it go, as any latched one. The key pressed last of those held; a pressure
+ * key's pressure no longer counts in that hold. The readout says where it's going, the header where it is */
+static int gesture_knob(int32_t e)
+{
+    int g, best = -1, v;
+    for (g = 0; g < DR_NGEST; g++)
+        if ((ui.g_held >> g & 1u) && (best < 0 || (int32_t)(ui.g_t0[g] - ui.g_t0[best]) > 0))
+            best = g;
+    if (best < 0)
+        return 0;
+    g = best;
+    v = ui.g_knob >> g & 1u ? proj.par[gl_par(g)]      /* from where the knob put it, else from where it is */
+                            : (int)(ui.g_amt[g] * 100.0f + 0.5f);
+    v += (int)accel(EN_SELECT, e, 100);
+    v = v < 0 ? 0 : v > 100 ? 100 : v;
+    param_set(gl_par(g), v);
+    loop_note(gl_par(g), v, 0);
+    hands_on(gl_par(g));
+    ui.g_rel |= (uint8_t)(1u << g);                    /* the hold no longer drives it; let go: it stays */
+    ui.g_knob |= (uint8_t)(1u << g);
+    ui.g_out_s[g] = 0.0f;
+    ui.g_mv_t[g] = plat_ms();
+    {
+        char *q = ui.glab[1];
+        scopy(ui.glab[0], GESTURE[g]);
+        itoa_u((uint32_t)v, q);
+        while (*q)
+            q++;
+        scopy(q, "%");
+    }
+    ui.glab_until = plat_ms() + 1500u;
+    ui.act_t = plat_ms();
+    return 1;
 }
 static void gesture_run(void)                          /* each frame: each gesture toward where it's going */
 {
@@ -1771,7 +2445,11 @@ static void gesture_run(void)                          /* each frame: each gestu
                        ? (float)dt * 0.001f * ui.g_out[g] / (ui.g_out_s[g] * k)   /* let go: as long as it was held */
                        : (float)dt * 0.001f / (fm_exp2f((float)DR_GEST_TIME[g] * 0.0490689f) * k);
         int16_t q;
+        if (*a != to)
+            ui.g_mv_t[g] = now;                        /* moving: the header shows it */
         *a = *a < to ? fm_minf(*a + step, to) : fm_maxf(*a - step, to);
+        if (*a == to)
+            ui.g_knob &= (uint8_t)~(1u << g);          /* there: SELECT goes on from where it is */
         if (*a <= to)
             ui.g_out_s[g] = 0.0f;                      /* out (or on its way in again): its own time from here */
         q = (int16_t)(*a * 1000.0f + 0.5f);
@@ -1868,8 +2546,6 @@ static void input(void)
     ui.btn = btn;
     if ((ch & btn) >> B_SEL & 1u) {
         int g;
-        ui.sel_t = plat_ms();
-        ui.sel_turned = 0;
         for (g = 0; g < DR_NGEST; g++)                 /* SEL tapped while a gesture is held: latched where it is */
             if ((ui.g_held >> g & 1u) && !(ui.g_rel >> g & 1u) && plat_ms() - ui.g_t0[g] >= GEST_TAP_MS) {
                 int v = (int)(ui.g_amt[g] * 100.0f + 0.999f);   /* rounded up, as a SEL let-go's */
@@ -1877,7 +2553,7 @@ static void input(void)
                 loop_note(gl_par(g), v < 1 ? 1 : v, 0);
                 hands_on(gl_par(g));
                 ui.g_rel |= (uint8_t)(1u << g);        /* its let-go does nothing more */
-                ui.btn_used |= 1u << B_SEL;            /* the header says "latched" */
+                ui.btn_used |= 1u << B_SEL;            /* its key stays lit */
             }
         if (ui.press >= 0 && !ui.press_done && plat_ms() - ui.press_t0 >= PR_WAIT_MS) {   /* ... a scene key: the
                                                         * blend kept there; its let-go does nothing more */
@@ -1885,8 +2561,6 @@ static void input(void)
             press_keep(ui.press);
         }
     }
-    if (!(btn >> B_SEL & 1u))
-        ui.km_key = -1;
     {   /* THE HEADPHONE JACK: the Speaker low cut only while the speaker plays (Evan, 2026-10-20); a plug settled
          * for 150 ms (its contacts bounce) */
         int ph = plat_headphones();
@@ -1907,6 +2581,8 @@ static void input(void)
             else
                 page_up((int)i);
         } else if (btn & m) {
+            const int sel = i == B_PLAY && (btn >> B_SEL & 1u), home = i == B_PLAY && !sel && (btn >> B_HOME & 1u);
+            static uint8_t seeded;
             ui.btn_used &= ~m;
             if (i == B_OCTDN || i == B_OCTUP) {        /* the LFO waves, on the press; SEL + OCT: back one */
                 int back = (int)(btn >> B_SEL & 1u);
@@ -1915,26 +2591,49 @@ static void input(void)
                     ui.btn_used |= 1u << B_SEL;
                 wave_step(i == B_OCTUP, back ? -1 : 1);
             }
-            if (i == B_PLAY && (btn >> B_SEL & 1u)) {  /* SEL + PLAY: drone II alone, out / in */
+            if (i == B_PLAY && !seeded) {              /* the random ones from when the hand first pressed PLAY: a
+                                                        * new wander each time it's switched on */
+                seeded = 1;
+                dr_seed(plat_ms());
+            }
+            if (sel)
                 ui.btn_used |= 1u << B_SEL;
+            if (home)
+                ui.hold_turned = 1;                    /* HOME's hold was a peek: let go, back on the page it came
+                                                        * from */
+            if ((sel || home) && !ui.playing) {        /* STOPPED: HOME + PLAY starts drone I alone, SEL + PLAY drone
+                                                        * II (row 131, Evan 2026-11-27) */
+                const int keep = proj.par[P_II_OUT] & ~3, now = home ? 1 : 2;   /* bit 0 drone II out, bit 1 I */
+                param_set(P_II_OUT, keep | now);
+                say_c(home ? "DRONE I" : "DRONE II", "ALONE", K_DRONE[sel]);
+                ui.playing = 1;
+                dr_play(1);
+            } else if (sel) {                          /* SEL + PLAY, playing: drone II out / in */
                 param_set(P_II_OUT, proj.par[P_II_OUT] ^ 1);   /* a sound's: scenes keep it */
                 say_c("DRONE II", DR_OUT(proj.par[P_II_OUT], 1) ? "OUT" : "IN", K_DRONE[1]);
-            } else if (i == B_PLAY && (btn >> B_HOME & 1u)) {   /* HOME + PLAY (0.3.1, Evan): drone I alone, out /
-                                                        * in, beside drone II's SEL + PLAY; HOME's hold was a peek:
-                                                        * let go, back on the page it came from */
-                ui.hold_turned = 1;
+            } else if (home) {                         /* HOME + PLAY (0.3.1, Evan), playing: drone I out / in, beside
+                                                        * drone II's SEL + PLAY */
                 param_set(P_II_OUT, proj.par[P_II_OUT] ^ 2);
                 say_c("DRONE I", DR_OUT(proj.par[P_II_OUT], 0) ? "OUT" : "IN", K_DRONE[0]);
             } else if (i == B_PLAY) {                  /* PLAY on the press */
-                static uint8_t seeded;
-                if (!seeded) {                         /* the random ones from when the hand first pressed
-                                                        * PLAY: a new wander each time it's switched on */
-                    seeded = 1;
-                    dr_seed(plat_ms());
+                if (!ui.playing)                       /* from stopped: the drones as the sound has them (snd_out) */
+                    param_set(P_II_OUT, (proj.par[P_II_OUT] & ~3) | ui.snd_out);
+                if (DR_OUT(proj.par[P_II_OUT], 0) && DR_OUT(proj.par[P_II_OUT], 1)) {
+                    /* both drones out: PLAY brings them back in, and starts if stopped (Evan, 2026-11-23: it
+                     * stopped and started a silent sound, "fading out" drones already out every other press) */
+                    param_set(P_II_OUT, proj.par[P_II_OUT] & ~3);
+                    say("DRONES", "IN");
+                    if (!ui.playing) {
+                        ui.playing = 1;
+                        dr_play(1);
+                    }
+                } else {
+                    ui.playing = (uint8_t)!ui.playing;
+                    dr_play(ui.playing);
                 }
-                ui.playing = (uint8_t)!ui.playing;
-                dr_play(ui.playing);
             }
+            if (sel || home)                           /* a scene on its way leaves the drones as the hand set them */
+                hands_on(P_II_OUT);
         } else if (!(ui.btn_used & m) && i != B_PLAY) {
             button((int)i);
         }
@@ -1943,10 +2642,10 @@ static void input(void)
     ui.keys = keys;
     for (i = 0; i < 11u; i++) {
         sw_t w = sw_layer()[i];
-        if (ui.btn >> B_SEL & 1u) {                   /* SEL held: a key touched names itself on the map, and
-                                                        * stays as it is (Evan, 2026-10-19) */
+        if (ui.btn >> B_SEL & 1u) {                   /* SEL held: a black key does nothing (the key map's naming
+                                                        * went with it in 0.4, Evan 2026-11-29: "drop both"; free
+                                                        * for a later job) */
             if ((ch & keys) >> BLACK_K[i] & 1u) {
-                ui.km_key = (int8_t)i;
                 ui.btn_used |= 1u << B_SEL;
                 ui.rst_done = 1;                       /* LFO reset: no lock from this hold either */
             }
@@ -1966,10 +2665,8 @@ static void input(void)
             hands_on(P_LFO_LOCK);
             param_set(P_LFO_LOCK, on);
             ui.scene_at = -1;
-            if (on && !proj.par[P_PULSE])              /* (shorter: "LOCKED (SWELL OFF)" ran off the screen) */
-                say_c("LFO LOCKED", "SWELL OFF", K_LFO);
-            else
-                say_c("LFO TO SWELL", on ? "LOCKED" : "FREE", K_LFO);
+            list_say(P_LFO_LOCK, on);                  /* in the popup, as the keys' settings (0.4; "swell off" in
+                                                        * it when locked to a Swell that's off) */
             ui.rst_done = 1;
         }
     }
@@ -1993,6 +2690,13 @@ static void input(void)
             if (btn >> B_SAVE & 1u) {
                 ui.btn_used |= 1u << B_SAVE;           /* SAVE let go: not a plain save */
                 scene_store((int)i);
+            } else if (proj.bank == BANK_PRESETS2 && (int)i == PRESET_LOCKED - NPLAY) {
+                if (btn >> B_SEL & 1u) {               /* SEL + Bare's key: there at once */
+                    ui.btn_used |= 1u << B_SEL;
+                    bare_now();
+                } else                                 /* alone: no glide or crossfade to it (Evan, 2026-11-30: "no one
+                                                        * is going to transition to it"), the move instead */
+                    say("P16 BARE", "[SEL]+KEY");
             } else if (plat_pressure(WHITE_K[i]) >= 0 && scene_has(proj.bank, (int)i)) {
                 press_start((int)i, scene_get(proj.bank, (int)i));   /* the pressure crossfade (v0.2) */
             } else {                                   /* no pressure here (the emulator): 0.1's timed visit */
@@ -2047,7 +2751,7 @@ static void input(void)
 #ifdef OM_CLOCK_TEST
     clk_show();
 #endif
-    if ((e = plat_enc(EN_SELECT)) != 0)              /* SELECT: the LFO rate */
+    if ((e = plat_enc(EN_SELECT)) != 0 && !gesture_knob(e))   /* SELECT: the LFO rate (a gesture held: its amount) */
         global_turn(EN_SELECT, dr_ext_spb > 0.0f ? P_LFO_DIV : P_LFO_RATE, dr_ext_spb > 0.0f ? "LFO CYCLE" : "LFO RATE", e);
     if ((e = plat_enc(EN_ALGO)) != 0)                /* ALGORITHM: the Movement, every LFO depth 0 .. 200 % */
         global_turn(EN_ALGO, P_MOVE, "MOVEMENT", e);
@@ -2058,7 +2762,7 @@ static void input(void)
             const int kp = knob_param((int)i);
             knob_turn((int)i, e);
             if (ui.btn >> B_SEL & 1u)
-                ui.btn_used |= 1u << B_SEL;            /* SEL + a knob: SEL used (no map after it) */
+                ui.btn_used |= 1u << B_SEL;            /* SEL + a knob: SEL used (no bank lights after it) */
             if (kp < 0 || !scene_room(kp))             /* the sound is no longer the scene's; a room setting (Fade, */
                 ui.scene_at = -1;                      /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review) */
             ui.morph = -1;                             /* a hand on a knob: the morph stops where it is */
@@ -2107,6 +2811,10 @@ static void text_c(int32_t cx, int32_t y, const felucca_font_t *f, const char *s
 static const char *card_name(int p)
 {
     const char *n = p == P_PLINK_OFF ? "Link ofs" : dr_param_info(p)->name;
+#if OM_PLAITS
+    if (pl_card_name(p))
+        return pl_card_name(p);
+#endif
     if (p == P_SHIFT_MOVE)
         return "Shift";
     if (p == P_SCENE_T)
@@ -2117,20 +2825,31 @@ static const char *card_name(int p)
     case P_CHAR: return "Char.";
     case P_FEEDBACK: return "Feedbk";
     case P_LFO_RMOD: return "Speed";           /* Speed mod */
-    case P_DLY_LFO_DEPTH: return "Delay";      /* Delay mod */
+    case P_DLY_LFO_DEPTH: return "Time";       /* Delay mod: the delay's time; FX LFO's names as the FX pages' (Evan,
+                                                * 2026-11-28: "they should match the parameters on the FX page") */
+    case P_FXL_REVMIX: return "Mix";           /* the effects LFO (0.4): the reverb's mix, */
+    case P_FXL_REVTONE: return "Damp";         /* its damp, */
+    case P_FXL_REPEATS: return "Repeat";       /* the delay's repeats */
     case P_LFO_RMOD_SRC: return "Source";      /* Mod by */
     case P_MORPH: return "Morph";
     case P_DLY_REPEATS: return "Repeat";
     case P_GLIDE: return "Glide";              /* Pitch glide */
     case P_PRESS_SENS: return "Press.";
+    case P_MIDI_CH: return "Chan.";            /* MIDI's Channel */
     case P_DLY_TYPE: return "Type";            /* the delay's (KNOB 4 with SEL), the reverb's (KNOB 3) */
     case P_REV_TYPE: return "Type";
     case P_DLY_ROUTE: return "Into rev";       /* what goes into the reverb */
     case P_SCENE_BARS: return "Scene";         /* the Scene time in bars (on a clock) */
     default: break;
     }
-    if (p < P_XMOD && p % GP_N == GP_OLFO_DEPTH)  /* LFO sends: named for what they move */
-        return proj.par[p - GP_OLFO_DEPTH + GP_OLFO_DEST] == DR_TO_XWAVE ? "X-Wave" : "Pitch";
+    if (p < P_XMOD && p % GP_N == GP_OLFO_DEPTH) {   /* LFO sends: named for what they move */
+        static char c[12];
+        if (proj.par[p - GP_OLFO_DEPTH + GP_OLFO_DEST] != DR_TO_XWAVE)
+            return "Pitch";
+        scopy(c, xw_dest(p / GP_N, 0));        /* "Wave", or on an engine "Osc" (its two knobs) */
+        c[0] = (char)(c[0] >= 'a' && c[0] <= 'z' ? c[0] - 32 : c[0]);
+        return c;
+    }
     if (p < P_XMOD && p % GP_N == GP_FLFO_DEPTH)
         return proj.par[p - GP_FLFO_DEPTH + GP_FLFO_DEST] == DR_TO_RESO ? "Reso" : "Cutoff";
     if (p < P_XMOD && p % GP_N == GP_MIX)
@@ -2198,6 +2917,11 @@ static float live_par(int g, int p, float now)
 }
 static float xw_now(int g) { return live_par(g, GP_WAVE, dr_xw[g]); }
 static float reso_now(int g) { return live_par(g, GP_RESO, dr_reso[g]); }
+static float nz_now(int p, float now)          /* a noise engine's Clock or Density as heard (the cutoff send moves them) */
+{
+    const float k = (float)proj.par[p];
+    return dr_fade > 0.0f && fm_fabsf(now - k) >= 0.5f ? now : k;
+}
 static float pw_of(int g) { return 0.5f - 0.45f * (float)gpar(g, GP_WIDTH) * 0.01f; }
 
 
@@ -2234,26 +2958,6 @@ static int32_t echo_shift(int ty, int k)
     return ty == 4 ? JIT[k & 7] : ty == 5 ? (int32_t)(k * k) / 3 : 0;
 }
 
-/* THE BLACK KEYS' MAP (SEL held 0.4 s, nothing else asking for the screen: a knob turning, a white key held): the
- * eleven keys drawn where they sit on the keyboard (3-2-3-2-1), lit as the panel's are, and only their groups
- * named. A key touched while SEL is held names itself and its setting, large, and doesn't switch (Evan, 2026-10-19:
- * the eleven names and settings at once were too crowded to read). The LFO pages' layer on those pages */
-#define KEYMAP_MS 400u
-#define KEYMAP_JOB_MS 1500u            /* ... on a page where a knob has a SEL job: a quick SEL + turn never meets the map
-                                        * (Evan, 2026-10-28); once a job is turned, not until SEL is let go */
-static int keymap_on(void)
-{
-    uint32_t white = 0, i, wait = page_jobs(ui.view) ? KEYMAP_JOB_MS : KEYMAP_MS;
-    for (i = 0; i < NWHITE; i++)
-        white |= 1u << WHITE_K[i];
-    if (page_jobs(ui.view) && ui.sel_turned && ui.km_key < 0)
-        return 0;
-    if ((ui.btn_used >> B_SEL & 1u) && ui.km_key < 0)
-        return 0;                                      /* SEL already used in this hold (SEL + PLAY, a bank, a knob):
-                                                        * no map until it's let go (Evan, 2026-11-08) */
-    return (ui.btn >> B_SEL & 1u) && (plat_ms() - ui.sel_t >= wait || ui.km_key >= 0) && !lit(0) && !lit(1) &&
-           !lit(2) && !lit(3) && !(ui.keys & white) && ui.press < 0;
-}
 static void sw_text(sw_t w, const char **name, const char **st)
 {
     static const char *const SUB[7] = {"", "-1 oct", "-2 oct", "1/3", "1/5", "-3 oct", "-4 oct"},
@@ -2272,10 +2976,10 @@ static void sw_text(sw_t w, const char **name, const char **st)
     case S_SYNC: *name = "Hard sync"; break;
     case S_XMOD: *name = "X-mod"; *st = proj.par[P_XMOD] == DR_XMOD_OUT ? "snarl" : proj.par[P_XMOD] == DR_XMOD_FM ? "pitch" : on ? "cutoff" : "off"; break;
     case S_OTAP: *name = "Osc LFO"; *st = TAP[(unsigned)p[GP_OLFO] & 3u]; break;
-    case S_ODEST: *name = "Osc to"; *st = on ? "X-Wave" : "Pitch"; break;
+    case S_ODEST: *name = "Osc to"; *st = on ? "Wave" : "Pitch"; break;
     case S_FDEST: *name = "Filt to"; *st = on ? "Reso" : "Cutoff"; break;
     case S_FTAP: *name = "Filt LFO"; *st = TAP[(unsigned)p[GP_FLFO] & 3u]; break;
-    case S_DTAP: *name = "Dly LFO"; *st = TAP[(unsigned)proj.par[P_DLY_LFO] & 3u]; break;
+    case S_DTAP: *name = "FX LFO"; *st = TAP[(unsigned)proj.par[P_DLY_LFO] & 3u]; break;
     default: *name = ""; *st = ""; break;
     }
 }
@@ -2286,6 +2990,8 @@ static uint8_t wave_lvl(float w) { return (uint8_t)(fm_clampf(0.5f + 0.5f * w, 0
 /* THE LIGHTS (Evan, 2026-11-07, after the lights review: ~/niagara-drift-notes/reviews/2026-11-07-lights.md). One
  * clock for every slow blink; a dim step for a first choice, visible beside dark (2 frames of 32); stopped, PLAY breathes and nothing else moves */
 #define LED_DIM 64
+#define LED_KDIM 90                                  /* the black keys' dim: 4 frames of 32 (64 was 2, a flicker since
+                                                      * the panel scan halved; Evan, 2026-11-24: brighter, steadier) */
 #define BLINK_MS 1200u
 static int blink(uint32_t on_ms) { return plat_ms() % BLINK_MS < on_ms; }
 static int lk_glide(uint32_t now, float *line, int *bank);   /* look.c: a scene on its way, as the header shows it */
@@ -2401,7 +3107,7 @@ static void leds(void)
         int v = sw_look(sw_layer()[i]);
         if (sw_layer()[i].s == S_LFORESET && (ui.keys >> BLACK_K[i] & 1u))
             v = 2;
-        k[BLACK_K[i]] = v == 1 ? LED_DIM : v == 2 || (v == 3 && blink(1000u)) ? 255 : 0;
+        k[BLACK_K[i]] = v == 1 ? LED_KDIM : v == 2 || (v == 3 && blink(1000u)) ? 255 : 0;
     }
     for (i = 0; i < NPLAY; i++)                      /* the scene keys: the bank's slots that hold a scene; the */
         if (scene_has(proj.bank, (int)i) &&            /* one the sound is, blinking slowly */
@@ -2426,11 +3132,13 @@ static void leds(void)
     for (i = 0; i < DR_NGEST; i++)                   /* the gestures: dark at rest, lit as far as each is heard,
                                                         * from 0 (Evan, 2026-11-17: the hand's, or the loop's if more,
                                                         * as the engine has it) */
-        k[gkey((int)i)] = (uint8_t)(255.0f * fm_clampf(fm_maxf(ui.g_amt[i], loop_gest((int)i)), 0.0f, 1.0f) + 0.5f);
-    if (keymap_on())                                   /* SEL held, the map on screen: the eight gesture keys are
-                                                        * the banks, the one playing lit (as the map draws them) */
-        for (i = 0; i < 8u; i++)
-            k[WHITE_K[NPLAY + i]] = proj.bank == KEY_BANK[i] ? 255 : LED_DIM;
+    {
+        int lv = (int)(255.0f * fm_clampf(fm_maxf(ui.g_amt[i], loop_gest((int)i)), 0.0f, 1.0f) + 0.5f);
+        if (proj.par[gl_par((int)i)] && lv < LED_KDIM)
+            lv = LED_KDIM;                     /* latched: never under the dim level (0.4: the header no longer says
+                                                * "latched", and 25 % lit at 64, the level that flickered, 30b2237) */
+        k[gkey((int)i)] = (uint8_t)lv;
+    }
     boxed_blink(b, k);
     plat_leds(b, k);
 }
@@ -2441,15 +3149,20 @@ static void leds(void)
  * flickering with each). And never more often than AUTOSAVE_EVERY, whatever happens, nor again soon after a fail */
 #define AUTOSAVE_QUIET 4000u
 #define AUTOSAVE_EVERY 30000u
-#define AUTOSAVE_TAIL 15000u                   /* the tails still heard this long after the last touch (a long reverb,
-                                                * a freeze): saved with the dip, rather than not at all */
+#define AUTOSAVE_TAIL 120000u                  /* the tails still heard this long after the drones went quiet: saved
+                                                * with the dip, rather than not at all (every tail ends once stopped:
+                                                * the reverb 40 s, the strings ~40 s, a freeze lets go with Fade; it
+                                                * was 15 s from the last touch, so after a long Fade the save cut into
+                                                * the strings' tail at once: Evan 2026-11-20, "wait for silence") */
 static void autosave(void)
 {
     uint32_t now = plat_ms();
+    if (ui.playing || dr_fade > 0.0f)
+        ui.quiet_t = now;
     if (!ui.dirty || ui.playing || dr_fade > 0.0f || ui.btn || ui.keys || now - ui.act_t < AUTOSAVE_QUIET ||
         now - ui.chg_t < AUTOSAVE_QUIET || ui.morph >= 0 || ui.press >= 0 ||
         (ui.saved_t && now - ui.saved_t < AUTOSAVE_EVERY) || plat_store_held() || ui.save_q != -2 ||
-        (dr_tail >= TAIL_HEARD && now - ui.act_t < AUTOSAVE_TAIL))   /* the tails fade out first (a save cut in
+        (dr_tail >= TAIL_HEARD && now - ui.quiet_t < AUTOSAVE_TAIL))   /* the tails fade out first (a save cut in
                                                                         * them popped, Evan 2026-11-07) */
         return;
     ui.saved_t = now;
@@ -2459,12 +3172,18 @@ static void autosave(void)
 void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
+    ui.snd_out = (uint8_t)(proj.par[P_II_OUT] & 3);    /* power-on: the drones as the sound's last scene or Preset
+                                                        * set them, as saved (Bare: drone I alone; Evan, 2026-12-01,
+                                                        * row 153); a combo's never sticks: saves keep snd_out, and an
+                                                        * older save's are cleared at its load (project_load) */
     ui.hold_btn = -1;
     ui.morph = -1;
     ui.visit = -1;
     ui.press = -1;
     ui.scene_at = -1;
-    ui.km_key = -1;
+    if (proj.snd_at && !proj.snd_chg && (proj.snd_at - 1u) >> 4 == proj.bank)
+        ui.scene_at = (int8_t)((proj.snd_at - 1u) & 15u);   /* power-on on a scene, unmoved: still that scene (the
+                                                          * header's "P5", "changed" at the first hand on it) */
     ui.jack = dr_phones = (uint8_t)plat_headphones();
     ui.save_q = -2;
     ui.splash_t0 = plat_ms();
@@ -2574,7 +3293,7 @@ static void draw_splash(uint32_t t0)
     }
 }
 
-#include "look.c"                             /* 0.3's new look: every page, the header, the key map */
+#include "look.c"                             /* 0.3's new look: every page, the header */
 
 /* ------------------------------------------------------ screen reader --- */
 /* The screen as text for a screen reader on the computer (announce.c, Charles Vestal's fm1-reader; issue #87): a page
@@ -2586,8 +3305,9 @@ static struct {
     uint32_t ctx;                              /* the page, hashed: a change is said */
     int16_t val[4];                            /* the four knobs' values said last */
     int16_t at;                                /* the sound (lk_at) said last */
-    int8_t gest, playing, km, morph;
-    uint8_t started, said, map;
+    int8_t gest, playing, morph;
+    uint32_t ls_t;                     /* the list popup last said (its ls_until): a press again says it again */
+    uint8_t started, said;
     uint32_t hint[3];                          /* each drone's key hints and the page's, hashed: a key press is said */
     char glab[2][16];
 } sp;
@@ -2742,7 +3462,9 @@ static void sp_value(const char *s)
 static const char *sp_name(int p, int second)
 {
     if (second)
-        return p == P_SUBW_0 || p == P_SUBW_1 ? "Sub wave" : p == P_DLY_TYPE ? "Delay type" : "Into reverb";
+        return p == P_SUBW_0 || p == P_SUBW_1 ? "Sub wave" : p == P_DLY_TYPE ? "Delay type" : p == P_DLY_ROUTE ? "Into reverb"
+             : p == P_NZ_SRC_0 || p == P_NZ_SRC_1 ? "Noise source" : p == P_NZ_OCT_0 || p == P_NZ_OCT_1 ? "Noise octave"
+             : p == P_NZ_LFO_0 || p == P_NZ_LFO_1 ? "Noise send" : sel_job_name(p);                /* (every other page's second job by its card's name: Engine, Hollow) */
     if (p < P_XMOD && (p % GP_N == GP_OLFO_DEPTH || p % GP_N == GP_FLFO_DEPTH))
         return card_name(p);                   /* LFO sends: named for what they move */
     switch (p) {
@@ -2753,6 +3475,9 @@ static const char *sp_name(int p, int second)
     case P_DLY_TIME: case P_DLY_NOTE: return "Delay time";
     case P_DLY_DRIVE: return "Delay drive";
     case P_PULSE_DIV: return "Rate";
+    case P_MIDI_MODE: return "MIDI notes";
+    case P_MIDI_CH: return proj.par[P_MIDI_MODE] == DR_MIDI_MULTI ? "MIDI channels" : "MIDI channel";
+    case P_MIDI_SPLIT: return "MIDI split at";
     default: return dr_param_info(p)->name;
     }
 }
@@ -2769,6 +3494,18 @@ static void sp_knob(int i)
     sp_cat(sp_name(p, second));
     sp_cat(" ");
     lk_text(p, proj.par[p], t);
+    if (p == P_MIDI_CH && proj.par[P_MIDI_MODE] == DR_MIDI_MULTI) {   /* "4-5": "4 and 5" */
+        char *d = t;
+        while (*d && *d != '-')
+            d++;
+        if (*d) {
+            *d = 0;
+            sp_value(t);
+            sp_cat(" and ");
+            sp_value(d + 1);
+            return;
+        }
+    }
     if (!second && lk_line2(p, proj.par[p], t, t2) && t2[0] && !sp_short) {
         sp_value(t);
         sp_cat(" ");
@@ -2778,7 +3515,7 @@ static void sp_knob(int i)
     }
 }
 
-/* a scene's name as said: "Preset 3 Vespers", "bank 3 key 5" (the screen's "P3", "3.5") */
+/* a scene's name as said: "Preset 3 Ethership", "bank 3 key 5" (the screen's "P3", "3.5") */
 static void sp_scene(int bank, int n)
 {
     char t[4];
@@ -2821,7 +3558,7 @@ static void sp_does_k(int k, int key)
         sp_cat(WAVES[v == DR_LFO_I ? DR_LFO_II : v == DR_LFO_II ? DR_LFO_BOTH : DR_LFO_I]);
         break;
     }
-    case S_ODEST: sp_cat(on ? " for pitch" : " for x-wave"); break;
+    case S_ODEST: sp_cat(on ? " for pitch" : " for wave"); break;
     case S_FDEST: sp_cat(on ? " for cutoff" : " for reso"); break;
     case S_XMOD: sp_cat(" for "); sp_cat(XM[(proj.par[P_XMOD] + 1) % (DR_XMOD_OUT + 1)]); break;
     case S_LFORESET: sp_cat(" restarts the LFO"); break;
@@ -2829,26 +3566,6 @@ static void sp_does_k(int k, int key)
     }
 }
 static void sp_does(int k) { sp_does_k(k, 1); }
-/* a black key's setting and its state now: "drone 1 filter, band-pass" (the key map) */
-static void sp_setting(int k)
-{
-    static const char *const MODE[3] = {"low-pass", "band-pass", "high-pass"};
-    const sw_t w = sw_layer()[k];
-    const char *name, *st;
-    sw_text(w, &name, &st);
-    if (w.s == S_PARTNER || w.s == S_SUBOCT || w.s == S_HP || w.s == S_OTAP || w.s == S_ODEST || w.s == S_FTAP ||
-        w.s == S_FDEST)
-        sp_cat(w.g ? "drone 2 " : "drone 1 ");
-    sp_cat(name);
-    sp_cat(", ");
-    if (w.s == S_HP)
-        sp_cat(MODE[(unsigned)proj.par[DR_GP(w.g, GP_MODE)] < 3u ? proj.par[DR_GP(w.g, GP_MODE)] : 0]);
-    else if (w.s == S_SUBOCT)
-        sp_cat(SP_SUB[(unsigned)proj.par[DR_GP(w.g, GP_SUBOCT)] < 7u ? proj.par[DR_GP(w.g, GP_SUBOCT)] : 1]);
-    else
-        sp_value(st);
-}
-
 /* a page's key hints, as its picture draws them beside each drone (g 0, 1) or for the page (g 2): "LP filter, key
  * A#3" (Evan, 2026-11-10: in the page, after the knobs). Returns 0 when the page has none there */
 static int sp_hints(int g)
@@ -2869,12 +3586,16 @@ static int sp_hints(int g)
         sp_does(g ? 5 : 0);
     } else if (g < G && v == V_LFO) {
         int d;
-        for (d = 0; d < 2; d++) {              /* "pitch from LFO I, F#3 changes it to LFO II, G#3 switches it to x-wave" */
+        for (d = 0; d < 2; d++) {              /* "pitch from LFO I, F#3 changes it to LFO II, G#3 switches it to wave" */
             const int route = gpar(g, d ? GP_FLFO : GP_OLFO);
             if (d)
                 sp_cat("; ");
             sp_cat(d ? (gpar(g, GP_FLFO_DEST) == DR_TO_RESO ? "reso" : "cutoff")
-                     : (gpar(g, GP_OLFO_DEST) == DR_TO_XWAVE ? "x-wave" : "pitch"));
+                     : (gpar(g, GP_OLFO_DEST) != DR_TO_XWAVE ? "pitch"
+#if OM_PLAITS
+                        : pl_shown(g) != PL_OURS ? "oscillator"   /* (the screen's "osc", said whole) */
+#endif
+                        : xw_dest(g, 0)));
             sp_cat(route == DR_LFO_BOTH ? " from LFO I+II, " : route == DR_LFO_II ? " from LFO II, " : route ? " from LFO I, "
                                                                                                         : ", no LFO, ");
             sp_does(g * 5 + (d ? 2 : 0));
@@ -2906,8 +3627,11 @@ static void sp_screen(int all)
     sp_cat(" page");
     for (i = 0; i < 4; i++) {
         const knob_t k = VIEW_KNOB[ui.view][i];
-        if (knob_param(i) < 0)
+        if (knob_param(i) < 0) {
+            if (ui.view == V_NOISE2 && !(i & 1))   /* Noise setup on white-pink: as the screen says it */
+                sp_cat(k.g ? ". Drone 2: white-pink, no setup" : ". Drone 1: white-pink, no setup");
             continue;
+        }
         if (k.g < G && (i == 0 || VIEW_KNOB[ui.view][i - 1].g != k.g))
             sp_cat(k.g ? ". Drone 2: " : ". Drone 1: ");
         else
@@ -2940,14 +3664,14 @@ static void sp_screen(int all)
         return;
     sp_cat(ui.playing ? " Playing" : " Stopped");
     lk_sound_at();
-    if (lk_at >= 0) {
+    if (ui.morph >= 0 && ui.morph < NPLAY) {   /* on its way, as the header says ("→ P2 EMBERS"), wherever it's from */
+        sp_cat(", on its way to ");
+        sp_scene(proj.bank, ui.morph);
+    } else if (lk_at >= 0) {
         sp_cat(", ");
         sp_scene(lk_at >> 4, lk_at & 15);
         if (lk_chg)
             sp_cat(", changed");
-    } else if (ui.morph >= 0 && ui.morph < NPLAY) {
-        sp_cat(", on its way to ");
-        sp_scene(proj.bank, ui.morph);
     }
     sp_cat(".");
     if (proj.par[P_PULSE])
@@ -3135,24 +3859,6 @@ static void speak(void)
         sp_snap();
         return;
     }
-    if (keymap_on() != sp.map || (sp.map && ui.km_key != sp.km)) {   /* SEL held: the key map, a key touched */
-        sp.map = (uint8_t)keymap_on();
-        sp.km = ui.km_key;
-        if (sp.map) {
-            sp_start();
-            if (ui.km_key < 0)
-                sp_cat("Keys, SEL held: touch a black key to hear what it does");
-            else {                                    /* "A#3: drone 1 filter, band-pass. A#3 steps it to high-pass" */
-                sp_value(LK_BKEY[ui.km_key]);
-                sp_cat(": ");
-                sp_setting(ui.km_key);
-                sp_cat(". Press");
-                sp_does_k(ui.km_key, 0);     /* " for high-pass" (its key not again) */
-            }
-            ann_later(sp_buf, ANN_NOW, 120u, now);
-        }
-        return;
-    }
     if (ui.playing != (uint8_t)sp.playing) {
         sp.playing = (int8_t)ui.playing;
         ann_say(ui.playing ? "Play" : "Stop", 0, ANN_NOW);
@@ -3194,12 +3900,43 @@ static void speak(void)
         ann_later(sp_buf, ANN_NOW, 120u, now);
         return;
     }
-    if (ui.glab[0][0] && now < ui.glab_until && memcmp(sp.glab, ui.glab, sizeof sp.glab)) {   /* the top bar's readout */
+    if (ui.glab[0][0] && now < ui.glab_until &&
+        (memcmp(sp.glab, ui.glab, sizeof sp.glab) || (ui.ls_p && ui.ls_until != sp.ls_t))) {   /* the top bar's readout
+                                                * (a key's popup again, the same words: said again, 0.4's first press) */
         memcpy(sp.glab, ui.glab, sizeof sp.glab);
+        sp.ls_t = ui.ls_until;
         sp_start();
         sp_cat(ui.glab[0]);
         sp_cat(" ");
-        sp_cat(ui.glab[1]);
+        {                                      /* Gesture time's "12x slower": "12 times slower" */
+            const char *x = ui.glab[1];
+            char t[24];
+            int i = 0;
+            for (; *x && i < 22; x++)
+                if (*x == 'x' && x[1] == ' ' && x > ui.glab[1] && x[-1] >= '0' && x[-1] <= '9') {
+                    t[i] = 0;
+                    sp_cat(t);
+                    sp_cat(" times");
+                    i = 0;
+                } else
+                    t[i++] = *x;
+            t[i] = 0;
+            sp_cat(t);
+        }
+        if (ui.ls_p && ui.ls_n1) {             /* a key's popup: why it isn't heard ("osc mix 0, EDIT x2") */
+            const char *n;
+            for (n = ui.ls_n1; n; n = n == ui.ls_n1 ? ui.ls_n2 : 0) {
+                char t[24];
+                int i = 0;
+                const char *x;
+                for (x = n; *x && i < 22; x++)
+                    if (*x != '[' && *x != ']')
+                        t[i++] = *x;
+                t[i] = 0;
+                sp_cat(", ");
+                sp_cat(t);
+            }
+        }
         ann_later(sp_buf, ANN_NOW, 120u, now);
         return;
     }
@@ -3310,6 +4047,10 @@ void ui_frame(void)
     gesture_run();
     tips_run();
     scene_morph();
+#if OM_PLAITS
+    pl_commit();
+#endif
+    list_commit(0);
     autosave();
     if (!ui.splash_done) {
         uint32_t t = plat_ms() - ui.splash_t0;

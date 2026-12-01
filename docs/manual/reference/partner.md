@@ -25,7 +25,7 @@ A second oscillator for each drone, and how the drones' pitches move: Shift, gli
 
 | Knob | What it does |
 |---|---|
-| **Interval** | From an octave below to an octave and a fifth above, each tempered or **just** (a pure ratio that doesn't beat) |
+| **Interval** | From an octave below to an octave and a fifth above, each tempered or **just** (a pure ratio that doesn't beat). A list: it shows as you turn, the sound takes it once your hand rests, and it stops at both ends |
 | **Detune** | Up to 30 cents, so the two beat |
 
 ### On and off
@@ -47,14 +47,16 @@ A black key switches each partner: [[F#3]] for drone I, [[F#4]] for drone II.
 | **Shift's move** | Where the Shift gesture ([[E5]]) takes the drones: a fifth down to a fifth up |
 | **Pitch glide** (on screen Glide) | How long a drone takes to reach a new pitch: up to 10 s |
 | **Wander** | A slow random melody for drone II on the Scale. The knob is how often; 0 is off |
-| **Scale** | For Wander and the Chord gesture: minor pentatonic, major pentatonic, fifths and octaves, whole tone, Dorian, or just |
+| **Scale** | For Wander and the Chord gesture: fifths and octaves, minor pentatonic, major pentatonic, whole tone, Dorian, or just |
 
 ## Good to know
 
 ### Partner
 
 - **Just intervals** don't beat; Detune adds beating on purpose. On the other Tunings, intervals take the Tuning's
-  own, named in its terms ("+11\19", "+3/2"); see [Intervals on a Tuning](setup.md#intervals-on-a-tuning).
+  own, named in its terms ("+11\19", "+3/2"); see [Intervals on a Tuning](setup.md#intervals-on-a-tuning). There a
+  tempered interval and its just one are the same note, so the knob skips the just ones: each click is another
+  interval.
 - **A partner off:** Detune goes gray ("needs [F#3]") and the key blinks while you turn it.
 
 ### Pitch moves

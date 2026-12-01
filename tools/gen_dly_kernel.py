@@ -36,7 +36,7 @@ with open(out, "w") as fh:
              " * (Kaiser, beta %g, cut at %g of the half rate's Nyquist), %d phases and the next sample's first */\n" %
              (TAPS, BETA, CUT, PH))
     fh.write("#define DLY_TAPS %d\n#define DLY_PH %d\n" % (TAPS, PH))
-    fh.write("static const float dly_k[DLY_PH + 1][DLY_TAPS] = {\n")
+    fh.write("static const float dly_k[DLY_PH + 1][DLY_TAPS] DR_RAM_DATA = {   /* in RAM: read every sample */\n")
     for r in rows:
         fh.write("    {" + ", ".join("%.9gf" % v for v in r) + "},\n")
     fh.write("};\n")

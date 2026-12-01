@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.4 (2026-12)
+
+Strings that ring in sympathy with the drones, six new voices for each drone, and noises tuned to them. An update from
+0.3 or 0.3.1 keeps your sound and scenes. Tested on an older FM-1.
+
+- **Strings:** eight strings tuned to a chord on drone I, ringing in sympathy with the drones, after Mutable
+  Instruments Rings, on FX's third page. They run on the FM-1's second core.
+- **Six engines:** each drone plays Wave or one of six engines from Mutable Instruments Plaits: Analog, Wavetable,
+  Additive, Formant, String machine and Swarm (SEL + KNOB 1 / 3 on Osc). The LFO on an engine moves its two knobs,
+  circling.
+- **The noise:** each drone picks its own: white-pink, or Plaits' Filtered and Particle, tuned to the drone. Two new
+  pages after ENV, Noise and Noise setup; each drone's noise has an LFO send of its own.
+- **FX LFO:** the LFO moves the delay's time and repeats and the reverb's mix and Damp; D#5 picks LFO I, II or both.
+- **Choices wait for your hand:** a knob or black key of several choices shows its list as you turn or tap, and the
+  sound takes the one you rest on. A black key's first press opens its list; the SEL-held key map is gone.
+- **One drone at a time:** stopped, HOME + PLAY starts drone I alone and SEL + PLAY drone II.
+- **Scenes:** a scene's switches fade over part of its change, the partners' intervals slide, and each change eases
+  in and out.
+- **Gestures:** turn SELECT while holding one to latch it at that amount; Gesture time shows its value.
+- **The filter LFO on the resonance** moves it where it rings, so every part of the sweep is heard.
+- **A reverb type changed while playing** comes in at about the same level.
+- **MIDI** has its own page (GLO's third): notes Off, Split or Multi, the channel, the split point, and Sync (moved
+  from Setup 1).
+- **Pages:** every button opens its first page; the LFO's go LFO sends, FX LFO, Mods. On every drone page SEL +
+  KNOB 1 / 3 picks the kind of sound (Osc's engine, Noise's source).
+- **The presets:** each gains one of 0.4's sounds, and four have new names: Vespers is Ethership, Piston Caravan,
+  Telegraph Enigma, Tape Thrum. SEL + P16's key brings Bare in at once. A new FM-1 starts on P1 Niagara.
+- **The site:** a printable cheat sheet for new players; Help's "Unbrick my FM-1" for an FM-1 that won't start; the
+  sound over the USB cable, for recording into a computer, phone or tablet.
+- **Fixed:** the newer FM-1s (the logo under the screen) showed washed-out colors or a blank screen; the reverb at Inf
+  distorted when fully wet, worst on Chorus hall and Shimmer; Wander played a note as soon as it was turned on; the
+  screen reader named where a scene's change came from instead of where it's going.
+
 ## 0.3.1 (2026-11)
 
 Heavy sounds play smoothly, drone I can sit out on its own, and the manual is in Japanese. An update from 0.3 keeps

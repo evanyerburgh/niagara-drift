@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # A recipe's render (tools/make_manual.py --renders): from P14, headphones, Pitch lock off, Scene time 0.
 # "# @" marks the listening times (tools/make_manual.py --times).
+plainstart   # a new FM-1 on the sound before 0.4 started on P1: the render as picked
 notips
 phones 1
 set 74 0
@@ -13,7 +14,7 @@ tap PLAY
 wait 3000
 expect view 0
 wav p-loop.wav
-# @ P14 Tape
+# @ P14 Thrum
 wait 1000
 # @ REC tapped: drone I's cutoff turned down and back up
 tap REC

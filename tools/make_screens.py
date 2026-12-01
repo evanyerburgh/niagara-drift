@@ -10,8 +10,8 @@ import os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUTTONS = [("play", ["play", "play2"]), ("tone", ["life", "tone"]), ("osc", ["osc", "source"]), ("seq", ["partner", "partner2"]),
-           ("lfo", ["lfo", "lfo2"]), ("swell", ["pulse"]), ("effects", ["fx", "fx-sel", "fx2"]), ("setup", ["setup", "setup2"]), ("keys", ["keymap"])]
+BUTTONS = [("play", ["play", "play2"]), ("tone", ["life", "tone", "noise2"]), ("osc", ["osc", "source"]), ("seq", ["partner", "partner2"]),
+           ("lfo", ["lfo", "lfo2", "lfo3"]), ("swell", ["pulse"]), ("effects", ["fx", "fx-sel", "fx2"]), ("strings", ["strings"]), ("setup", ["setup", "setup2", "midi"])]
 SCALE, GAP = 2, 16
 BG = (26, 4, 24)
 
@@ -50,7 +50,7 @@ def main():
         scene_keys(banks).save(dst, optimize=True)
         print("keys:", os.path.relpath(dst, ROOT))
     GROUPS = {0: [(0, 2, "Drone I", AMBER), (3, 4, "Both", LABEL), (5, 7, "Drone II", TEAL), (8, 10, "Both", LABEL)],
-              1: [(0, 3, "Drone I", AMBER), (4, 4, "Both", LABEL), (5, 8, "Drone II", TEAL), (9, 9, "Delay", LILAC),
+              1: [(0, 3, "Drone I", AMBER), (4, 4, "Both", LABEL), (5, 8, "Drone II", TEAL), (9, 9, "Effects", LILAC),
                   (10, 10, "Both", LABEL)]}
     for n, lfo in (("drones", 0), ("lfo", 1)):                # the black keys' two sets of jobs (the manual's Black keys)
         dst = os.path.join(ROOT, "docs", "img", "black-keys-%s.png" % n)
@@ -64,6 +64,9 @@ def main():
     for n, rows in KNOB_PAGES:                                 # each Reference page's knobs, its jobs under them
         dst = os.path.join(ROOT, "docs", "img", "knobs-%s.png" % n)
         page_knobs(rows).save(dst, optimize=True)
+        print("knobs:", os.path.relpath(dst, ROOT))
+        dst = os.path.join(ROOT, "docs", "img", "knobs-%s-tall.png" % n)   # a phone's
+        page_knobs_tall(rows).save(dst, optimize=True)
         print("knobs:", os.path.relpath(dst, ROOT))
     pm = panel(os.path.join(out, "play.png"))
     dst = os.path.join(ROOT, "docs", "img", "panel.png")
@@ -85,7 +88,7 @@ LEGEND, MUTED_KEY = (166, 166, 173), (85, 85, 91)
 KNOBS = [(105, 100, 24, "MASTER", "Volume", PALE), (215, 100, 24, "SELECT", "LFO rate", LILAC),
          (105, 210, 24, "PRESETS", "Gesture time", PALE), (215, 210, 24, "ALGORITHM", "Movement", LILAC)] + \
         [(610 + i * 104, 100, 22, "KNOB%d" % (i + 1), None, None) for i in range(4)]
-ROW1 = [("FX", "Space"), ("SEL", "Fine"), ("ENV", "Life"), ("LFO", "Sends"), ("EDIT", "Osc"), ("GLO", "Setup")]
+ROW1 = [("FX", "Space"), ("SEL", "Fine"), ("ENV", "Noise"), ("LFO", "Sends"), ("EDIT", "Osc"), ("GLO", "Setup")]
 ROW2 = [("HOME", "Drones"), ("SAVE", "Store"), ("ARP", "Swell"), ("SEQ", "Partner"), ("PLAY", "On/off"), ("REC", "Loop")]
 BLACK_AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14]
 BLACK = [(["Partner"], AMBER), (["Sub"], AMBER), (["Filter"], AMBER), (["Pitch", "lock"], None), (["LFO", "reset"], None),
@@ -163,7 +166,7 @@ def panel(play_png):
         kx = left(i) + kw / 2
         text(kx, wy + wh - 14, str(i + 1) if i < 8 else ("Tick", "Chord", "Snarl", "Stutter", "Weight", "Shift", "Clean", "Wash")[i - 8], 14 if i < 8 else 12.5, INK)
         if i >= 8:                                             # SEL + each gesture key picks a bank (since #81)
-            text(kx, wy + 22, ("A", "B", "C", "D", "E", "F", "P1–8", "P9–16")[i - 8], 10.5, MUTED_KEY, "SemiBold")
+            text(kx, wy + 22, ("1", "2", "3", "4", "5", "6", "P1–8", "P9–16")[i - 8], 10.5, MUTED_KEY, "SemiBold")
     for k, a in enumerate(BLACK_AFTER):
         cx = x0 + 12 + (a + 1) * pitch
         words, col = BLACK[k]
@@ -182,13 +185,14 @@ def panel(play_png):
 # drone, [KNOB 1..4])]); a row per drone in amber and teal, a row for the whole sound pale
 KNOB_PAGES = [
     ("drones", [("Drones", 1, ["Level", "Cutoff", "Level", "Cutoff"]), ("Pitch", 1, ["Pitch", "Resonance", "Pitch", "Resonance"])]),
-    ("lfo", [("LFO sends", 1, ["Pitch", "Cutoff", "Pitch", "Cutoff"]), ("Mods", 0, ["Speed mod", "Source", "Delay mod", "Cross-mod"])]),
+    ("lfo", [("LFO sends", 1, ["Pitch", "Cutoff", "Pitch", "Cutoff"]), ("FX LFO", 0, ["Time", "Repeat", "Mix", "Damp"]), ("Mods", 0, ["Speed mod", "Source", "", "Cross-mod"])]),
     ("partner", [("Partner", 1, ["Interval", "Detune", "Interval", "Detune"]), ("Pitch moves", 0, ["Shift", "Glide", "II wander", "Scale"])]),
-    ("osc", [("Osc", 1, ["X-Wave", "Width", "X-Wave", "Width"]), ("Sub · Drive", 1, ["Osc/sub", "Drive", "Osc/sub", "Drive"])]),
-    ("life", [("Life", 0, ["Feedback", "Drift", "Character", "Age"]), ("Tone", 1, ["Noise", "Color", "Noise", "Color"])]),
-    ("setup", [("Setup 1", 0, ["Fade", "Morph", "Scene time", "Sync"]), ("Setup 2", 0, ["Tuning", "Tune", "Stereo", "Pressure"])]),
+    ("osc", [("Osc", 1, ["Wave", "Width", "Wave", "Width"]), ("Sub · Drive", 1, ["Osc/Sb", "Drive", "Osc/Sb", "Drive"])]),
+    ("life", [("Noise", 1, ["Noise", "Color · Reso · Density", "Noise", "Color · Reso · Density"]), ("Noise setup", 1, ["Clock · Ring", "Filter · Scatter", "Clock · Ring", "Filter · Scatter"]), ("Life", 0, ["Feedback", "Drift", "Character", "Age"])]),
+    ("setup", [("Setup 1", 0, ["Fade", "Morph", "Scene time", ""]), ("Setup 2", 0, ["Tuning", "Tune", "Stereo", "Pressure"]), ("MIDI", 0, ["Notes", "Channel", "Split at", "Sync"])]),
     ("swell", [("Swell", 0, ["Rate", "Depth", "Shape", "Swing"])]),
-    ("space", [("Space", 0, ["Repeats", "Delay mix", "Length", "Reverb mix"]), ("Details", 0, ["Drive", "Time", "Damp", "Type"])]),
+    ("space", [("Space", 0, ["Delay repeats", "Delay mix", "Reverb length", "Reverb mix"]),
+               ("Details", 0, ["Drive", "Delay time", "Reverb damp", "Reverb type"]), ("Strings", 0, ["Mix", "Chord", "Tone", "Length"])]),
 ]
 
 
@@ -233,8 +237,45 @@ def page_knobs(rows):
     return img
 
 
-BLACK_LFO = [["Pitch", "LFO"], ["Pitch to", "X-Wave"], ["Cutoff", "LFO"], ["Cutoff", "to reso"], None,   # on the LFO pages
-             ["Pitch", "LFO"], ["Pitch to", "X-Wave"], ["Cutoff", "LFO"], ["Cutoff", "to reso"], ["Delay", "LFO"], None]  # (ui.c SW_LFO)
+def page_knobs_tall(rows):
+    """page_knobs for a phone (the manual swaps it in under 600 px): the knobs two by two, larger words; each row of
+    knobs with the pages' names at its left, and on the drones' pages that row's drone named over them."""
+    S = 2.6
+    def P(v): return int(round(v * S))
+    lw, kx0, step, r, lh = 92, 186, 178, 22, 27
+    drones = all(per for _, per, _ in rows)
+    band = 96 + lh * len(rows)                   # one row of knobs: its name, the knobs, the jobs under them
+    top = 22 if drones else 0
+    w, h = kx0 + step + 92, 2 * (band + top) + 8
+    img = Image.new("RGBA", (P(w), P(h)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    def f(size, wt="SemiBold"):
+        return ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", "BarlowSemiCondensed-%s.ttf" % wt), P(size))
+    def text(x, y, t, size, fill, wt="SemiBold", anchor="ms"):
+        d.text((P(x), P(y)), t, font=f(size, wt), fill=fill, anchor=anchor)
+    d.rounded_rectangle([0, 0, P(w), P(h)], radius=P(18), fill=TRAY)
+    for k in range(2):                           # KNOB 1-2, then KNOB 3-4
+        y0 = k * (band + top)
+        if drones:
+            text(w / 2, y0 + 30, "Drone I" if k == 0 else "Drone II", 15, AMBER if k == 0 else TEAL)
+        for c in range(2):
+            i, x, y = 2 * k + c, kx0 + c * step, y0 + top + 64
+            d.ellipse([P(x - r - 5), P(y - r - 5), P(x + r + 5), P(y + r + 5)], fill=BODY)
+            d.ellipse([P(x - r), P(y - r), P(x + r), P(y + r)], fill=KNOB, outline=(58, 58, 64), width=P(2))
+            d.line([P(x), P(y - r + 5), P(x), P(y - r + 15)], fill=LABEL, width=P(3))
+            text(x, y - r - 12, "KNOB %d" % (i + 1), 12.5, LEGEND)
+        for j, (page, per, jobs) in enumerate(rows):
+            y = y0 + top + 120 + j * lh
+            text(lw, y, page, 14, LEGEND, anchor="rs")
+            for c in range(2):
+                i = 2 * k + c
+                col = (AMBER if i < 2 else TEAL) if per else PALE
+                text(kx0 + c * step, y, jobs[i], 17, col)
+    return img
+
+
+BLACK_LFO = [["Pitch", "LFO"], ["Pitch to", "Wave"], ["Cutoff", "LFO"], ["Cutoff", "to reso"], None,   # on the LFO pages
+             ["Pitch", "LFO"], ["Pitch to", "Wave"], ["Cutoff", "LFO"], ["Cutoff", "to reso"], ["FX", "LFO"], None]  # (ui.c SW_LFO)
 BLACK_NOTES = ["F#3", "G#3", "A#3", "C#4", "D#4", "F#4", "G#4", "A#4", "C#5", "D#5", "F#5"]
 
 

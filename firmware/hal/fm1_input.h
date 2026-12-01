@@ -9,7 +9,7 @@
  *
  *   fm1_input_init();
  *   polled:  for (;;) { fm1_input_scan(); ... }
- *   IRQ:     call fm1_input_tick() from a ~10 kHz timer ISR; it advances one
+ *   IRQ:     call fm1_input_tick() from a timer ISR at FM1_INPUT_HZ (5 kHz); it advances one
  *            column per call (rows are sampled one tick after the column was
  *            latched, LEDs stay lit in between) and processes a frame every
  *            FM1_NCOL ticks. The main loop reads fm1_in.notes / buttons and
@@ -39,7 +39,7 @@
 #endif
 /* Analog rows (fm1-velocity): the tick also starts an ADC conversion on row PA7 (even frames) or
  * PA8 (odd frames) of the column it has just latched, and takes the result at the next tick, so
- * every key on those two rows is sampled once per two frames (~2.2 ms): the voltage across the
+ * every key on those two rows is sampled once per two frames (~4.4 ms; 2.2 at 10 kHz): the voltage across the
  * key's carbon pill against the row's pull-up, 1023 open, falling as the pill is pressed harder.
  * FM1_INPUT_ANALOG(col, rowbit, v) is called from the tick with each sample (rowbit 3 = PA7,
  * 4 = PA8; the key is FM1_KEYMAP[rowbit][col]). The MASTER pot takes the slot of (odd frame,
@@ -81,11 +81,32 @@
 #ifndef FM1_LED_US
 #define FM1_LED_US 40u           /* LED on-time per column (brightness vs scan rate) */
 #endif
-#define FM1_DEBOUNCE 8u           /* frames (~0.6 ms each) */
-#define FM1_SETTLE_US 10u
-#define FM1_REST_FRAMES 800u      /* ~0.5 s still = a detent position (the knob let go: 25 ms, a slow finger's pause
-                                   * between detents taught it a wrong one, and turns missed clicks) */
 #define FM1_NCOL 11u
+/* The tick's rate (fm1_input_tick, one column a tick): 5000 (the default since 0.4) or 10000 a second, as
+ * felucca-bsp's FM1_INPUT_HZ (Charles Vestal, e36cb7c): what is a time keeps its time, counted in frames of 11 ticks
+ * (2.2 ms at 5000, 1.1 at 10000). At 10000 every value is what it was before. The tick runs inside the audio (it
+ * nests in the render), so its rate is the audio's: on a player's heavy sound the panel took 8.1 points of every
+ * block at 10000, 3.9 at 5000 (89.0 -> 84.6 % on the FM-1, 2026-11-20). At 5000 a press or release still ~8.8 ms,
+ * a knob keeps every step to ~110 clicks a second (~225), the LEDs refresh at 455 Hz (909) and their levels' cycle
+ * keeps its ~28 Hz with half the phases (the dimmest 1/16 lit, was 1/32), the pressure rows are read every 4.4 ms
+ * (2.2). Felt the same on Evan's FM-1 (knobs fast and slow, the lights, the pressure keys, quick taps under load).
+ * OM_INPUT_HZ=10000 ./build.sh: the old rate, to compare */
+/* (from here to FM1__MAX: after felucca-bsp's boards/fm1/fm1_input.h, Copyright (C) 2026 Charles Vestal, MPL-2.0) */
+#ifndef FM1_INPUT_HZ
+#define FM1_INPUT_HZ 5000u
+#endif
+#if FM1_INPUT_HZ != 10000 && FM1_INPUT_HZ != 5000
+#error "FM1_INPUT_HZ: 10000 or 5000"
+#endif
+#define FM1_TICK_US (1000000u / (FM1_INPUT_HZ))          /* 100, 200 */
+#define FM1_FRAME_US (FM1_NCOL * FM1_TICK_US)             /* 1100, 2200 */
+#define FM1__FRAMES(us) (((us) + FM1_FRAME_US / 2u) / FM1_FRAME_US)   /* a time in frames, rounded */
+#define FM1__MAX(a, b) ((a) > (b) ? (a) : (b))
+#define FM1_DEBOUNCE FM1__MAX(FM1__FRAMES(8800u), 2u)   /* frames to a press or a release (~8.8 ms: 8 at 10000) */
+#define FM1_SETTLE_US 10u
+#define FM1_REST_FRAMES FM1__FRAMES(880000u)   /* ~0.9 s still = a detent position (800 at 10000; the knob let go: 25 ms,
+                                                * a slow finger's pause between detents taught it a wrong one, and
+                                                * turns missed clicks) */
 #define FM1_NKEY 41u              /* ids: 0..13 buttons, 14..40 note keys */
 #define FM1_NENC 7u
 
@@ -134,7 +155,7 @@ static uint8_t fm1__dim_frame;
 /* Niagara Drift: brightness levels by software PWM. A scan frame (every column once, ~1.1 ms) is one of
  * FM1_LED_PHASES; fm1_led_pwm[phase][col] adds the LEDs lit in that frame (packed as fm1_led). A level's frames
  * are spread evenly over the cycle, so a half-lit LED alternates every frame (~450 Hz) instead of 16 on, 16 off. */
-#define FM1_LED_PHASES 32u
+#define FM1_LED_PHASES (FM1_INPUT_HZ == 10000u ? 32u : 16u)   /* the cycle ~35 ms (~28 Hz) at either rate */
 static uint8_t fm1_led_pwm[FM1_LED_PHASES][FM1_NCOL];
 static uint8_t fm1__pwm_phase;
 /* MONK-1: a lit LED's current goes through its column line and lifts the readings of that column's keys
@@ -300,9 +321,9 @@ static void fm1__frame(void)
         uint32_t cur = ((fm1_in.raw[m[0]] >> m[1]) & 1u) << 1 | ((fm1_in.raw[m[2]] >> m[3]) & 1u);
         uint32_t idx;
         volatile int8_t *sub = &fm1_in.enc_sub[e];
-        /* X0X: no two-scan filter. A state had to be seen on two scans running (2.2 ms) to count,
+        /* X0X: no two-scan filter. A state had to be seen on two scans running (2.2 ms at 10 kHz) to count,
          * so a fast turn, whose states last less than that, did not move the knob at all. The
-         * 1.1 ms between scans is longer than a contact bounce, and a step still needs >= 2 net
+         * 1.1 or 2.2 ms between scans is longer than a contact bounce, and a step still needs >= 2 net
          * transitions between detents, so a glitch cannot make one. */
         if (cur != fm1_in.enc_last[e]) {
             fm1_in.enc_last[e] = (uint8_t)cur;

@@ -1,6 +1,6 @@
 ---
 title: Help
-intro: When something doesn't work
+intro: Installing, going back, problems, feedback
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
@@ -9,10 +9,11 @@ Pick what's happening.
 
 <ul class="doors">
 <li><a href="#installing-and-updating"><img class="ic" src="../../web/manual/icons/download-simple.svg" alt="" width="24" height="24"><small>Getting it</small><br><b>Installing and updating</b><br><span>The web installer, a cable, keeping your sounds</span></a></li>
-<li><a href="#an-install-doesn-t-take"><img class="ic" src="../../web/manual/icons/lifebuoy.svg" alt="" width="24" height="24"><small>Stuck</small><br><b>An install doesn't take</b><br><span>Nothing changes, an error, an FM-1 that won't start</span></a></li>
+<li><a href="#an-install-doesn-t-take"><img class="ic" src="../../web/manual/icons/lifebuoy.svg" alt="" width="24" height="24"><small>Stuck</small><br><b>An install doesn't take</b><br><span>Nothing changes, an error, a stuck install</span></a></li>
+<li><a href="#an-fm-1-that-won-t-start"><img class="ic" src="../../web/manual/icons/arrows-clockwise.svg" alt="" width="24" height="24"><small>Won't start</small><br><b>An FM-1 that won't start</b><br><span>A dark screen, safe mode, update mode</span></a></li>
 <li><a href="#sound-and-playing"><img class="ic" src="../../web/manual/icons/speaker-high.svg" alt="" width="24" height="24"><small>While playing</small><br><b>Something sounds wrong</b><br><span>A drone went quiet, notes jump, a value is gray, no bass</span></a></li>
 <li><a href="#backups"><img class="ic" src="../../web/manual/icons/floppy-disk.svg" alt="" width="24" height="24"><small>Your sounds</small><br><b>Backups</b><br><span>Saving and restoring your sounds and scenes</span></a></li>
-<li><a href="#going-back-or-to-another-firmware"><img class="ic" src="../../web/manual/icons/arrows-left-right.svg" alt="" width="24" height="24"><small>Leaving</small><br><b>Going back</b><br><span>To M-VAVE's firmware, or to another one</span></a></li>
+<li><a href="#going-back-or-to-another-firmware"><img class="ic" src="../../web/manual/icons/arrows-left-right.svg" alt="" width="24" height="24"><small>Leaving</small><br><b>Going back, or to another firmware</b><br><span>M-VAVE's firmware first, then any other</span></a></li>
 <li><a href="#send-feedback"><img class="ic" src="../../web/manual/icons/flag.svg" alt="" width="24" height="24"><small>Ideas, opinions, problems</small><br><b>Send feedback</b><br><span>A feature you'd like, what you think, or what went wrong</span></a></li>
 </ul>
 
@@ -33,9 +34,10 @@ Nothing is written until the FM-1 has checked the whole package, so trying again
    try again.
 2. Going back from 0.2 or another firmware, and nothing was written: choose the other M-VAVE file (V16 or V15). Each
    takes back only the version whose bootloader the FM-1 has; from 0.2.1 on, Niagara Drift takes either.
-3. Still stuck: hold [[OCT−]] and [[OCT+]] for 5 seconds. The FM-1 goes into its chip's own update mode, which no
-   firmware can get in the way of, and [M-Flasher](https://github.com/jvitkauskas/m-flasher) (Windows, Mac, Linux)
-   puts M-VAVE's firmware back. If an FM-1 won't start at all, see [below](#an-fm-1-that-won-t-start).
+3. Still stuck: hold [[OCT−]] and [[OCT+]] for 5 seconds. The screen counts down "UPDATE MODE IN" and the FM-1 goes
+   into its chip's update mode, which no firmware can get in the way of, and [M-Flasher](https://github.com/jvitkauskas/m-flasher) (Windows, Mac, Linux)
+   puts M-VAVE's firmware back; the install page's "Trouble installing?" card shows each step. If an FM-1 won't start
+   at all, see [below](#an-fm-1-that-won-t-start).
 
 > **Newer FM-1s on 0.2.** Up to 0.2, Niagara Drift didn't recognize the memory chip of some newer FM-1s; there it
 > couldn't save and ignored installs. On such an FM-1 running 0.2, use step 3 to leave it. Since 0.2.1 it takes any
@@ -43,22 +45,23 @@ Nothing is written until the FM-1 has checked the whole package, so trying again
 
 ## An FM-1 that won't start
 
-The FM-1's chip has its own update mode that no firmware can overwrite, so an FM-1 that won't start can still be put
-back on M-VAVE's firmware from a computer, with a USB data cable straight in.
+The FM-1's chip has an update mode that no firmware can overwrite, so an FM-1 that won't start can almost always be
+brought back.
 
-1. Switch it off and on. After two failed starts in a row it comes up in safe mode (no sound, USB on): open the
-   [install page](https://evanyerburgh.github.io/niagara-drift/install/) and install again, or put M-VAVE's firmware back.
-2. Nothing on the screen at all: switch it off and on a few more times. After four failed starts it opens the chip's
-   update mode by itself.
-3. Download [M-Flasher](https://github.com/jvitkauskas/m-flasher/releases/latest), a free app for Mac, Windows and
-   Linux. It finds the FM-1 in its update mode: choose M-VAVE's FM-1 file and press REVIEW & FLASH. It saves the whole
-   FM-1 to a file before it writes anything. The install page's "Trouble installing?" card shows each step.
-4. Switch the FM-1 off and on: it starts with M-VAVE's firmware, and the install page works again.
+1. Switch it off and on. After two failed starts in a row Niagara Drift comes up in safe mode (no sound, USB on): open
+   the [install page](https://evanyerburgh.github.io/niagara-drift/install/) and install again, or put M-VAVE's
+   firmware back. After four, it opens the chip's update mode by itself.
+2. Still dark: follow [Unbrick my FM-1](https://quixotic7.github.io/MvaveFM1Unbricker/), a free, open-source guide.
+   It asks what the screen shows and gives you the steps, for Windows, Mac or Linux; it calls the update
+   mode the rescue mode. Its tool backs up the whole FM-1
+   before it writes anything.
 
-> **Good to know.** A terminal on a Mac or Linux can do step 3 with `tools/fm1_rescue.sh`, a script that checks the
-> chip and backs it up first ([BUILDING.md](../../BUILDING.md#install)).
+> **Good to know.** Before trying another firmware, a full backup of the FM-1 with
+> [M-Flasher](https://github.com/jvitkauskas/m-flasher/releases/latest) can put everything back later: the firmware,
+> its sounds and settings. On a Mac or Linux, `tools/fm1_rescue.sh` puts M-VAVE's firmware back from a terminal
+> ([BUILDING.md](../../BUILDING.md#install)).
 
-## Sound and playing
+## Something sounds wrong {#sound-and-playing}
 
 | What's happening | What to do |
 |---|---|
@@ -66,7 +69,7 @@ back on M-VAVE's firmware from a computer, with a USB data cable straight in.
 | **Drone II went quiet,** [the header](reference/controls.md#screen-header) says II OUT | [[SEL]] + [[PLAY]] brings it back |
 | **Drone I went quiet,** the header says I OUT | [[HOME]] + [[PLAY]] brings it back |
 | **You want the sound before a scene** | [[SEL]] + [[SAVE]] goes back; again goes forward |
-| **Drone II keeps jumping to other notes** | That's Wander: turn it to 0 on Pitch moves ([[SEQ]] until you're on it, KNOB 3) |
+| **Drone II keeps jumping to other notes** | That's Wander: turn it to 0 on Pitch moves ([[SEQ]] twice, KNOB 3) |
 | **A knob's value is gray** | It can't be heard as things are; the screen says why ("needs sqr", "needs [[F#3]]", Movement at 0%) |
 | **The low end is missing on the speaker** | It can't play the lowest notes and clicks: listen on headphones |
 | **A preset doesn't play at its own pitch** | Pitch lock ([[C#4]]) keeps the pitch you're on: turn it off |
@@ -76,8 +79,8 @@ back on M-VAVE's firmware from a computer, with a USB data cable straight in.
 | When | What happens |
 |---|---|
 | **Before every install** over Niagara Drift | Both installers save your sounds, scenes and settings to a file: the web installer into your downloads (and it offers to put them back), the terminal one into `~/niagara-drift-backups/` |
-| **Any time** | The web installer's "Your sounds and scenes" card saves or restores one, as `python3 tools/fm1_install.py --backup` and `--restore FILE` do; each reads the other's files |
-| **Trying another firmware** | Back up first, restore when you come back |
+| **Any time** | The web installer's "[Back up your sounds](https://evanyerburgh.github.io/niagara-drift/install/#backup)" card saves or restores one, as `python3 tools/fm1_install.py --backup` and `--restore FILE` do; each reads the other's files |
+| **Trying another firmware** | Back up first, on the install page (other firmwares' tools can't save Niagara Drift's sounds); when you come back, install Niagara Drift, then put the file back on the same card. [M-Flasher](https://github.com/jvitkauskas/m-flasher/releases/latest) can also back up the whole FM-1, whatever it runs |
 | **Onto another FM-1** | A backup leaves out the knobs' calibration, which belongs to each FM-1, so it can go onto another |
 
 ### Restoring is safe

@@ -29,12 +29,12 @@ Every LFO depth together, from still (0%) to double (200%).
 | Movement scales | Movement leaves alone |
 |---|---|
 | **LFO sends:** all four | **Mods: Speed mod** |
-| **Mods: Delay mod** (the delay's wobble) | **Mods: X-mod** (cross-mod: that's sound, not the LFO) |
+| **FX LFO:** all four (the delay and reverb) | **Mods: X-mod** (cross-mod: that's sound, not the LFO) |
 | | The rate, the shapes, and where the waves go |
 
 ### Shapes (OCT− and OCT+)
 
-LFO I's and LFO II's wave: tap for the next.
+LFO I's and LFO II's wave: tap for the next. The LFO takes the shape you stop on.
 
 | LFO I | LFO II |
 |---|---|

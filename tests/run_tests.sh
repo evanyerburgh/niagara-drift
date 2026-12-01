@@ -24,6 +24,7 @@ run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fast
 run flash-id sh -c "$CC -O2 -Wall -Wextra -Werror -Ifirmware/hal -o $OUT/flash_id_test tests/host/flash_id_test.c && $OUT/flash_id_test"
 run taps sh -c "$CC -O2 -Wall -Wextra -Werror -Ifirmware/hal -o $OUT/taps_test tests/host/taps_test.c && $OUT/taps_test"
 run encoder sh -c "$CC -O2 -w -Ifirmware/hal -o $OUT/encoder_test tests/host/encoder_test.c && $OUT/encoder_test"
+run encoder-10k sh -c "$CC -O2 -w -DFM1_INPUT_HZ=10000u -Ifirmware/hal -o $OUT/encoder_test_10k tests/host/encoder_test.c && $OUT/encoder_test_10k"
 run uac sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/uac_test tests/host/uac_test.c -lm && $OUT/uac_test"
 run trs sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/trs_test tests/host/trs_test.c && $OUT/trs_test"
 # the project's format change from 0.1: a 0.1 project loads, its scenes kept, the Colour converted
@@ -48,6 +49,7 @@ mkdir -p build/drone
 run drone-render sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-missing-field-initializers -Werror -DOM_HOST \
     -Ifirmware/src/dsp -o $OUT/drone_render host/drone_render.c firmware/src/dsp/drone.c && $OUT/drone_render build/drone"
 run storage sh -c "$CC -O2 -o $OUT/storage_test tests/storage_test.c && $OUT/storage_test"
+run publish-release sh tests/publish_release_test.sh
 # the safe restore's flash core (fm1-base's) on that storage, the power cut after every erase and write
 run restore sh -c "$CC -O2 -Wall -Wextra -Wno-unused-function -o $OUT/restore_test tests/restore_test.c && $OUT/restore_test"
 # the web installer's backup and restore against a pretend FM-1; its file read by the terminal installer
@@ -70,10 +72,18 @@ else
     echo "  skip update-path tests (no build/omni.fwsc: run ./build.sh)"
 fi
 run host-build sh host/build_host.sh
+# ... and with the drones' engines (0.4): the heaviest case, each drone on an engine and its noise on one, counted
+if [ "${OM_PLAITS:-1}" = 1 ] && [ -f build/host/pl/drone.o ]; then
+    run drone-cost-engines sh -c "$CC -O2 -ffp-contract=off -std=c99 -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -DOM_HOST \
+        -DOM_PLAITS=1 -Ifirmware/src/dsp -c tests/host/drone_cost.c -o build/host/pl/drone_cost.o && \
+        ${CXX:-c++} -o $OUT/drone_cost_pl build/host/pl/drone_cost.o \$(ls build/host/pl/*.o | grep -v 'omni_host.o\|drone_cost.o') -lm && \
+        $OUT/drone_cost_pl"
+fi
 if command -v emcc >/dev/null 2>&1; then
     run emu sh -c "sh web/emu/build.sh >/dev/null && node tests/host/emu_test.mjs build/emu/omni.wasm"
 fi
 run manual python3 tools/make_manual.py --check
+run lcd-seq python3 tests/lcd_seq_test.py
 for s in docs/manual/renders/*.omni; do       # the recipes' renders still play through (keys and pages moved?)
     n=$(basename "$s" .omni)
     mkdir -p "build/recipes/$n"

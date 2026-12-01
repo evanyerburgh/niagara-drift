@@ -34,6 +34,7 @@ MAN = SRC / "docs" / "manual"
 WEB = SRC / "web" / "manual"                       # the pages' style and the banner's bands
 AUDIO = SRC / "build" / "manual-audio"
 REPO = "https://github.com/evanyerburgh/niagara-drift"
+SITE = "https://evanyerburgh.github.io/niagara-drift"   # the published site (GitHub Pages)
 LEVEL_LUFS = -14.0                                 # every recipe's sound at this perceived loudness (BS.1770), peaks under -1 dBFS
 
 GH = ('<svg class="gh" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 '
@@ -63,14 +64,14 @@ MENU = [("", "Play it", "the emulator, and the first steps under it"),
         ("manual/recipes/sounds/", "Recipes", "how to get a sound or a move"),
         ("manual/reference/", "Reference", "every page, knob and key"),
         ("manual/reference/shortcuts/", "Shortcuts", "every combination, hold and tap"),
-        ("manual/help/", "Help", "installing, going back, feedback"),
+        ("manual/help/", "Help", "installing, going back, problems, feedback"),
         ("manual/about/", "About", "what it does, the details, where it came from")]
 # Japanese: a page not translated goes to the English one, marked 英語 (ja_href; docs/translations/ja-glossary.md)
 MENU_JA = [("ja/", "Play it", "弾いてみる", "エミュレーターと、その下の最初の一歩"),
            ("manual/recipes/sounds/", "Recipes", "レシピ", "音や動きの作り方"),
            ("manual/reference/", "Reference", "リファレンス", "すべてのページ、ノブ、キー"),
            ("manual/reference/shortcuts/", "Shortcuts", "ショートカット", "キーの組み合わせ、長押しとタップ"),
-           ("ja/manual/help/", "Help", "ヘルプ", "インストール、元に戻す、フィードバック"),
+           ("ja/manual/help/", "Help", "ヘルプ", "インストール、元に戻す、トラブル、フィードバック"),
            ("manual/about/", "About", "概要", "できること、詳細、成り立ち")]
 
 
@@ -83,11 +84,11 @@ def ja_href(h):
 # the words the page code writes itself, per language (Japanese: docs/translations/ja-glossary.md)
 WORDS = {"en": {"good": "Good to know", "listen": "Listen", "play_from": "Play {t} from {m}:{s}", "example": "{t}: a sound example",
                 "all_recipes": "All {n} recipes on this page", "coming": "(coming)", "recipes_of": "{l}: the recipes",
-                "kinds": "Recipe kinds", "all_ref": "All reference pages", "ref": "Reference", "the_ref": "The reference",
+                "kinds": "Recipe kinds", "all_ref": "All {n} reference pages", "ref": "Reference", "the_ref": "The reference",
                 "recipes": "Recipes", "changes": "What's new", "changes_intro": "Every version, newest first"},
          "ja": {"good": "補足", "listen": "聴いてみる", "play_from": "{t}を{m}:{s}から再生", "example": "{t}：音の例",
                 "all_recipes": "このページのレシピ（{n}）", "coming": "（準備中）", "recipes_of": "{l}：レシピ",
-                "kinds": "レシピの種類", "all_ref": "リファレンスのページ", "ref": "リファレンス", "the_ref": "リファレンス",
+                "kinds": "レシピの種類", "all_ref": "リファレンスのページ（{n}）", "ref": "リファレンス", "the_ref": "リファレンス",
                 "recipes": "レシピ", "changes": "変更履歴", "changes_intro": "各バージョンの変更点（新しい順）"}}
 # a quiet line in the Japanese pages' small print (Evan, 2026-11-18: the boxed note at the top was "too prominent and too
 # strong"); {up}: the site's root from the page
@@ -411,7 +412,7 @@ def page_html(rel, meta, body, current, side="", lang="en"):
     if lang == "ja":
         mup = up + "manual/"                           # one style and script for both languages
     other = (("manual/" + rel + "/" if rel else "manual/") if lang == "ja" else
-             ("ja/manual/" + rel + "/" if (JA / ((rel or "index") + ".md")).exists() else "ja/"))
+             (("ja/manual/" + rel + "/" if rel else "ja/manual/") if (JA / ((rel or "index") + ".md")).exists() else "ja/"))
     title, intro = meta.get("title", ""), meta.get("intro", "").rstrip(".。")
     kicker = meta.get("kicker", "")
     desc = html.escape(meta.get("description", meta.get("intro", "")))
@@ -466,7 +467,9 @@ def build(out):
         def tag(m):
             f = dst / "media" / m.group(2)
             return m.group(0) if not f.exists() else f'{m.group(1)}{m.group(2)}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:8]}"'
-        p.write_text(re.sub(r'(src="[^"]*media/)([\w.-]+\.(?:mp4|png))"', tag, t), encoding="utf-8")
+        root = "../" * (len(p.relative_to(out).parts) - 1)   # links to the site's own pages, written whole so they
+        t = t.replace(f'href="{SITE}/', f'href="{root}')       # work on GitHub too: relative here (a test site, a copy)
+        p.write_text(re.sub(r'((?:src|srcset)="[^"]*media/)([\w.-]+\.(?:mp4|png))"', tag, t), encoding="utf-8")
     missing = sorted({m for p in dst.rglob("index.html") for m in re.findall(r'src="[^"]*media/([\w-]+\.mp4)(?:\?v=\w+)?"', p.read_text())}
                      - {f.name for f in (dst / "media").glob("*.mp4")})
     print(f"manual: {dst}: {pages} pages" + (f"; no sound yet for {len(missing)} recipes (tools/make_manual.py --renders)"
@@ -557,7 +560,7 @@ def reference_side(rel, root=MAN, lang="en"):
         li += f'<li><a href="{"../" if here else ""}{n}/"{cur}>{inline(meta["title"])}</a></li>'
     # folded on a phone (the list was two screens before the page's content: the 2026-11-13 review), open beside the
     # page on a wide screen: opened before it's drawn there, so it never shows folded (manual.js keeps it in step)
-    return (f'<nav class="toc" aria-label="{W["the_ref"]}"><details><summary>{W["all_ref"]}<small>{len(order)}</small></summary>'
+    return (f'<nav class="toc" aria-label="{W["the_ref"]}"><details><summary>{W["all_ref"].format(n=len(order))}</summary>'
             f'<h2>{W["ref"]}</h2><ul>{li}</ul></details></nav>'
             '<script>if (matchMedia("(min-width: 821px)").matches) document.querySelector(".toc details").open = true;</script>')
 
@@ -599,7 +602,14 @@ def diagrams(body):
         if (MAN / "media" / f"{m.group(1)}-tall.svg").exists():
             return one(m.group(1), "diagram wide", m.group(2)) + one(m.group(1) + "-tall", "diagram tall", m.group(2))
         return one(m.group(1), "diagram", m.group(2))
-    return re.sub(r'<img class="diagram" src="[^"]*media/([\w-]+)\.svg" alt="([^"]*)">', svg, body)
+    body = re.sub(r'<img class="diagram" src="[^"]*media/([\w-]+)\.svg" alt="([^"]*)">', svg, body)
+
+    def knobs(m):                                # a page's knobs: their 2 x 2 picture on a phone (make_screens.py)
+        if not (SRC / "docs" / "img" / f"{m.group(2)}-tall.png").exists():
+            return m.group(0)
+        return (f'<picture class="knobs"><source media="(max-width: 600px)" srcset="{m.group(1)}{m.group(2)}-tall.png">'
+                f'{m.group(0)}</picture>')
+    return re.sub(r'<img src="([^"]*media/)(knobs-[\w]+)\.png"[^>]*>', knobs, body)
 
 
 def rewrite_links(body, md, lang="en"):
@@ -663,7 +673,7 @@ def check():
             for img in re.findall(r"<img [^>]*>", t):
                 if 'alt="' not in img:
                     bad.append(f"{p.relative_to(out)}: a picture without alt text: {img[:60]}")
-            for href in re.findall(r'(?:href|src)="([^"]+)"', t):
+            for href in re.findall(r'(?:href|src|srcset)="([^"]+)"', t):
                 if re.match(r"[a-z]+:|data:", href):
                     continue
                 path, _, frag = href.partition("#")

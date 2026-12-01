@@ -4,6 +4,7 @@
 # pinning the output's clip. And the header's gesture where the room is tight: TICK beside "P2 EMBERS" on Tone (the
 # draw had kept a pixel more than the layout), CHORD and STUTTER by name alone on Pitch moves and Sub · Drive. Not a
 # test of its own (no expectations).
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 phones 1
 set 74 0

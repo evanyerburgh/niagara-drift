@@ -54,9 +54,15 @@ A tap takes one all the way in and keeps it; tap again and it goes.
 
 Tap [[SEL]] while holding: it stays at the level it has reached.
 
+### Set the amount with SELECT
+
+Turn **SELECT** while holding a gesture key to pick how far it goes ("WASH 62%"): it latches there, as a tap latches
+it all the way, and comes in at the Gesture time, so you can let go at once. To change a latched one, hold its key
+and turn again.
+
 ### Gesture time (PRESETS)
 
-How fast they all move: left slower, right faster.
+How fast they all move: left slower, right faster. The screen says how much: "12x slower", "as set", "4x faster".
 
 ## Good to know
 
@@ -67,16 +73,18 @@ Recipes: [Gestures](../recipes/gestures.md) · [Ticks and clicks](../recipes/sou
 - **Each leaves in its own order:** Weight's brightness comes back first and the sub lingers; Shift's drone I comes
   back first; Clean brings the effects back first; Wash brings the dry back first and the tails ring on.
 - **Gesture time:** up to 12 times slower or 4 times faster. The middle is each one's own time (Weight 2.8 s, Shift
-  3.9 s, Clean and Wash 3.3 s, the pressure gestures 6.5 s); the screen shows Weight's.
-- **It acts on a gesture already moving:** in fast, let go, turn it slow, and it leaves slowly.
+  3.9 s, Clean and Wash 3.3 s, the pressure gestures 6.5 s).
+- **It acts on a gesture already moving:** in fast, let go, turn it slow, and it leaves slowly. A tapped one on its
+  way in speeds up or slows down as you turn.
 - **For a long one,** tap the key: it comes in on its own.
 
 ### On the panel and the screen
 
 - **The keys' lights:** a gesture's key is dark until it's played, then lights as far as the gesture is in, and
-  fades as it leaves. A latched one stays lit at its level.
-- **[The header](controls.md#screen-header)** shows the last one played and how far in ("WASH 40%"), or "latched". Scenes remember which are
-  latched: a scene tapped brings them back.
+  fades as it leaves. A latched one stays lit at its level, never darker than a dim glow.
+- **[The header](controls.md#screen-header)** shows the last one played while it's held or moving, and how far in
+  ("WASH 40%"). Once a latched one has arrived the header lets it go: its key's light shows it. Scenes remember which
+  are latched: a scene tapped brings them back.
 - **Pairs on the panel:** each key of 9–12 pairs with the key four to its right: Tick and Weight the low end, Chord and
   Shift pitch, Snarl adds the dirt Clean takes out, Stutter and Wash time.
 

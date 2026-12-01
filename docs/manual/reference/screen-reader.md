@@ -32,8 +32,8 @@ resonance 25."
 | **A page opens** | Its name and its knobs | "Pitch page. Drone 1: Pitch D3, resonance 25. Drone 2: Pitch A3, resonance 25." |
 | **A knob turns** | Its name and value | "Drone 1 resonance 28" |
 | **A key is tapped** | What it set | "Drone 1 band-pass filter" |
-| **[[SEL]] held, a black key touched** | What it does and what a press would do, without switching it | "G sharp 3: drone 1 Sub, 1 octave down. Press for 2 octaves down" |
+| **A key of several choices, first press** | Its setting, nothing changed yet; and why it isn't heard, if it isn't | "Sub I -1 oct"; "Sub I -1 oct, turn up sub, EDIT page 2" |
 | **PLAY, a scene, a gesture** | What started or is on its way | "Play"; "to Preset 2 embers"; "wash" |
-| **You ask** | Everything on the screen: the page, whether it's playing, the sound | The page as it opens, then "Playing, on its way to Preset 3 vespers. Swell on." |
+| **You ask** | Everything on the screen: the page, whether it's playing, the sound | The page as it opens, then "Playing, on its way to Preset 3 ethership. Swell on." |
 
 The examples are the words as the Screen Reader says them; your own screen reader may pronounce them its own way.

@@ -5,6 +5,7 @@
 # cross-mod, 60-62 the delay's time, repeats, mix, 66 the delay LFO's depth, 17 drone I's filter LFO depth, 77
 # Character; 78 Wander, 79 Age, 80 Shift's move, 81 Wander's scale; 90-93 the keys' latches.
 # the starting sound's cutoffs and levels before 2026-11-08 (the expectations below were made on them)
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 set 7 700
 set 28 680
 set 11 75
@@ -216,12 +217,12 @@ reboot
 wait 5000
 expect par93 100
 expect heard63 >60
-# SAVE again with nothing changed: nothing is written (each write is a late block while playing); one so far: the
-# project
-expect store_writes 1
+# SAVE again with nothing changed: nothing is written (each write is a late block while playing); two so far: the
+# project, then the SAVE above (the pitch lock tip, shown at the scene tap before it, marked seen: 0.4)
+expect store_writes 2
 tap SAVE
 wait 500
-expect store_writes 1
+expect store_writes 2
 # GESTURE TIME (PRESETS), respread (Evan, 2026-10-28): slower evenly in seconds to x12 (Weight in over ~34 s), faster
 # only to x4 (~0.7 s). A tap latches at the time set and comes in by itself
 expect mtime 50
@@ -232,9 +233,9 @@ tapkey w12
 wait 8000
 expect gam0 >18
 expect gam0 <30
-# its key: dark at rest, lit as far as the gesture is heard, from 0 (2026-11-17)
-expect klvlw12 >45
-expect klvlw12 <77
+# its key: dark at rest, lit as far as the gesture is heard, from 0 (2026-11-17); latched, never under the dim
+# level, 90 (0.4: ~24 % would light at 61)
+expect klvlw12 90
 tapkey w12
 wait 40000
 expect gam0 0
@@ -261,3 +262,50 @@ expect heard32 0
 expect lvl1 -99
 key w12 up
 wait 3000
+
+# 0.4 (Evan, 2026-11-25): SELECT while a gesture key is held latches it where it's turned to; the header shows a
+# gesture held or moving (and 2 s after it arrives), not one latched and there (its key's light shows it, never under
+# the dim level); Gesture time's range and every gesture's timing as before
+spin PRESET -100
+expect mtime 100
+spin PRESET 50
+expect mtime 50
+# SELECT while Weight is held: 20 detents, latched at once, there at its own time (2.8 s to full: 20 % in ~0.6 s);
+# let go, it stays; the header shows it 2 s after
+key w12 down
+spin SELECT 20
+expect par90 20
+wait 300
+expect gam0 <15
+wait 500
+expect gam0 20
+key w12 up
+wait 1000
+expect gam0 20
+expect par90 20
+expect gshow 0
+wait 1500
+expect gshow -1
+expect klvlw12 90
+# pressed again (a latched key lets go), SELECT takes it back at a new amount
+key w12 down
+wait 100
+spin SELECT 30
+key w12 up
+wait 600
+expect par90 >45
+expect par90 <52
+expect gshow 0
+tapkey w12
+wait 1500
+expect gam0 0
+expect gshow -1
+# the screen reader says the factor in words
+listen
+wait 1000
+spin PRESET -50
+wait 400
+said 12_times_slower
+spin PRESET 50
+wait 400
+said as_set

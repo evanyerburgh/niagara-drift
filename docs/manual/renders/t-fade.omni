@@ -14,7 +14,7 @@ tap GLO
 expect view 10
 wait 1600
 wav t-fade.wav
-# @ P13 Telegraph stopped, Fade at 10 s (Setup 1, KNOB 1); PLAY tapped: it comes in over 10 seconds
+# @ P13 Enigma stopped, Fade at 10 s (Setup 1, KNOB 1); PLAY tapped: it comes in over 10 seconds
 tap PLAY
 wait 5000
 shot t-fade-0.png

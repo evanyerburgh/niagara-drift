@@ -1,4 +1,5 @@
 # from the starting sound before 2026-10-17 (these checks were made on it)
+plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 classic
 # scenes switch in 1.1 s here (the Scene time at 30; 46, ~4 s, on a new FM-1 since 2026-10-19)
 set 71 24
@@ -14,9 +15,10 @@ expect par74 0
 # depth 17, filter LFO to 18, noise 19, colour 20), drone II the same +21; then 42 cross-mod, 43 its amount,
 # 44 hard sync, 45 pitch link, 46 link offset, 47 LFO rate, 48 Wave I, 49 Wave II, 50 Glide, 51 Fade, 55 Pulse,
 # 56 its rate, 60 delay time, 61 repeats, 62 delay mix, 63 reverb mix, 64 reverb type, 65 delay LFO tap, 66 its
-# depth; 108, 109 each drone's sub wave; 110 the Tuning.
+# depth; 108, 109 each drone's sub wave; 110 the Tuning; 111 Sync; 112-116 the strings (Mix, Chord, Tone, Length, Hollow);
+# 117, 118 each drone's engine (0 ours); 119, 120 their Harmonics; 140-142 the effects LFO's reverb mix, tone and repeats (FX LFO; the delay time's is 66).
 # Pages: 0 Drones 1 Pitch 2 Life 3 Tone 4 Osc 5 Sub · Drive 6 LFO sends 7 Mods 8 Partner 9 Pitch moves
-# 10 Setup 1 11 Setup 2 12 Swell 13 Space 14 Details. "page V" goes to page V at once, in no time: since v0.3 moved
+# 10 Setup 1 11 Setup 2 12 Swell 13 Space 14 Details 15 Strings 16 Noise setup 17 MIDI 18 FX LFO. "page V" goes to page V at once, in no time: since v0.3 moved
 # the knobs, the script turns each on its new page and comes back, its timing (and its sound) as before.
 # a new FM-1 plays the Presets; these scenes go in bank 1 (SEL + G4)
 expect bank 3
@@ -113,31 +115,39 @@ shot play2.png
 tap HOME
 expect view 0
 # OCT- / OCT+: the LFO's waves (v0.2): a tap is the next shape, round and round; SEL + OCT the one before
+wait 700
 expect par48 1
 expect par49 1
 tap OCT-
+wait 700
 expect par48 2
 tap OCT+
+wait 700
 expect par49 2
 press SEL
 tap OCT-
 tap OCT-
 release SEL
+wait 700
 expect par48 0
 tap OCT-
+wait 700
 expect par48 1
 press SEL
 tap OCT+
 release SEL
+wait 700
 expect par49 1
 # ...back past Off: round and round
 press SEL
 tap OCT+
 tap OCT+
 release SEL
+wait 700
 expect par49 10
 tap OCT+
 tap OCT+
+wait 700
 expect par49 1
 # ALGORITHM: the Movement (every LFO depth together, 50 = as set, 100 = twice)
 expect par75 50
@@ -145,13 +155,13 @@ spin ALGO 5
 expect par75 55
 spin ALGO -5
 expect par75 50
-# hold ENV to peek: the knobs are the Life page's (Character first) while it's held, then back to Play
+# hold ENV to peek: the knobs are the Noise page's (drone II's Noise third) while it's held, then back to Play
 press ENV
-expect view 2
+expect view 3
 spin K3 20
-expect par77 20
+expect par40 20
 spin K3 -20
-expect par77 0
+expect par40 0
 release ENV
 expect view 0
 # a long hold without turning is a peek too
@@ -159,16 +169,10 @@ press EDIT
 wait 600
 release EDIT
 expect view 0
-# tap ENV: Life (first since review 5, 2026-10-28): Character, Feedback, Age, Drift
-tap ENV
-expect view 2
-spin K3 10
-expect par77 10
-spin K3 -10
-expect par77 0
-spin K2 -10
-expect par97 50
-# ENV again: Tone: KNOB 1-2 drone I's Noise and Colour (0 white .. 100 pink, pink to start), 3-4 drone II's
+# tap ENV: Noise (first since 2026-11-24, Evan: the noise is more to play than Life): KNOB 1-2 drone I's Noise and
+# Color (0 white .. 100 pink, pink to start), 3-4 drone II's (white-pink: a new FM-1's sound is on Filtered, its Noise 0)
+set 121 0
+set 122 0
 tap ENV
 expect view 3
 expect par20 100
@@ -186,8 +190,19 @@ spin K1 -5
 spin K3 -100
 expect par19 0
 expect par40 0
+# ENV again: Noise setup (0.4); again: Life (Character, Feedback, Age, Drift); again: round to Noise
+tap ENV
+expect view 16
 tap ENV
 expect view 2
+spin K3 10
+expect par77 10
+spin K3 -10
+expect par77 0
+spin K2 -10
+expect par97 50
+tap ENV
+expect view 3
 # EDIT: Osc (X-Wave, PW); again: Sub · Drive (osc mix, drive); again: Osc
 tap EDIT
 expect view 4
@@ -201,23 +216,28 @@ spin K1 10
 expect par5 40
 spin K2 20
 expect par10 40
-# each drone's sub wave on SEL + its Osc mix knob (KNOB 1, KNOB 3), round both ways: Square, Sine, Triangle, Saw;
+# each drone's sub wave on SEL + its Osc mix knob (KNOB 1, KNOB 3), round both ways: Sine, Triangle, Saw, Square;
 # the mix stays, and without SEL the knob is the mix again (2026-10-28)
+wait 700
 expect par108 0
 expect par109 0
 press SEL
 spin K1 1
+wait 700
 expect par108 1
 spin K1 -1
 spin K1 -1
+wait 700
 expect par108 3
 spin K3 1
 spin K3 1
+wait 700
 expect par109 2
 release SEL
 expect par5 40
 spin K1 1
 expect par5 41
+wait 700
 expect par108 3
 spin K1 -1
 press SEL
@@ -225,6 +245,7 @@ spin K1 1
 spin K3 -1
 spin K3 -1
 release SEL
+wait 700
 expect par108 0
 expect par109 0
 tap EDIT
@@ -234,14 +255,18 @@ tap LFO
 expect view 6
 spin K2 30
 expect par17 55
-tapkey b0
+set 13 2   # tapkey b0 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par13 2
 # the route keys go round: Wave II, both (I+II), Wave I
-tapkey b0
+set 13 3   # tapkey b0 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par13 3
-tapkey b0
+set 13 1   # tapkey b0 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par13 1
-tapkey b0
+set 13 2   # tapkey b0 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par13 2
 # the filter LFO onto the resonance and back (the fourth key)
 tapkey b3
@@ -250,7 +275,8 @@ tapkey b3
 expect par18 0
 tapkey b1
 expect par15 1
-tapkey b7
+set 37 3   # tapkey b7 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par37 3
 wait 100
 shot lfo.png
@@ -273,41 +299,54 @@ key b4 up
 expect par67 0
 # LFO again: Mods, the rate mod (KNOB 1 its depth, KNOB 2 the wave that moves it); again: LFO
 tap LFO
+page 7
 expect view 7
 spin K1 50
 expect par68 50
 spin K2 1
+wait 700
 expect par69 3
 spin K1 -50
 expect par68 0
-# ... and cross-mod's amount (KNOB 3) and the delay LFO's depth (KNOB 4), moved here from Filter 2 and
-# Effects 2
+# ... and cross-mod's amount (KNOB 4; KNOB 3 empty since 0.4, the delay's LFO moved to FX LFO)
 spin K4 10
 expect par43 50
-spin K3 20
-expect par66 20
-spin K3 -20
+# LFO a third time: FX LFO (0.4), the LFO on the effects: KNOB 1 the delay's time; again: LFO sends
 tap LFO
+page 18
+expect view 18
+spin K1 20
+expect par66 20
+spin K1 -20
+tap LFO
+page 6
 expect view 6
 # the normal keys (back on Play): partner, sub -2, HP, hard sync, cross-mod
 tap HOME
 expect view 0
 tapkey b0
 expect par12 0
-tapkey b1
+set 6 2   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 2
 # the sub key goes round: -2 oct, 1/3, 1/5, -3 oct, -4 oct (v0.3), -1 oct (then -2 again, for what follows)
-tapkey b1
+set 6 3   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 3
-tapkey b1
+set 6 4   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 4
-tapkey b1
+set 6 5   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 5
-tapkey b1
+set 6 6   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 6
-tapkey b1
+set 6 1   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 1
-tapkey b1
+set 6 2   # tapkey b1 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par6 2
 # PITCH LOCK (the global pair's first key, key 4): it keeps the drones' pitch through scenes; the pitch knobs still
 # tune (v0.3, Evan, 2026-11-08: pitch moved off the main page)
@@ -323,7 +362,7 @@ page 0
 expect par0 5117
 tapkey b3
 expect par74 0
-# with SEL held, a black key names itself on the map and doesn't switch (2026-10-19)
+# with SEL held, a black key does nothing (0.4: the key map and its naming went, Evan 2026-11-29)
 press SEL
 tapkey b3
 expect par74 0
@@ -331,13 +370,16 @@ tapkey b1
 expect par6 2
 release SEL
 # the filter key (drone I's third) goes round: LP, BP, HP
-tapkey b2
+set 9 1   # tapkey b2 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par9 1
-tapkey b2
+set 9 2   # tapkey b2 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par9 2
 tapkey b9
 expect par44 1
-tapkey b10
+set 42 1   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par42 1
 wait 100
 shot switches.png
@@ -449,8 +491,10 @@ expect par95 70
 spin K3 -10
 expect par96 30
 spin K4 1
+wait 700
 expect par64 3
 spin K4 -1
+wait 700
 expect par64 2
 page 13
 spin K4 10
@@ -459,6 +503,7 @@ expect par63 35
 wait 100
 shot fx2.png
 spin K4 -1
+wait 700
 expect par64 1
 # SEL + KNOB 4 on Delay: the delay's type (its Mix stays)
 tap FX
@@ -471,6 +516,7 @@ page 13
 page 14
 spin K2 -1
 page 13
+wait 700
 expect par94 1
 expect par62 30
 release SEL
@@ -478,7 +524,8 @@ wait 100
 shot fx-sel.png
 # the delay LFO's tap: on the LFO page, drone II's filter group, second key
 tap LFO
-tapkey b9
+set 65 2   # tapkey b9 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par65 2
 tap HOME
 expect view 0
@@ -500,6 +547,8 @@ spin K4 -10
 expect par97 40
 spin K4 10
 expect par97 50
+tap GLO
+expect view 17
 tap GLO
 expect view 10
 # a page button opens the page last shown there: Reverb, then home, then FX held (a peek) shows Reverb; HOME is
@@ -536,9 +585,12 @@ tap HOME
 spin SELECT 10
 expect par47 108
 spin PRESET 2
+wait 700
 expect par48 1
 expect par49 1
-# MIDI: a note on channel 2 tunes drone II to it exactly
+# MIDI: a note on channel 2 tunes drone II to it exactly (Multi, as before 0.4; a new FM-1 is Split, by a note)
+expect par138 1
+set 138 2
 midi 91 3C 64
 wait 20
 expect par21 6000
@@ -559,7 +611,7 @@ wait 5000
 expect dirty 1
 expect store_writes 1
 # PLAY again: out over the fade (Fade is 32 now: 2.0 s), then the autosave, once the effects' tails are no longer
-# heard (a save's erase cut into them popped, Evan 2026-11-07), or 15 s after the last touch, with the dip
+# heard (a save's erase cut into them popped, Evan 2026-11-07), or 2 min after the drones went quiet, with the dip
 tap PLAY
 expect playing 0
 wait 2500
@@ -569,9 +621,9 @@ expect dirty 1
 expect store_writes 1
 wait 9000
 expect dirty 0
-# the knob came back where it was: the flash has this sound already; written once, for the tip seen since the save
-# (FX's first time, v0.3: the tips' seen flags go with the next save)
-expect store_writes 2
+# the knob came back where it was: the flash has this sound already, nothing written (FX's first tip was seen before
+# the save above since the black keys answer in the popup, 0.4: a tip waits only for a banner)
+expect store_writes 1
 wavstop
 # everything comes back after a reboot
 reboot
@@ -589,7 +641,7 @@ press SAVE
 tapkey w0
 release SAVE
 expect scenes 1
-expect store_writes 3
+expect store_writes 2
 expect view 0
 # the sound is scene 1 (its key blinks), until a knob is turned
 expect scene_at 0
@@ -690,7 +742,9 @@ expect playing 1
 press SEL
 tapkey w15
 release SEL
+press SEL
 tapkey w7
+release SEL
 wait 2500
 expect par72 1
 expect level1 <2
@@ -709,6 +763,20 @@ tap PLAY
 release SEL
 wait 2500
 expect par72 1
+# drone I out too (HOME + PLAY): both out, PLAY brings them back in and plays on (Evan, 2026-11-23: it had stopped and
+# started a silent sound); then PLAY stops as before
+press HOME
+tap PLAY
+release HOME
+wait 2500
+expect par72 3
+expect playing 1
+tap PLAY
+wait 2500
+expect par72 0
+expect playing 1
+expect level0 >3
+expect level1 >3
 tap PLAY
 wait 1600
 expect playing 0
@@ -753,8 +821,13 @@ tapkey w5
 wait 1000
 expect par6 3
 tapkey b1
+tapkey b1
+expect par6 3
+wait 610
+# (0.4: a list key's first press opens its popup, the second moves; it lands once the taps rest, and the scene
+# still leaves it alone)
 expect par6 4
-wait 12000
+wait 11389
 expect par6 4
 set 71 24
 # the types go round both ways: the delay's (SEL + KNOB 4 on Delay) from Wide (1) to Clean, Self, Clean, Wide; the
@@ -767,36 +840,38 @@ expect par94 1
 page 14
 spin K2 -1
 page 13
+wait 700
 expect par94 0
 page 14
 spin K2 -1
 page 13
+wait 700
 expect par94 5
 page 14
 spin K2 1
 page 13
+wait 700
 expect par94 0
 page 14
 spin K2 1
 page 13
+wait 700
 expect par94 1
 release SEL
-# on a page with a SEL job (Details since v0.3) SEL's key map waits 1.5 s, not 0.4 (a quick SEL + knob never meets
-# it), and once a SEL job has turned it stays away until SEL is let go (Evan, 2026-10-28)
+# SEL held on a page with a SEL job (Details), then SEL + a knob: nothing shows but the job (the key map went in 0.4;
+# these steps kept so the sounds after them stay the same)
 page 14
 press SEL
 wait 600
-expect keymap 0
 wait 1000
-expect keymap 1
 release SEL
 press SEL
 spin K2 1
 wait 3000
-expect keymap 0
 spin K2 -1
 release SEL
 page 13
+wait 700
 expect par94 1
 tap FX
 page 14
@@ -804,9 +879,11 @@ expect view 14
 expect par64 1
 spin K4 -1
 spin K4 -1
+wait 700
 expect par64 4
 spin K4 1
 spin K4 1
+wait 700
 expect par64 1
 # ... and what goes into the reverb (SEL + KNOB 4 on Reverb): both, then back round to the drones alone, then both
 # again; its Mix stays, and without SEL KNOB 4 is the Mix again
@@ -814,8 +891,10 @@ expect par99 0
 expect par63 40
 press SEL
 spin K4 -1
+wait 700
 expect par99 2
 spin K4 1
+wait 700
 expect par99 0
 release SEL
 expect par63 40
@@ -823,30 +902,85 @@ page 13
 spin K4 1
 page 14
 expect par63 41
+wait 700
 expect par99 0
 page 13
 spin K4 -1
 page 14
 tap HOME
-# Wander's scale (Pitch moves, KNOB 4) goes round too: before the first (minor pentatonic) comes just intonation
+# Wander's scale (Pitch moves, KNOB 4) goes round too, sparse to full (2026-11-27): before minor pentatonic comes
+# 5ths + 8ves
 tap SEQ
 tap SEQ
 expect view 9
+wait 700
 expect par81 0
 spin K4 -1
-expect par81 5
+wait 700
+expect par81 2
 spin K4 1
+wait 700
 expect par81 0
 tap HOME
 # CROSS-MOD (black key 11) goes round: off, cutoff, pitch (cross-FM, v0.3), Snarl (the output bending both, v0.3), off
 expect par42 0
-tapkey b10
+set 42 1   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par42 1
-tapkey b10
+set 42 2   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par42 2
 wait 300
 shot xfm-mods.png
-tapkey b10
+set 42 3   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par42 3
-tapkey b10
+set 42 0   # tapkey b10 at its moment (a list key waits for its taps since 0.4)
+wait 89
 expect par42 0
+# MIDI in's notes (0.4; GLO's MIDI page: Notes Off / Split / Multi, Channel, Split at). Multi on 4: channel 4 drone I, 5
+# drone II, 1 and 2 nothing
+expect par137 1
+set 137 4
+expect par21 5700
+midi 90 40 64
+midi 91 40 64
+wait 20
+expect par21 5700
+midi 93 3E 64
+wait 20
+expect par0 6200
+midi 94 41 64
+wait 20
+expect par21 6500
+# Split on 4, at C4 (60): under it drone I, from it up drone II, each staying when the key's let go; channel 5 nothing
+set 138 1
+expect par139 60
+midi 94 30 64
+wait 20
+expect par21 6500
+midi 93 30 64
+midi 83 30 00
+wait 20
+expect par0 4800
+midi 93 3C 64
+midi 83 3C 00
+wait 20
+expect par0 4800
+expect par21 6000
+midi 93 3B 64
+wait 20
+expect par0 5900
+# the split moved to G3 (55): B3 now drone II's
+set 139 55
+midi 93 3B 64
+wait 20
+expect par21 5900
+# off: nothing at all
+set 138 0
+midi 93 30 64
+wait 20
+expect par0 5900
+set 137 1
+set 138 2
+set 139 60
