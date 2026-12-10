@@ -818,8 +818,6 @@ static void fxt_block(float n)                   /* (a float: a type of its own 
     fxt_rpm = dr != 0.0f ? fxt_sq(pfs[P_DLY_REPEATS], dr * lf, fm_fabsf(dr) * pk, 0.0f, fm_maxf(pfs[P_DLY_REPEATS], 85.0f))
                          : pfs[P_DLY_REPEATS];
 }
-DR_FAR_FN(void, fxt_block, (float))
-DR_FAR_FN(float, dly_ms_now, (void))
 DR_FAR_FN(void, rv_clear, (void))
 DR_FAR_FN(void, rv_coefs, (float))
 DR_FAR_FN(void, rv_block, (uint32_t, float))
@@ -829,9 +827,11 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
      * last one ended: read raw (par), each detent was a step, a click on a soft sound */
     /* stopped or stopping, the repeats can't run away: they ring out (QA 2026-10-20: at 90+ the howl went on after
      * PLAY, with "PLAY to start" on the screen) */
-    DR_FAR(fxt_block)((float)n);
+    fxt_block((float)n);                 /* (fxt_block and dly_ms_now inlined here, in RAM: fm1-emu's profile of
+                                          * the heavy sound, 2026-12-10: read from the flash, their code missed the
+                                          * cache every block. rv_coefs too would need 4.6 KB: no room) */
     const float rpm = fxt_rpm;
-    const float ms = DR_FAR(dly_ms_now)(),
+    const float ms = dly_ms_now(),
                 fbg1 = fade_target <= 0.0f ? fm_minf(rep_g(rpm), 0.85f) : rep_g(rpm);
     const float dm = pfs[P_DLY_MIX] * 0.01f, dry1e = fm_sqrtf(1.0f - dm), wet1e = fm_sqrtf(dm);
     const float rm = fm_clampf(pfs[P_REV_MIX] * 0.01f + fxt_mix, 0.0f, 1.0f), dry2e = fm_sqrtf(1.0f - rm), wet2e = fm_sqrtf(rm);

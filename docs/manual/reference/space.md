@@ -85,7 +85,7 @@ Eight strings tuned to a chord on drone I, ringing in sympathy with the drones, 
 
 | Knob | What it does |
 |---|---|
-| **Mix** | How loud the strings are. At 0 they're off; turned up from 0 they wash in over 4 s, and back to 0 they wash out |
+| **Mix** | How loud the strings are, from a faint ring low on the knob to louder than the drones. At 0 they're off; turned up from 0 they wash in over 4 s, and back to 0 they wash out |
 | **Chord** | The notes they're tuned to, around drone I: low, the octave and fifth under it; turned up, fifths and octaves over it. It moves in steps |
 | **Tone** | Darker to brighter |
 | **Length** | How long they ring, from a short pluck to a long hum; at 100, about 40 s after the drones stop, as the reverb's longest |

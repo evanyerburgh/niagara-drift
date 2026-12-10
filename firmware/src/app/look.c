@@ -1752,6 +1752,7 @@ static void lk_pic_partner(void)
  * rungs (named from drone I's root); drone II's note now at the top right */
 #define LK_WN 54                             /* the trail's points, 2 px apart */
 static float lk_wtrail[LK_WN], lk_wlo = -10.0f, lk_wpx = 3.5f;
+static float lk_woc;                         /* whole octaves left out of the trail, when the drones are far apart */
 static uint32_t lk_wtrail_ms;
 
 static void lk_note(float m, char *t)        /* a MIDI note, its nearest name: "C3" */
@@ -1773,6 +1774,17 @@ static const char *lk_rung(float s)          /* a rung's name from drone I's roo
         if (fm_fabsf(s - (float)R[i].st) < 0.3f)
             return R[i].n;
     return 0;
+}
+
+static const char *lk_rung_at(float s)       /* a rung's name: close, by its distance (as 0.4); far apart (whole
+                                              * octaves left out), by the note alone, true in any octave: root, 4th,
+                                              * 5th (Evan, 2026-12-10: the folded names, without their octaves) */
+{
+    int k;
+    if (lk_woc == 0.0f)
+        return lk_rung(s);
+    k = ((int)fm_floorf(s + lk_woc + 0.5f) % 12 + 12) % 12;
+    return fm_fabsf(s + lk_woc - fm_floorf(s + lk_woc + 0.5f)) >= 0.3f ? 0 : k == 0 ? "root" : k == 5 ? "4th" : k == 7 ? "5th" : 0;
 }
 
 static void lk_pic_moves(void)
@@ -1797,11 +1809,27 @@ static void lk_pic_moves(void)
         }
         lk_wtrail[LK_WN - 1] = dr_pitch[1] + dr_mac_pitch(1) - dr_pitch[0] - dr_mac_pitch(0);   /* with Wander;
                                                                                 * Shift moves both: it cancels */
+        for (i = 0; i < LK_WN - 1; i++)          /* a point three octaves or more from now is from before a pitch knob
+                                                  * moved the drones apart or together (Wander reaches an octave each
+                                                  * way): gone, so the scale fits where drone II is now (Evan,
+                                                  * 2026-12-10: the drones put back together, the scale stayed squeezed) */
+            if (fm_fabsf(lk_wtrail[i] - lk_wtrail[LK_WN - 1]) >= 36.0f)
+                lk_wtrail[i] = lk_wtrail[LK_WN - 1];
         for (i = 0; i < LK_WN; i++) {
             hi = fm_maxf(hi, lk_wtrail[i]);
             mn = fm_minf(mn, lk_wtrail[i]);
         }
-        lo = fm_minf(mn - 1.5f, -10.0f);         /* Shift's fifths with their names always in, the trail too: */
+        /* drones far apart (Evan, 2026-12-10: drone I at 2 Hz, drone II seven octaves up, its Wander working since
+         * 0.4.1): past the rungs' -2 .. +3 octaves the trail drops whole octaves, so the picture keeps its size
+         * around drone II (Shift's fifths had squeezed together, the rungs ended under the trail); kept while the
+         * trail fits, so it doesn't flip as Wander moves; 0 whenever the drones are within the rungs, as before */
+        if (mn >= -24.0f && hi <= 36.0f)
+            lk_woc = 0.0f;
+        else if (mn - lk_woc < -24.0f || hi - lk_woc > 36.0f)
+            lk_woc = 12.0f * fm_floorf((mn + hi) * (0.5f / 12.0f) + 0.5f);
+        hi -= lk_woc;
+        mn -= lk_woc;
+        lo = fm_minf(mn - 1.5f, -10.0f);        /* Shift's fifths with their names always in, the trail too: */
         hi = fm_maxf(hi + 1.5f, 9.0f);           /* 3.5 px a semitone, closer when it must */
         px = fm_minf(3.5f, (float)(bot - top) / (hi - lo));
         lk_wpx += (px - lk_wpx) * 0.25f;
@@ -1853,16 +1881,16 @@ static void lk_pic_moves(void)
     for (o = -2; o <= 3; o++)
         for (i = 0; i < nd; i++) {
             const float s = deg[i] + 12.0f * (float)o;
-            const char *nm = lk_rung(s);
+            const char *nm = lk_rung_at(s);
             if (s < lo - 0.2f || s > lo + span + 0.2f)
                 continue;
             y = LK_SY(s);
             for (k = 80; k < 190; k += 4)
                 cv_rect(k, y, 2, 1, LK_UNLIT);
-            if (nm && nm[1] == '4' && lo + span > s + 2.0f && s - 2.0f > lo &&
+            if (nm && (nm[1] == '4' || nm[0] == '4') && lo + span > s + 2.0f && s - 2.0f > lo &&
                 ((int)(s + 120.5f) % 12 == 5 || (int)(s + 120.5f) % 12 == 7))
                 for (k = 0; k < nd; k++)       /* a fourth gives way to a fifth two semitones off */
-                    if (fm_fabsf(fm_fabsf(deg[k] + 12.0f * (float)o - s) - 2.0f) < 0.3f && lk_rung(deg[k] + 12.0f * (float)o))
+                    if (fm_fabsf(fm_fabsf(deg[k] + 12.0f * (float)o - s) - 2.0f) < 0.3f && lk_rung_at(deg[k] + 12.0f * (float)o))
                         nm = 0;
             if (nm && (ly < -90 || ly - y >= (int32_t)LK_F_SMALL.h - 6 || y - ly >= (int32_t)LK_F_SMALL.h - 6) &&
                 y - LK_B(LK_F_SMALL) / 2 - 1 >= top - 2) {
@@ -1875,7 +1903,8 @@ static void lk_pic_moves(void)
         for (k = LK_STRANDS - 1; k >= 0; k--) {
             const uint16_t c = lk_ramp(1, 1.0f - (float)k / (float)(LK_STRANDS - 1));
             for (i = 1; i < LK_WN; i++)
-                cv_line(80 + 2 * (i - 1), LK_SY(lk_wtrail[i - 1]) + 2 * k, 80 + 2 * i, LK_SY(lk_wtrail[i]) + 2 * k, c);
+                cv_line(80 + 2 * (i - 1), LK_SY(lk_wtrail[i - 1] - lk_woc) + 2 * k, 80 + 2 * i,
+                        LK_SY(lk_wtrail[i] - lk_woc) + 2 * k, c);
         }
     }
 #undef LK_SY

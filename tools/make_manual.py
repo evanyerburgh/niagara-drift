@@ -412,7 +412,8 @@ def page_html(rel, meta, body, current, side="", lang="en"):
     if lang == "ja":
         mup = up + "manual/"                           # one style and script for both languages
     other = (("manual/" + rel + "/" if rel else "manual/") if lang == "ja" else
-             (("ja/manual/" + rel + "/" if rel else "ja/manual/") if (JA / ((rel or "index") + ".md")).exists() else "ja/"))
+             (("ja/manual/" + rel + "/" if rel else "ja/manual/") if (JA / ((rel or "index") + ".md")).exists() or
+              (JA / rel / "index.md").exists() else "ja/"))   # (reference/index.md: the 0.4.1 QA)
     title, intro = meta.get("title", ""), meta.get("intro", "").rstrip(".。")
     kicker = meta.get("kicker", "")
     desc = html.escape(meta.get("description", meta.get("intro", "")))

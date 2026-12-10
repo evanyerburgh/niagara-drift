@@ -29,7 +29,7 @@ FM-1のノブとボタン、そして画面の上にあるヘッダーです。
 
 ## ボタン {#buttons}
 
-<img src="../../../img/panel-buttons.png" width="400" alt="FM-1の12個のボタンと、それぞれが開くページ：FX Space、SEL Fine、ENV Life、LFO Sends、EDIT Osc、GLO Setup、HOME Drones、SAVE Store、ARP Swell、SEQ Partner、PLAY On/off、REC Loop">
+<img src="../../../img/panel-buttons.png" width="400" alt="FM-1の12個のボタンと、それぞれが開くページ：FX Space、SEL Fine、ENV Noise、LFO Sends、EDIT Osc、GLO Setup、HOME Drones、SAVE Store、ARP Swell、SEQ Partner、PLAY On/off、REC Loop">
 
 | ボタン | 働き |
 |---|---|
@@ -67,7 +67,7 @@ FM-1のノブとボタン、そして画面の上にあるヘッダーです。
   設定どおりに戻ります（Bareではドローン IIが鳴りません）。電源を入れたあとも同じです。停止中はPLAYがゆっくり明滅し、パネルのほかの部分は何も動きません。
 - **SAVE**はすぐに保存します（演奏中は約50 ms音量が下がります）。保存していない変更があるときは、ほのかに光ります。
 - **SEL**を押していると、ピッチのノブは1セントずつ、カットオフとレゾナンスは0.1ずつになります。押さえているジェスチャーやブレンドを、その深さでキープできるときに光ります。
-- **REC：**タップで記録、タップでループ、タップで停止。最大5分で、時間はヘッダーに出ます。[レシピ](../recipes/performing.md#loop)を
+- **REC：**タップで記録、タップでループ、タップで停止（ノブ、ジェスチャー、シーン、MIDIキーボードのノート）。最大5分で、時間はヘッダーに出ます。[レシピ](../recipes/performing.md#loop)を
   見てください。
 - **OCT− / OCT+：**タップで次の波形、[[SEL]] + OCTで前の波形。波形はリストで表示され、LFOは止めたところの波形になります。
   それぞれのライトが、その波に合わせて脈打ちます。

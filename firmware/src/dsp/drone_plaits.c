@@ -65,6 +65,17 @@ static const float PL_LV_N[PL_NENG - 1][6] = {
     {0.667f, 0.942f, 1.349f, 1.740f, 2.220f, 2.354f},
 };
 
+/* ADDITIVE'S WAVE ON HIGH NOTES (ledger 173, the 0.4 QA): Wave (Timbre) picks the loudest of its 24 harmonics, so on
+ * a high note its top half went over 10 kHz and, past the hearing, silent (C#5: Wave 75-100 all above 10 kHz; D#6
+ * silent). Above the middle of the room a note has (the loudest harmonic under ~8 kHz), the rest of the turn is squeezed into it, so every part is heard and the lower half plays the harmonics it did (Evan, 2026-12-04: a squeeze of the whole knob moved Wave 25 to a lower pitch);
+ * from E4 down it is as before */
+static float pl_add_timbre(float t, float note)
+{
+    const float top = fm_clampf((18.18f * fm_exp2f((69.0f - note) * (1.0f / 12.0f)) - 1.0f) * (1.0f / 23.0f), 0.0f, 1.0f),
+                k = 0.5f * top;
+    return t < k ? t : k + (t - k) * (top - k) / (1.0f - k);
+}
+
 static float pl_tab11(const float *t, float x)   /* a table over 0, 10, .. 100, at x (0..1) */
 {
     const float v = fm_clampf(x * 10.0f, 0.0f, 10.0f);
@@ -177,7 +188,10 @@ static float nz_tab(const float *t, int p)  /* a table over a knob (0, 10, .. 10
 /* ... and its level by the note it plays (MIDI 36, 48, .. 96; Evan, 2026-11-24: on the drone's own note it sounded
  * lower and darker than the noise voice): an engine tuned low puts its energy where the ear hears little (Noise 200,
  * white the reference, the host: Filtered -15.9 -8.9 -3.5 -1.3 -1.7 -8.5 dB, Particle -21.6 -10.0 -3.2 -1.1 -0.5
- * -1.6), made up to our white noise as far as +6 dB and peaks under 0.85 allow (low, it stays darker: its sound) */
+ * -1.6), made up to our white noise as far as +6 dB and peaks under 0.85 allow (low, it stays darker: its sound).
+ * Ledger 172 (the 0.4 QA): low, they filled the headroom (5-35 % of samples in the output's clip); now tuned no
+ * lower than C3 (nz_after) and their boom under 200 Hz taken out (a high-pass in the job, drone_plaits.cc): at or over
+ * our white noise above 200 Hz all along Noise 0-200, under 0.5 % clipped */
 static const float NZ_NT[2][6] = {{1.995f, 1.995f, 1.496f, 1.161f, 1.216f, 1.995f},
                                   {1.995f, 1.884f, 1.445f, 1.135f, 1.059f, 1.202f}};
 static float nz_nt(int e, float note)       /* engine e's make-up at its note */
@@ -430,6 +444,8 @@ static void nz_after(int g, int ran)        /* (CPU0, no job out) drone g's nois
     q->x = nz_xf[g];
     q->xs = nz_xs[g];
     q->note = pl_note[g] + 12.0f * pfs[P_NZ_OCT_0 + g];
+    while (q->note < 48.0f)                 /* no lower than C3, by octaves (ledger 172): below, its energy is under */
+        q->note += 12.0f;                   /* 200 Hz, heard 4-30 dB under our white noise, and it clipped */
     q->g_new = nz_mk(g, nz_last[g]) * nz_nt(nz_last[g], q->note);
     q->g_old = nz_mk(g, nz_old[g]) * nz_nt(nz_old[g], q->note);
     pl_job_in.w[z] = pl_r[z] + pl_fill[z];
@@ -526,10 +542,12 @@ static void pl_after(int ran)               /* (CPU0, no job out) what the job m
                                              * its LFO a quarter cycle on (row 30(b): the two circle) */
         q->morph = mw_now(g);
         q->o_harm = q->harm;
-        q->o_timbre = q->timbre;
+        q->o_timbre = q->old == PL_ADDITIVE ? pl_add_timbre(q->timbre, q->note) : q->timbre;
+        if (q->eng == PL_ADDITIVE)
+            q->timbre = pl_add_timbre(q->timbre, q->note);
         q->o_morph = q->morph;
         q->g_new = PL_GAIN[q->eng] * pl_mk(q->eng, q->timbre, q->morph, q->harm, q->note);   /* its knobs as heard */
-        q->g_old = PL_GAIN[q->old] * pl_mk(q->old, q->timbre, q->morph, q->harm, q->note);
+        q->g_old = PL_GAIN[q->old] * pl_mk(q->old, q->o_timbre, q->morph, q->harm, q->note);
     }
     nz_after(0, ran);
     nz_after(1, ran);

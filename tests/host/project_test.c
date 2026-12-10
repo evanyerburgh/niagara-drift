@@ -45,7 +45,7 @@ static void store_v31(const project_t *p)
     o.bank = p->bank;
     o.mtime = p->mtime;
     o.scene_used = p->scene_used;
-    for (i = 0; i < NSCENES; i++)
+    for (i = 0; i < NPLAY; i++)
         memcpy(o.scene[i], p->scene[i], sizeof o.scene[i]);
     memcpy(store[OBJ_PROJ], &o, sizeof o);
     store_n[OBJ_PROJ] = (int)sizeof o;
@@ -105,9 +105,9 @@ int main(void)
           !scene_get(0, 2) && !scene_get(1, 1) && !scene_get(2, 0) && scene_has(BANK_D + 2, 0) &&
               scene_has(BANK_D + 2, 5) && !scene_has(BANK_D + 2, 6) && proj_note_presets == 6);
     check("the scenes' Colours converted, B's too", a1[DR_GP(1, GP_NCOLOR)] == 100 && b4[DR_GP(1, GP_NCOLOR)] == 100);
-    check("saved: the project and banks B and C written", project_save() == 0 && store_n[OBJ_PROJ] == (int)sizeof(project_t) &&
-                                                       store_n[OBJ_BANKB] == (int)sizeof(bank_t) &&
-                                                       store_n[OBJ_BANKC] == (int)sizeof(bank_t));
+    check("saved: the project and banks B and C written", project_save() == 0 && store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) &&
+                                                       store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t) &&
+                                                       store_n[OBJ_BANKC] == (int)sizeof(bank_v54_t));
     proj.par[DR_GP(0, GP_PITCH)] = 5000;
     check("a scene into C3", scene_put(2, 2) == 0 && scene_get(2, 2) && project_save() == 0 && store_n[OBJ_BANKC]);
     check("no Preset can be saved over (P3, P16)", scene_put(BANK_PRESETS, 2) != 0 &&
@@ -250,7 +250,7 @@ int main(void)
                   scene_get(1, 2)[DR_GP(0, GP_PITCH)] == 2222 && scene_get(1, 2)[P_WANDER] == 0 &&
                   scene_get(1, 2)[P_GD_1] == dr_param_info(P_GD_1)->def);
         check("... and B written again in the new layout on the next save",
-              project_save() == 0 && store_n[OBJ_BANKB] == (int)sizeof(bank_t));
+              project_save() == 0 && store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t));
     }
     {   /* PR #12's (22): the macros, 94 values a sound; the effects' four take their defaults */
         static proj_v22_t p22;
@@ -285,7 +285,7 @@ int main(void)
                   scene_get(2, 0)[P_CHAR] == 77 && scene_get(2, 0)[P_DLY_TYPE] == 3 &&
                   scene_get(2, 0)[P_PRESS_SENS] == 50);
         check("... and C written again in the new layout on the next save",
-              project_save() == 0 && store_n[OBJ_BANKC] == (int)sizeof(bank_t));
+              project_save() == 0 && store_n[OBJ_BANKC] == (int)sizeof(bank_v54_t));
     }
     old_project(20u);
     check("v0.2's first (20) loads, Colours as they were",
@@ -320,7 +320,7 @@ int main(void)
                   scene_get(0, 1)[P_DLY_TYPE] == 4 && scene_get(1, 0)[P_DLY_TYPE] == 1);
         check("... the reverb's route (new in 33) as it was: both the drones and their echoes into it",
               proj.par[P_DLY_ROUTE] == 0 && scene_get(0, 0)[P_DLY_ROUTE] == 0 && scene_get(1, 0)[P_DLY_ROUTE] == 0);
-        check("... and written again in 33 on the next save", project_save() == 0 && store_n[OBJ_BANKB] == (int)sizeof(bank_t));
+        check("... and written again in 33 on the next save", project_save() == 0 && store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t));
     }
     {   /* 34 (#43): 101 values a sound, before the LFO's, the delay's and the scenes' clock values */
         static proj_v34_t p34;
@@ -1205,6 +1205,67 @@ int main(void)
             bad += !a || *a != *b;
         }
         check("the sixteen Presets' names, in order", bad == 0);
+    }
+    {   /* 0.4.1: RAM holds keys 1-8; the flash keeps 0.4's twelve slots, 9-12 as they were (a scene stored there, unplayed,
+         * by a first 0.3 start cut short), so 0.4 and 0.4.1 read each other's saves */
+        static proj_v54_t o;
+        static bank_v54_t bb;
+        static uint8_t keep9[sizeof o.scene[9]], keepb[sizeof bb.scene[10]];
+        const proj_v54_t *st;
+        const bank_v54_t *sb;
+        int i, k;
+        project_defaults();
+        proj.magic = PROJ_MAGIC;
+        proj.format = PROJ_FORMAT;
+        memset(&o, 0, sizeof o);
+        memcpy(&o, &proj, sizeof proj);        /* (head and keys 1-8 as 0.4 laid them out) */
+        for (k = 0; k < DR_NPARAMS; k++) {
+            o.scene[0][k] = o.scene[9][k] = dr_param_info(k)->def;
+            bb.scene[1][k] = bb.scene[10][k] = dr_param_info(k)->def;
+        }
+        o.scene[0][DR_GP(0, GP_PITCH)] = 4400;
+        o.scene[9][DR_GP(0, GP_PITCH)] = 4409;
+        ((project_t *)&o)->scene_used = 1u << 0 | 1u << 9;
+        ((project_t *)&o)->bank = 1;
+        bb.scene[1][DR_GP(0, GP_PITCH)] = 4501;
+        bb.scene[10][DR_GP(0, GP_PITCH)] = 4510;
+        ((bank_t *)&bb)->magic = BANK_MAGIC;
+        ((bank_t *)&bb)->format = PROJ_FORMAT;
+        ((bank_t *)&bb)->used = 1u << 1 | 1u << 10;
+        memset(store_n, 0, sizeof store_n);
+        memcpy(store[OBJ_PROJ], &o, sizeof o);
+        store_n[OBJ_PROJ] = (int)sizeof o;
+        memcpy(store[OBJ_BANKB], &bb, sizeof bb);
+        store_n[OBJ_BANKB] = (int)sizeof bb;
+        memcpy(keep9, o.scene[9], sizeof keep9);
+        memcpy(keepb, bb.scene[10], sizeof keepb);
+        check("0.4's save (54) loads in 0.4.1: A1 and B2 play, A10 and B11 aren't keys",
+              project_load() == 0 && proj.bank == 1 && scene_get(0, 0) && scene_get(0, 0)[DR_GP(0, GP_PITCH)] == 4400 &&
+                  scene_get(1, 1) && scene_get(1, 1)[DR_GP(0, GP_PITCH)] == 4501 && !scene_has(0, 9) &&
+                  !scene_get(1, 10) && scene_put(0, 9) != 0);
+        proj.par[DR_GP(0, GP_PITCH)] = 4600;
+        check("A2 and B3 saved", scene_put(0, 1) == 0 && scene_put(1, 2) == 0 && project_save() == 0);
+        st = (const proj_v54_t *)store[OBJ_PROJ];
+        sb = (const bank_v54_t *)store[OBJ_BANKB];
+        check("... written in 0.4's layout, 3,796 B the project", sizeof(proj_v54_t) == 3796u &&
+              store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) && store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t) &&
+              memcmp(st, &proj, sizeof proj) == 0 && memcmp(sb, &bank_bc[0], sizeof bank_bc[0]) == 0);
+        check("... A10 and B11 kept as stored, byte for byte, their bits too",
+              memcmp(st->scene[9], keep9, sizeof keep9) == 0 && memcmp(sb->scene[10], keepb, sizeof keepb) == 0 &&
+                  (((const project_t *)st)->scene_used >> 9 & 1u) && (((const bank_t *)sb)->used >> 10 & 1u));
+        for (i = 10, k = 0; i < NSCENES; i++)
+            for (int j = 0; j < DR_NPARAMS; j++)
+                k |= st->scene[i][j];
+        check("... the empty slots 11-12 stay zeros", k == 0);
+        memset(&proj, 0, sizeof proj);
+        check("... read back: A2 and B3 as saved", project_load() == 0 && scene_get(0, 1) &&
+              scene_get(0, 1)[DR_GP(0, GP_PITCH)] == 4600 && scene_get(1, 2) && scene_get(1, 2)[DR_GP(0, GP_PITCH)] == 4600 &&
+              scene_get(0, 0)[DR_GP(0, GP_PITCH)] == 4400);
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        proj.scene_used |= 1u << 9;            /* a bit with nothing behind it on the flash (none there) */
+        check("a first save (nothing on the flash): keys 9-12 empty", project_save() == 0 &&
+              store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) && !(((const project_t *)store[OBJ_PROJ])->scene_used >> 9 & 1u));
     }
     printf("project: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;

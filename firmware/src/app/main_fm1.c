@@ -206,16 +206,17 @@ static int c2_wait_pl(void)                         /* pl_end: the job back. Its
 }
 #endif
 
+#ifndef OM_BUILD_ID
+#error "OM_BUILD_ID: tools/build.py gives the sources' hash"
+#endif
+
 static void c2_start(void)                          /* power-on, before the audio and the timers */
 {
-    static const char when[] = __DATE__ " " __TIME__;
-    uint32_t i, x = 0x12345678u, id = 2166136261u;
+    uint32_t i, x = 0x12345678u;
     for (i = 0; i < C2_WORDS; i++)
         c2_table[i] = x = x * 1664525u + 1013904223u;
     c2_sum = c2_table_sum();
-    for (i = 0; when[i]; i++)
-        id = (id ^ (uint8_t)when[i]) * 16777619u;
-    fm1_cpu1_bar_build(id);                         /* a bar a crash set for an earlier build is lifted */
+    fm1_cpu1_bar_build(OM_BUILD_ID);                /* the sources' hash (tools/build.py): a bar a crash set for an earlier build is lifted */
     if (!bootguard.failed && !safe_mode)            /* not after a failed start: one core */
         c2.two = fm1_cpu1_start() == 0;
 #if OM_PL_EARLY
@@ -327,15 +328,35 @@ static void render_block(int32_t *o)                /* ALNK0: one half, measured
     om_dbg.in_audio = 0;
 }
 
+#if OM_AUDIO_AHEAD
+#include "audio_commit.c"                           /* the block rendered last time, copied in while its half is free */
+#endif
+
+/* THE AUDIO, A BLOCK AHEAD (OM_AUDIO_AHEAD, fm1-base's audio_ahead: Charles Vestal, 2026-11-08 / 11-27; the heavy sound
+ * of 2026-12-10 dropped blocks at scene changes, its blocks ~96 % of their time and the change's 10-13 % over): each
+ * half plays the block rendered the time before, then the next is rendered aside. A render may run past its half: the
+ * next half is then pending as this returns and is served at once, so a run of slow blocks plays whole while its
+ * lateness stays under a block (the main loop waits meanwhile). A half missed anyway is dropped with the next, so the
+ * main loop gets its time. One block (5.8 ms) more between a move and the sound; the samples the same. */
 void fm1_alnk0_irq(void)                            /* via isr_alnk0 (hal/fm1_isr.S) */
 {
     uint8_t p = fm1_audio_pending();
     fm1_audio_ack_aux(p);
     if (p & FM1_AUDIO_HALF) {
         uint32_t half = fm1_audio_free_half();
+#if OM_AUDIO_AHEAD
+        uint32_t ok;
+        fm1_audio_ack_half();
+        ok = audio_commit(half);                    /* the block rendered last time */
+        render_block(aside);                        /* the next */
+        if (!ok && (fm1_audio_pending() & FM1_AUDIO_HALF))
+            fm1_audio_ack_half();                   /* (a half missed anyway: the next dropped too, for the main loop) */
+        if (!ok) {
+#else
         render_block(&abuf[half * HALF_WORDS]);
         fm1_audio_ack_half();
         if (fm1_audio_free_half() != half) {
+#endif
             om_dbg.late++;                         /* the DMA moved on while we rendered */
             audio_xruns++;
         }

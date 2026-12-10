@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Watch the FM-1's key pressure live, over USB-MIDI (Niagara Drift's test build, read-only).
+"""Watch the FM-1's key pressure live, over USB-MIDI (a build made with OM_PRESSURE_MIDI=1 ./build.sh, read-only).
 
   fm1_pressure.py [SECONDS] [--trace]   listen for SECONDS (default 60), print each press (--trace: every
                                         reading of it, in order), then a summary per key

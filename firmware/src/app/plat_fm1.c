@@ -154,8 +154,9 @@ static void plat_pressure_init(void)
  * press and read a fast hard press as 0, on Evan's FM-1): the pill's resistance (the driven reading less the
  * diode, SN_DBASE) on a log scale, conductive rubber's resistance falling as a power of the force: 0 at
  * PR_LIGHT (a light touch that seats), 100 % at PR_FIRM (a firm press). Smoothed over ~30 ms. Every 5 ms
- * from the main loop. For measuring, over USB: the pressure as polyphonic aftertouch (the key as a note,
- * F3 = 53), and the raw driven reading / 8 as CC (the key's number, 0..26) on channel 16; both 0 when let go. */
+ * from the main loop. Over USB, the pressure as polyphonic aftertouch (the key as a note, F3 = 53; the MIDI page's
+ * "What goes out"); for measuring, in a build with OM_PRESSURE_MIDI (main.c; off in players' builds since 0.4.1),
+ * the raw driven reading / 8 as CC (the key's number, 0..26) on channel 16; both 0 when let go. */
 /* driven readings, measured on Evan's FM-1 (2026-10-16, tools/fm1_pressure.py, F3 B3 E4 G4): a light touch
  * 920 .. 1016, the firmest press 480 .. 528. 0 % under a resting finger, 100 % within every key's firm press */
 #define PR_LIGHT 900.0f
@@ -185,7 +186,8 @@ static void plat_pressure_poll(void)
         if (sn_key[i].st != SN_DOWN || !sn_key[i].dn) {
             if (p_raw[i]) {                                    /* let go: both to 0 (a held key's raw never is) */
                 plat_midi_out(0x0Au | 0xA0u << 8 | (53u + i) << 16);
-                plat_midi_out(0x0Bu | 0xBFu << 8 | i << 16);
+                if (OM_PRESSURE_MIDI)
+                    plat_midi_out(0x0Bu | 0xBFu << 8 | i << 16);
             }
             p_s[i] = 0.0f;
             p_val[i] = 0;
@@ -203,14 +205,12 @@ static void plat_pressure_poll(void)
         p_s[i] += (x - p_s[i]) * 0.17f;
         p = (uint8_t)(p_s[i] * 127.0f + 0.5f);
         raw = (uint8_t)(sn_key[i].d >> 3 > 127u ? 127u : sn_key[i].d >> 3);
-        if (p != p_val[i]) {
-            p_val[i] = p;
+        if (p != p_val[i])
             plat_midi_out(0x0Au | 0xA0u << 8 | (53u + i) << 16 | (uint32_t)p << 24);
-        }
-        if (raw != p_raw[i]) {
-            p_raw[i] = raw;
+        p_val[i] = p;
+        if (raw != p_raw[i] && OM_PRESSURE_MIDI)
             plat_midi_out(0x0Bu | 0xBFu << 8 | i << 16 | (uint32_t)raw << 24);
-        }
+        p_raw[i] = raw;
     }
 }
 int plat_pressure(uint32_t k) { return k < NKEYS && sense_is_analog(k) ? p_val[k] : -1; }

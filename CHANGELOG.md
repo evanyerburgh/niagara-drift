@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.1 (2026-12)
+
+Fixes for 0.4: no dropouts on the heaviest sounds, MASTER turns without clicks, Wander plays with the drones far
+apart, and the loop keeps a keyboard's notes. An update from 0.4 keeps your sound and scenes, and 0.4 still reads a sound saved on 0.4.1. Tested on
+an older FM-1.
+
+- **Dropouts:** on the heaviest sounds (the Strings with both drones on engines and noises, during a scene change)
+  the audio could drop out for a moment. It now prepares the sound a moment ahead and catches up instead.
+- **MASTER** turned while a drone plays no longer clicks: the volume glides instead of stepping.
+- **Wander** with the drones more than two octaves apart lost the notes on one side (from three octaves it moved only
+  toward drone I), and from about four octaves apart (drone I very low) it found none and held still; it now moves both
+  ways however far apart they are, so a sound with the drones far apart plays a different melody. The Pitch moves picture keeps its size then, its rungs named by their
+  note (root, 4th, 5th).
+- **The loop** (REC) records notes from a MIDI keyboard, over USB or the TRS jack, with your other moves.
+- **MIDI out:** a pressed key no longer also sends control changes on channel 16 (readings left from testing), which a
+  DAW listening could take as bank select, volume or pan. The pressure still goes out as aftertouch on channel 1.
+- **The Strings' Mix:** the bottom of the knob was almost silent; from 1 up the strings are now heard, a faint ring
+  at first. From 30 up nothing changed.
+- **The engines:** Filtered and Particle noise on low notes boom far less into the output's clip (Filtered at a high
+  Noise can still clip on the lowest notes, under D2); Additive's Wave on high notes is heard across its whole turn.
+
 ## 0.4 (2026-12)
 
 Strings that ring in sympathy with the drones, six new voices for each drone, and noises tuned to them. An update from

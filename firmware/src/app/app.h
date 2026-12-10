@@ -2,6 +2,7 @@
 /* Niagara Drift app: the project (everything that is saved) and the app's entry points. Included by the unity
  * build after gfx.c (drawing helpers in scope) and by the host simulator. */
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include "plat.h"
 #include "../dsp/drone.h"
@@ -91,16 +92,18 @@ typedef struct {
                                           * where a sound of theirs started from) */
     uint8_t snd_chg;                     /* ... and whether a hand has moved it since */
     uint8_t rsv[2];                      /* room to grow: an older, shorter project loads (zeros here) */
-    uint16_t scene_used;                 /* bank A: bit n, scene n holds a sound */
-    int16_t scene[NSCENES][DR_NPARAMS];  /* bank A: every parameter, recalled but for the room's settings */
+    uint16_t scene_used;                 /* bank A: bit n, scene n holds a sound (9-12: one stored on the flash, unplayed) */
+    int16_t scene[NPLAY][DR_NPARAMS];    /* bank A: every parameter, recalled but for the room's settings; keys 1-8
+                                          * (0.4.1: the flash keeps 12 slots, 9-12 there only: project.c, proj_v54_t) */
 } project_t;
 _Static_assert(sizeof(project_t) <= PLAT_STORE_MAX, "the project must fit one flash object");
 
-typedef struct {                         /* banks B and C, and the Presets saved over (before 2026-10-19): an object each */
+typedef struct {                         /* banks B and C: an object each; keys 1-8 in RAM (0.4.1: the flash keeps 12
+                                          * slots, 9-12 there only: project.c, bank_v54_t) */
     uint32_t magic, format;
     uint16_t used;
     uint16_t rsv;
-    int16_t scene[NSCENES][DR_NPARAMS];
+    int16_t scene[NPLAY][DR_NPARAMS];
 } bank_t;
 _Static_assert(sizeof(bank_t) <= PLAT_STORE_MAX, "a bank must fit one flash object");
 typedef struct {                         /* banks D, E, F (v0.3): an object each, keys 1-8 only (9-12 are gestures) */

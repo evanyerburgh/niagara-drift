@@ -151,6 +151,80 @@ check("not found, the FM-1's port held by another app: the log names it, why: bu
 check("not found, an FM-1 port that doesn't answer: the log says no answer, why: silent",
       (await notFound(access([port("Niagara Drift FM-1")], [port("Niagara Drift FM-1")]))) === "silent | MIDI ports: Niagara Drift FM-1: no answer");
 
+// the FM-1 under another firmware's name (every Felucca-based firmware has the same USB IDs, so a computer may show
+// ours as "Tessera Update" or "Caravel"): a port with "update" in its name is probed; a port that reconnects is
+// probed whatever its name (asked for with onReplug); other gear is never sent anything
+const IDREPLY = (text) => {
+  const d = [0x00, 0x59, 0x11, 0, 0, 0, ...[...text.padEnd(27, "\0")].map((c) => c.charCodeAt(0)), 0];
+  return [0xF0, ...pack7(d), 0xF7];
+};
+const fm1 = (name, identity) => {
+  const p = { id: name, type: "input", name, state: "connected", onmidimessage: null, sent: 0, async open() {},
+    send(b) { p.sent++; if (b[0] === 0xF0 && b[1] === 0x00 && b[2] === 0x32) setTimeout(() => p.onmidimessage && p.onmidimessage({ data: IDREPLY(identity) }), 1); } };
+  return p;
+};
+const live = (ins) => {
+  const acc = { inputs: new Map(ins.map((p) => [p.id, p])), outputs: new Map(ins.map((p) => [p.id, p])), listeners: [],
+    addEventListener(t, f) { acc.listeners.push(f); },
+    replug(p) { for (const st of ["disconnected", "connected"]) { p.state = st; acc.listeners.forEach((f) => f({ port: p })); } } };
+  return acc;
+};
+{
+  const loader = fm1("Tessera Update", "ota-FM-1_900"), other = fm1("Keystep", "XX-1_001");
+  const acc = live([loader, other]);
+  const got = await new Updater(acc).find((id) => /^ota-/.test(id.model));
+  check("update mode under another firmware's name (\"Tessera Update\"): found by its name; other gear sent nothing",
+        got && got.id.text === "ota-FM-1_900" && other.sent === 0);
+}
+{
+  const ours = fm1("Caravel", "FM-1_8000400"), other = fm1("Keystep", "XX-1_001");
+  const acc = live([ours, other]);
+  const up = new Updater(acc);
+  let asked = 0;
+  up.onReplug = () => { asked++; acc.replug(ours); };
+  const got = await up.running();
+  check("the FM-1 running under another firmware's name (\"Caravel\"): not probed, a replug asked, then found",
+        asked === 1 && got && got.id.text === "FM-1_8000400" && other.sent === 0);
+}
+{
+  const other = fm1("Keystep", "XX-1_001");
+  const up = new Updater(live([other]));
+  let asked = 0;
+  up.onReplug = () => { asked++; };
+  const t0 = Date.now();
+  const lines = [];
+  up.log = (l) => lines.push(l);
+  let e = null;
+  try { await up.backup(); } catch (err) { e = err; }
+  check("no FM-1 and nothing replugged: asked once, waits 30 s, not found (why: none); other gear sent nothing",
+        asked === 1 && e && e.code === "notfound" && e.why === "none" && other.sent === 0 && Date.now() - t0 >= 29000);
+}
+
+{
+  // the FM-1 switching to update mode under a name no filter knows ("Galleon"): the port that reconnects is probed
+  const ours = fm1("Galleon", "FM-1_8000400"), other = fm1("Keystep", "XX-1_001");
+  const acc = live([other]);
+  const up = new Updater(acc);
+  acc.inputs.set(ours.id, ours); acc.outputs.set(ours.id, ours);
+  ours.state = "disconnected"; acc.replug(ours);
+  const ota = fm1("Galleon", "ota-FM-1_900");
+  acc.inputs.set(ota.id, ota); acc.outputs.set(ota.id, ota);
+  const got = await up.waitFor((id) => /^ota-/.test(id.model), 3000);
+  check("update mode under an unknown name (\"Galleon\"), after a reconnect: found; other gear sent nothing",
+        got && got.id.text === "ota-FM-1_900" && other.sent === 0);
+}
+{
+  // an FM-1 already stuck in update mode under an unknown name: device(null) asks for a replug and finds it
+  const ota = fm1("Galleon", "ota-FM-1_900"), other = fm1("Keystep", "XX-1_001");
+  const acc = live([ota, other]);
+  const up = new Updater(acc);
+  let asked = 0;
+  up.onReplug = () => { asked++; acc.replug(ota); };
+  const got = await up.device(null);
+  check("stuck in update mode under an unknown name: a replug asked, then found",
+        asked === 1 && got && got.id.text === "ota-FM-1_900" && other.sent === 0);
+}
+
 if (process.argv[2]) writeFileSync(process.argv[2], text);
 console.log(fails ? `backup: ${fails} FAILED` : "backup: all ok");
 process.exit(fails ? 1 : 0);

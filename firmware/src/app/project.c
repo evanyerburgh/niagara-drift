@@ -316,8 +316,8 @@ int scene_has(int bank, int n)                 /* scene n of a bank holds a soun
     if (n < 0 || n >= NSCENES)
         return 0;
     switch (bank) {
-    case 0: return proj.scene_used >> n & 1u;
-    case 1: case 2: return bank_bc[bank - 1].used >> n & 1u;
+    case 0: return n < NPLAY && (proj.scene_used >> n & 1u);
+    case 1: case 2: return n < NPLAY && (bank_bc[bank - 1].used >> n & 1u);
     case BANK_D: case BANK_D + 1: case BANK_D + 2: return n < NPLAY && (bank_x[BX(bank)].used >> n & 1u);
     case BANK_PRESETS: return n < NPLAY;   /* P1-P8 on keys */
     case BANK_PRESETS2: return n < NPRESETS - NPLAY;   /* P9 .. on keys 1 .. */
@@ -330,8 +330,8 @@ const int16_t *scene_get(int bank, int n)      /* a Preset's stays as given unti
     if (n < 0 || n >= NSCENES)
         return 0;
     switch (bank) {
-    case 0: return proj.scene_used >> n & 1u ? proj.scene[n] : 0;
-    case 1: case 2: return bank_bc[bank - 1].used >> n & 1u ? bank_bc[bank - 1].scene[n] : 0;
+    case 0: return n < NPLAY && (proj.scene_used >> n & 1u) ? proj.scene[n] : 0;
+    case 1: case 2: return n < NPLAY && (bank_bc[bank - 1].used >> n & 1u) ? bank_bc[bank - 1].scene[n] : 0;
     case BANK_D: case BANK_D + 1: case BANK_D + 2:
         return n < NPLAY && (bank_x[BX(bank)].used >> n & 1u) ? bank_x[BX(bank)].scene[n] : 0;
     case BANK_PRESETS:                         /* the firmware's, fixed (2026-10-19) */
@@ -346,8 +346,7 @@ int scene_put(int bank, int n)
 {
     int16_t *d;
     int k;
-    if (n < 0 || n >= NSCENES || bank < 0 || bank >= NBANKS || BANK_IS_PRESETS(bank) ||   /* the Presets are fixed */
-        (BANK_X(bank) && n >= NPLAY))
+    if (n < 0 || n >= NPLAY || bank < 0 || bank >= NBANKS || BANK_IS_PRESETS(bank))   /* the Presets are fixed; keys 1-8 */
         return -1;
     if (BANK_X(bank)) {
         d = bank_x[BX(bank)].scene[n];
@@ -895,8 +894,27 @@ typedef struct {                               /* D, E, F in 53 */
     uint16_t used, rsv;
     int16_t scene[NPLAY][NP53];
 } bank8_v53_t;
+/* 54 as stored: bank A's and B's / C's 12 slots, as 0.4 wrote them. Since 0.4.1 RAM holds keys 1-8 (project_t, bank_t:
+ * the same layout, cut after slot 8); a save keeps slots 9-12 as the flash has them (store_kept), so 0.4 reads a 0.4.1
+ * save and the reverse. 3.5 KB of RAM less (Evan, 2026-12-10: room for 0.4.2) */
+typedef struct {
+    uint8_t head[offsetof(project_t, scene)];
+    int16_t scene[NSCENES][DR_NPARAMS];
+} proj_v54_t;
+typedef struct {
+    uint8_t head[offsetof(bank_t, scene)];
+    int16_t scene[NSCENES][DR_NPARAMS];
+} bank_v54_t;
+_Static_assert(sizeof(proj_v54_t) == offsetof(project_t, scene) + sizeof(int16_t) * NSCENES * DR_NPARAMS &&
+               sizeof(proj_v54_t) % 4u == 0 && sizeof(project_t) == offsetof(project_t, scene) +
+               sizeof(int16_t) * NPLAY * DR_NPARAMS, "the project's stored layout is 0.4's (3,796 B)");
+_Static_assert(sizeof(bank_v54_t) == offsetof(bank_t, scene) + sizeof(int16_t) * NSCENES * DR_NPARAMS &&
+               sizeof(bank_v54_t) % 4u == 0 && sizeof(bank_t) == offsetof(bank_t, scene) +
+               sizeof(int16_t) * NPLAY * DR_NPARAMS, "a bank's stored layout is 0.4's");
 typedef union {
-    project_t p;
+    project_t p;                               /* (54's first eight slots; o54 all twelve) */
+    proj_v54_t o54;
+    bank_v54_t b54;
     proj_v31_t o31;
     bank_v31_t b31;
     proj_v32_t o32;
@@ -983,120 +1001,120 @@ static void bank_load(int b)                   /* B (1) or C (2): from its objec
         *k = ld.b;
     } else if (ld.b.format == 53u) {           /* 53: 143 values a sound (before the noise sends) */
         k->used = ld.b53.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b53.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 52u) {           /* 52: 140 values a sound (before the effects LFO's target) */
         k->used = ld.b52.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b52.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 51u) {           /* 51: a test build's 139 values a sound */
         k->used = ld.b51.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b51.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 50u) {           /* 50: a test build's 138 values a sound */
         k->used = ld.b50.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b50.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 49u) {           /* 49: 137 values a sound (before the notes' channels) */
         k->used = ld.b49.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b49.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 47u || ld.b.format == 48u) {   /* 47, 48: test builds' noise (124, 131 values a
                                                                * sound): read as 46, the noise left at its defaults */
         const uint16_t u = ld.b.format == 47u ? ld.b47.used : ld.b48.used;
         k->used = u;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b.format == 47u ? ld.b47.scene[i] : ld.b48.scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 46u) {           /* 46: 121 values a sound (before the noise source) */
         const bank_v46_t *o = &ld.b46;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 45u) {           /* 45: 117 values a sound (before the drones' engines) */
         const bank_v45_t *o = &ld.b45;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format >= 41u && ld.b.format <= 44u) {   /* 41-44: 112 values a sound (41, 42 the LFO rate on
                                                                 * an old scale, 43 the X-WAVE and resonance depths) */
         const bank_v44_t *o = &ld.b44;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 39u || ld.b.format == 40u) {   /* 39, 40: 111 values a sound (Tune in cents; 39 the
                                                                * Tunings in their old order) */
         const bank_v40_t *o = &ld.b40;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 37u || ld.b.format == 38u) {   /* 37, 38: 110 values a sound (37 the Shape the other
                                                                * way round) */
         const bank_v38_t *o = &ld.b38;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 36u) {           /* 36: 108 values a sound */
         const bank_v36_t *o = &ld.b36;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], 36u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 35u) {           /* 35: 104 values a sound */
         const bank_v35_t *o = &ld.b35;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], 35u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 34u) {           /* 34: 101 values a sound */
         const bank_v34_t *o = &ld.b34;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], 34u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 33u) {           /* 33: 100 values a sound */
         const bank_v33_t *o = &ld.b33;
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], 33u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 32u) {           /* 32: 99 values a sound */
         const bank_v32_t *o = &ld.b32;         /* read in place (a copy was 2.4 KB of RAM) */
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], 32u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format >= 23u && ld.b.format < 32u) {   /* 23-31: 98 values a sound */
         const bank_v31_t *o = &ld.b31;         /* read in place, as all of them (copies were 12 KB of RAM) */
         k->used = o->used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], o->scene[i], ld.b.format);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 22u) {
         k->used = ld.b22.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b22.scene[i], 22u);
         bank_dirty |= (uint8_t)(1u << b);
     } else if (ld.b.format == 21u) {
         k->used = ld.b21.used;
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(k->scene[i], ld.b21.scene[i], 21u);
         bank_dirty |= (uint8_t)(1u << b);
     } else {
         return;
     }
     k->format = PROJ_FORMAT;
-    for (i = 0; i < NSCENES; i++)
+    for (i = 0; i < NPLAY; i++)
         if ((k->used >> i & 1u) && !in_range(k->scene[i]))
             k->used &= (uint16_t)~(1u << i);
 }
@@ -1184,7 +1202,7 @@ static const int16_t *old_scene(int n, uint32_t *from)   /* scene n of the bank 
 {
     uint32_t f = ld.b.format;
     *from = f;
-    if (f == PROJ_FORMAT) return ld.b.scene[n];
+    if (f == PROJ_FORMAT) return ld.b54.scene[n];
     if (f == 53u) return ld.b53.scene[n];
     if (f == 52u) return ld.b52.scene[n];
     if (f == 51u) return ld.b51.scene[n];
@@ -1223,9 +1241,9 @@ static void presets_move(void)
         for (b = 2; b >= 0; b--) {             /* C, B, A */
             uint16_t u = b ? bank_bc[b - 1].used : proj.scene_used;
             int16_t *d;
-            for (i = 0; i < NSCENES && (u >> i & 1u); i++)
+            for (i = 0; i < NPLAY && (u >> i & 1u); i++)
                 ;
-            if (i == NSCENES)
+            if (i == NPLAY)                 /* (none: it stays in the old object) */
                 continue;
             d = b ? bank_bc[b - 1].scene[i] : proj.scene[i];
             widen(d, src, from);
@@ -1278,6 +1296,39 @@ static int free_key(int b)                     /* the first empty key 1-8 of ban
             return i;
     return -1;
 }
+static const int16_t *a_scene(int n, uint32_t f)   /* scene n of a project in ld saved in format f (< 36): 0 none */
+{
+    if (f == 35u) return ld.o35.scene[n];
+    if (f == 34u) return ld.o34.scene[n];
+    if (f == 33u) return ld.o33.scene[n];
+    if (f == 32u) return ld.o32.scene[n];
+    if (f >= 23u && f < 32u) return ld.o31.scene[n];
+    if (f == 22u) return ld.o22.scene[n];
+    if (f == 21u) return ld.o21.scene[n];
+    if (f == 19u || f == 20u) return ld.o20.scene[n];
+    return 0;
+}
+static int extra_scene(int b, int n, int16_t *dst)   /* key n (9-12) of bank A-C (b 0-2), read again from its object
+                                                       * (RAM holds keys 1-8 only since 0.4.1), widened: 1 ok */
+{
+    const int16_t *src;
+    uint32_t f;
+    memset(ld.raw, 0, sizeof ld.raw);
+    if (b == 0) {
+        if (plat_store_load(OBJ_PROJ, ld.raw, sizeof ld.raw) < 8 || ld.p.magic != PROJ_MAGIC)
+            return 0;
+        f = ld.p.format;
+        src = f == PROJ_FORMAT ? ld.o54.scene[n] : a_scene(n, f);
+    } else {
+        if (plat_store_load(BANK_OBJ[b - 1], ld.raw, sizeof ld.raw) < 8 || ld.b.magic != BANK_MAGIC)
+            return 0;
+        src = old_scene(n, &f);
+    }
+    if (!src)
+        return 0;
+    widen(dst, src, f);
+    return in_range(dst);
+}
 static void keys_to_gestures(void)
 {
     /* its own bank first. B's and C's then D and E, saved before them, so a first save cut short never loses one
@@ -1287,11 +1338,16 @@ static void keys_to_gestures(void)
      * moves and copies are on the flash already: only A's own scenes move again, within A, so nothing doubles */
     const int again = bank_fmt[0] >= 36u || bank_fmt[1] >= 36u;
     int b, n, k, i, d;
+    int16_t s[DR_NPARAMS];
     for (b = 0; b < 3; b++)
         for (n = NPLAY; n < NSCENES; n++) {
             if (!(*bank_used(b) >> n & 1u))
                 continue;
-            if (in_de(bank_scene(b, n))) {     /* its copy is on the flash already: not twice */
+            if (!extra_scene(b, n, s)) {       /* unreadable or out of range: dropped, as at any load */
+                *bank_used(b) &= (uint16_t)~(1u << n);
+                continue;
+            }
+            if (in_de(s)) {     /* its copy is on the flash already: not twice */
                 *bank_used(b) &= (uint16_t)~(1u << n);
                 proj_note_moved++;
                 continue;
@@ -1299,7 +1355,7 @@ static void keys_to_gestures(void)
             for (k = 0; k < (again ? 1 : 5); k++) {
                 d = ORDER[b][k];
                 if ((i = free_key(d)) >= 0) {
-                    memcpy(bank_scene(d, i), bank_scene(b, n), sizeof(int16_t) * DR_NPARAMS);
+                    memcpy(bank_scene(d, i), s, sizeof(int16_t) * DR_NPARAMS);
                     *bank_used(d) |= (uint16_t)(1u << i);
                     *bank_used(b) &= (uint16_t)~(1u << n);
                     if (d >= 3)
@@ -1353,7 +1409,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 52u) {                  /* 52: 140 values a sound (before the effects LFO's target) */
         const proj_v52_t *o = &ld.o52;
@@ -1365,7 +1421,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 51u) {                  /* 51: a test build's 139 values a sound */
         const proj_v51_t *o = &ld.o51;
@@ -1377,7 +1433,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 50u) {                  /* 50: a test build's 138 values a sound */
         const proj_v50_t *o = &ld.o50;
@@ -1389,7 +1445,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 49u) {                  /* 49: 137 values a sound (before the notes' channels) */
         const proj_v49_t *o = &ld.o49;
@@ -1401,7 +1457,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 48u) {                  /* 48: a test build's noise, read as 46 */
         const proj_v48_t *o = &ld.o48;
@@ -1413,7 +1469,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 47u) {                  /* 47: a test build's noise, read as 46 */
         const proj_v47_t *o = &ld.o47;
@@ -1425,7 +1481,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 46u) {                  /* 46: 121 values a sound (before the noise source) */
         const proj_v46_t *o = &ld.o46;
@@ -1437,7 +1493,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 45u) {                  /* 45: 117 values a sound (before the drones' engines) */
         const proj_v45_t *o = &ld.o45;
@@ -1449,7 +1505,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from >= 41u && from <= 44u) {   /* 41-44: 112 values a sound (41, 42 the LFO rate on an old scale,
                                                 * 43 the X-WAVE and resonance depths) */
@@ -1462,7 +1518,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 39u || from == 40u) {   /* 39, 40: 111 values a sound (Tune in cents; 39 the Tunings in
                                                 * their old order) */
@@ -1475,7 +1531,7 @@ int project_load(void)
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         memcpy(proj.tun_off, o->tun_off, sizeof proj.tun_off);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 37u || from == 38u) {   /* 37, 38: 110 values a sound (37 the Shape the other way round) */
         const proj_v38_t *o = &ld.o38;
@@ -1486,7 +1542,7 @@ int project_load(void)
         proj.mtime = o->mtime;
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 36u) {                  /* 36: 108 values a sound */
         const proj_v36_t *o = &ld.o36;
@@ -1497,7 +1553,7 @@ int project_load(void)
         proj.mtime = o->mtime;
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 35u) {                  /* 35: 104 values a sound */
         const proj_v35_t *o = &ld.o35;
@@ -1508,7 +1564,7 @@ int project_load(void)
         proj.mtime = o->mtime;
         memcpy(proj.seen, o->seen, sizeof proj.seen);
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 34u) {                  /* 34: 101 values a sound */
         const proj_v34_t *o = &ld.o34;
@@ -1518,7 +1574,7 @@ int project_load(void)
         proj.bank = o->bank;
         proj.mtime = o->mtime;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 33u) {                  /* 33: 100 values a sound */
         const proj_v33_t *o = &ld.o33;
@@ -1528,7 +1584,7 @@ int project_load(void)
         proj.bank = o->bank;
         proj.mtime = o->mtime;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 32u) {                  /* 32: 99 values a sound */
         const proj_v32_t *o = &ld.o32;         /* read in place (a copy was 2.4 KB of RAM) */
@@ -1538,7 +1594,7 @@ int project_load(void)
         proj.bank = o->bank;
         proj.mtime = o->mtime;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from >= 23u) {                  /* 23-31: 98 values a sound */
         const proj_v31_t *o = &ld.o31;   /* read in place */
@@ -1548,7 +1604,7 @@ int project_load(void)
         proj.bank = o->bank;
         proj.mtime = o->mtime;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 22u) {
         const proj_v22_t *o = &ld.o22;   /* read in place */
@@ -1558,7 +1614,7 @@ int project_load(void)
         proj.bank = o->bank;
         proj.mtime = MTIME_DEF;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else if (from == 21u) {
         const proj_v21_t *o = &ld.o21;   /* read in place */
@@ -1567,7 +1623,7 @@ int project_load(void)
         proj.leds = o->leds;
         proj.bank = o->bank;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
     } else {                                   /* 19, 20 */
         const proj_v20_t *o = &ld.o20;   /* read in place */
@@ -1575,7 +1631,7 @@ int project_load(void)
         widen(proj.par, o->par, from);
         proj.leds = o->leds;
         proj.scene_used = o->scene_used & ((1u << NSCENES) - 1u);
-        for (i = 0; i < NSCENES; i++)
+        for (i = 0; i < NPLAY; i++)
             widen(proj.scene[i], o->scene[i], from);
         for (i = 0; i < 4; i++)                /* scenes 13-16 to B1-B4 */
             if (o->scene_used >> (12 + i) & 1u) {
@@ -1609,11 +1665,27 @@ int project_load(void)
         project_defaults();
         return -1;
     }
-    for (i = 0; i < NSCENES; i++)              /* a scene out of range is dropped, not the project */
+    for (i = 0; i < NPLAY; i++)              /* a scene out of range is dropped, not the project */
         if ((proj.scene_used >> i & 1u) && !in_range(proj.scene[i]))
             proj.scene_used &= (uint16_t)~(1u << i);
     proj_h = from == PROJ_FORMAT && !moved_a ? proj_hash() : 0u;   /* converted: not yet on the flash in this format */
     return 0;
+}
+
+/* a project or bank B / C into its object with keys 9-12 as the flash has them (RAM holds 1-8): read in place in the
+ * store's buffer, 1-8 and the rest written over, saved from there. One stored in another format, or none: 9-12 empty
+ * (a scene there was moved to keys 1-8 at the load, or had no room: only from a first 0.3 start cut short) */
+static int store_kept(uint32_t obj, const void *ram, uint32_t ram_n, uint32_t full, uint16_t *used, uint32_t magic)
+{
+    int n;
+    memset(ld.raw, 0, sizeof ld.raw);
+    n = plat_store_load(obj, ld.raw, sizeof ld.raw);
+    if (n != (int)full || ld.b.magic != magic || ld.b.format != PROJ_FORMAT) {
+        memset(ld.raw, 0, sizeof ld.raw);
+        *used &= (uint16_t)((1u << NPLAY) - 1u);
+    }
+    memcpy(ld.raw, ram, ram_n);
+    return plat_store_save(obj, ld.raw, full);
 }
 
 int project_save(void)                         /* the banks first, then the project: a converted 0.1 project's
@@ -1631,7 +1703,8 @@ int project_save(void)                         /* the banks first, then the proj
         }
     for (b = 1; b <= 2; b++)
         if (!rc && (bank_dirty >> b & 1u)) {
-            rc = plat_store_save(BANK_OBJ[b - 1], &bank_bc[b - 1], sizeof bank_bc[b - 1]);
+            rc = store_kept(BANK_OBJ[b - 1], &bank_bc[b - 1], sizeof bank_bc[b - 1], sizeof(bank_v54_t),
+                            &bank_bc[b - 1].used, BANK_MAGIC);
             if (!rc)
                 bank_dirty &= (uint8_t)~(1u << b);
         }
@@ -1639,8 +1712,8 @@ int project_save(void)                         /* the banks first, then the proj
         return rc;
     h = proj_hash();
     if (h != proj_h) {                         /* (the flash has it already otherwise) */
-        rc = plat_store_save(OBJ_PROJ, &proj, sizeof proj);
-        proj_h = rc ? 0u : h;
+        rc = store_kept(OBJ_PROJ, &proj, sizeof proj, sizeof(proj_v54_t), &proj.scene_used, PROJ_MAGIC);
+        proj_h = rc ? 0u : proj_hash();        /* (after: store_kept may clear keys 9-12) */
         if (rc)
             return rc;
     }

@@ -2228,11 +2228,9 @@ static void clk_show(void)                             /* the test build: the cl
  * sets the interval, as it follows drone I */
 static void midi_tune(int g, int n)
 {
-    const int c = n * 100;
-    if (g == 1 && proj.par[P_PLINK])
-        param_set(P_PLINK_OFF, c - proj.par[DR_GP(0, GP_PITCH)]);
-    else
-        param_set(DR_GP(g, GP_PITCH), c);
+    const int c = n * 100, p = g == 1 && proj.par[P_PLINK] ? P_PLINK_OFF : DR_GP(g, GP_PITCH);
+    param_set(p, p == P_PLINK_OFF ? c - proj.par[DR_GP(0, GP_PITCH)] : c);
+    loop_note(p, proj.par[p], 0);              /* REC records it as a pitch knob's move (public #129, 0.4.1) */
 }
 static void midi_note(uint32_t st, uint32_t n, uint32_t v)
 {

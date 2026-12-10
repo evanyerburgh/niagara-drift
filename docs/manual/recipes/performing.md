@@ -1,7 +1,7 @@
 ---
 title: Performing
-intro: "Play it live: change chords unheard, loop your hands, reach another page, play in time"
-description: "Recipes for playing Niagara Drift live: retune a drone in silence, loop your knob moves, peek at another page, play the drones from a keyboard, follow a MIDI clock."
+intro: "Play it live: change chords unheard, loop your hands, reach another page, play in time, record"
+description: "Recipes for playing Niagara Drift live: retune a drone in silence, loop your knob moves, peek at another page, play the drones from a keyboard, follow a MIDI clock, record into a computer."
 image: p-retune-1.png
 ---
 
@@ -66,7 +66,8 @@ image: p-retune-1.png
 > **Good to know.** Nothing needs holding: each drone stays on the last note you played. To move the split, tap
 > [[GLO]] three times for **MIDI** and turn KNOB 3, **Split at**. **Multi** (KNOB 1 there) gives each drone its own
 > channel, for two tracks in a DAW: drone I on the channel set, drone II on the next. Notes tune even with Pitch lock
-> on; velocity and note-offs are ignored. More in [MIDI](../reference/midi.md).
+> on; velocity and note-offs are ignored. [[REC]] records the notes with your other moves. More in
+> [MIDI](../reference/midi.md).
 
 ![MIDI, Notes on Split, channel 1, Split at C4](../media/p-keys-0.png "Split at C4")
 
@@ -94,3 +95,18 @@ image: p-retune-1.png
 
 - 0:00 P10 Cistern, a clock at 80 BPM: a breath a beat
 - 0:05 The clock at 140 BPM: faster
+
+### Record into a computer {#record}
+
+*The USB cable carries the sound: record it in any app, here Logic*
+
+1. Plug headphones into the FM-1: on its speaker, the speaker's low cut is recorded too, and the bass is lost.
+2. Connect the FM-1's USB to the computer.
+3. In Logic, choose **Logic Pro → Settings → Audio**, and on **Devices** set **Input Device** to Niagara Drift FM-1.
+4. Choose **Track → New Audio Track**, stereo, input 1 + 2.
+5. Tap the track's record button, then [[PLAY]] on the FM-1.
+
+> **Good to know.** The recording is what you hear on the FM-1, at 44.1 kHz, 16-bit stereo: **MASTER** sets its
+> level, and the headphones keep playing. Listen there and leave the track's input monitoring off, or you'll hear it
+> twice, a little late. Another app works the same way: pick Niagara Drift FM-1 as its input; a phone or tablet that
+> takes USB audio does too.

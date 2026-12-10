@@ -215,9 +215,20 @@ RT_LEN = int(re.search(r"RAMTEXT \(rwx\): ORIGIN = 0x01C00000, LENGTH = (0x[0-9A
                        (FW / "app.ld").read_text()).group(1), 16)   # the RAM code region (app.ld's RAMTEXT)
 
 
+def source_id(flags):
+    """the second core's build ID (main_fm1.c c2_start): a hash of the sources and the switches, so the same tree builds
+    the same bytes (a release compares byte for byte with GitHub's) and any change to the code gives a new ID (the crash
+    bar's only need)"""
+    h = hashlib.sha256(" ".join(map(str, flags)).encode())
+    for root in (FW, GEN):
+        for f in sorted(p for p in root.rglob("*") if p.is_file()):
+            h.update(str(f.relative_to(SRC)).encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()[:8]
+
+
 def build_app():
     flags = [*CFLAGS, *FPU, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
-    for flag in ("OM_CDC", "OM_CLOCK_TEST", "OM_RAM_CODE", "OM_CPU2", "OM_RAILS", "OM_PLAITS", "OM_PL_EARLY"):
+    for flag in ("OM_CDC", "OM_CLOCK_TEST", "OM_RAM_CODE", "OM_CPU2", "OM_RAILS", "OM_PLAITS", "OM_PL_EARLY", "OM_AUDIO_AHEAD", "OM_PRESSURE_MIDI"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/main.c
         if flag == "OM_RAM_CODE" and v is None:
             v = "1"                 # the audio's hot loops run from RAM (drone.c); OM_RAM_CODE=0: from the flash, to compare
@@ -231,6 +242,7 @@ def build_app():
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DOM_VERSION="{VERSION}"')
+    flags.append(f"-DOM_BUILD_ID=0x{source_id(flags)}u")
     c1 = []                         # the second core's job stack (fm1_cpu1.h, fm1_cpu1.S): the drones' engines go
     if os.environ.get("OM_PLAITS", "1") == "1":   # deeper than the strings' 480 B (1,040 faulted past the 1,280's guard)
         c1 = ["-DFM1_CPU1_USTACK_BYTES=2304"]

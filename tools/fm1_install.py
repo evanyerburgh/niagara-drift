@@ -40,12 +40,16 @@ FINISH_CHECK, FINISH_WRITE = 0xE0000000, 0xF0000000
 MAXDATA = 512
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
 LOADER_MARK = b"FELUCCA-LOADER-1"
-PORT_RE = re.compile(r"fm-1|felucca|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
+# the port names probed without a reconnect: an FM-1's own and the update modes' ("Felucca Update", "Tessera Update",
+# "Caravel Update", ...); any other device is never sent anything. Every Felucca-based firmware has the same USB IDs
+# (1209:0001 running, 1209:0002 updating), so a computer may show our FM-1 under the first such firmware's name it met:
+# a port that appears while we wait (the FM-1 restarting or replugged) is probed whatever its name (Updater.poll)
+PORT_RE = re.compile(r"fm-1|fm1|felucca|ota|composite|sinco|usb-midi|update", re.I)
 
 # seconds; the tests shorten them
 DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0, "retry": 1.0,
          "poll": 1.0, "hs": 1.0, "idle_check": 8.0, "idle_write": 180.0,
-         "wait_loader": 30.0, "wait_reboot": 40.0, "backup": 1.0}
+         "wait_loader": 30.0, "wait_reboot": 40.0, "backup": 1.0, "replug": 30.0}
 
 EXIT = {"usage": 2, "badpkg": 2, "notfound": 3, "model": 6, "lost": 4, "stopped": 4, "badreq": 4,
         "noloader": 5, "noreturn": 5, "mismatch": 6}
@@ -414,20 +418,31 @@ class Updater:
     def __init__(self, backend, port=None):
         self.backend = backend
         self.port = port
+        self.last = set(backend.input_names())
+        self.on_replug = None                 # called before waiting for a replug (prints what to do)
+        self.fresh = set()                    # ports that appeared since: probed whatever their name
 
-    def candidates(self, only_port):
+    def poll(self):
+        names = set(self.backend.input_names())
+        self.fresh |= names - self.last
+        self.last = names
+
+    def candidates(self, only_port, fresh_only=False):
         names = self.backend.input_names()
+        if fresh_only:
+            return [n for n in names if n in self.fresh]
         if self.port:
             mine = [n for n in names if self.port.lower() in n.lower()]
             if only_port:
                 return mine
-            return mine + [n for n in names if n not in mine and PORT_RE.search(n)]
-        return [n for n in names if PORT_RE.search(n)]
+            return mine + [n for n in names if n not in mine and (PORT_RE.search(n) or n in self.fresh)]
+        return [n for n in names if PORT_RE.search(n) or n in self.fresh]
 
-    def find(self, want=None, only_port=True):
+    def find(self, want=None, only_port=True, fresh_only=False):
         """the first matching port that answers the handshake (and want(identity))"""
+        self.poll()
         outs = self.backend.output_names()
-        for name in self.candidates(only_port):
+        for name in self.candidates(only_port, fresh_only):
             out = pair_output(name, outs)
             if not out:
                 continue
@@ -441,10 +456,10 @@ class Updater:
             link.close()
         return None
 
-    def wait_for(self, want, secs):
+    def wait_for(self, want, secs, fresh_only=False):
         end = time.monotonic() + secs
         while time.monotonic() < end:
-            dev = self.find(want, only_port=False)
+            dev = self.find(want, only_port=False, fresh_only=fresh_only)
             if dev:
                 return dev
             time.sleep(DELAY["retry"])
@@ -482,6 +497,7 @@ class Updater:
     def check(self, dev, image, step):
         """step 1: the running firmware checks the package and starts the loader"""
         step("start", dev.id.text)
+        self.poll()
         dev.link.send(UPGRADE)
         time.sleep(DELAY["start"])
         served, finished, lost = self.serve(dev.link, image, FINISH_CHECK, DELAY["idle_check"],
@@ -494,6 +510,9 @@ class Updater:
         step("loader")
         time.sleep(DELAY["loader"])
         ota = self.wait_for(lambda i: i.loader, DELAY["wait_loader"])
+        if not ota and self.on_replug and not self.port:   # update mode under a name we don't know
+            self.on_replug()
+            ota = self.wait_for(lambda i: i.loader, DELAY["replug"], fresh_only=True)
         if not ota:
             raise InstallError("noloader", "the update loader did not appear. Replug the USB cable and "
                                            "run the install again: the FM-1 stays in update mode until it is done")
@@ -552,6 +571,15 @@ def load_package(path, force):
     return product, logical_image(raw)
 
 
+def find_or_replug(up, out):
+    """the FM-1, or after asking for a replug, the port that comes back (it may carry another firmware's name)"""
+    dev = up.find()
+    if dev or up.port:
+        return dev
+    up.on_replug()
+    return up.wait_for(None, DELAY["replug"], fresh_only=True)
+
+
 def not_found(up):
     names = up.backend.input_names()
     where = f"no MIDI port matching {up.port!r} answered" if up.port else "FM-1 not found"
@@ -586,8 +614,10 @@ class Progress:
 
 def run(a, backend, out, ask):
     up = Updater(backend, a.port)
+    up.on_replug = lambda: print(f"\nNo FM-1 answered. Unplug the FM-1's USB cable and plug it back in "
+                                  f"(waiting {DELAY['replug']:.0f} s) ...", file=out, flush=True)
     if a.info:
-        dev = up.find()
+        dev = find_or_replug(up, out)
         if not dev:
             raise not_found(up)
         dev.link.close()
@@ -595,7 +625,7 @@ def run(a, backend, out, ask):
         print(f"{dev.id.text}  [{mode}]  port: {dev.name}", file=out)
         return 0
     if a.backup is not None or a.restore:
-        dev = up.find()
+        dev = find_or_replug(up, out)
         if not dev:
             raise not_found(up)
         if dev.id.loader:
@@ -626,7 +656,7 @@ def run(a, backend, out, ask):
             dev.link.close()
     product, image = load_package(a.package, a.force)
     print(f"package: {product}  ({a.package})", file=out)
-    dev = up.find()
+    dev = find_or_replug(up, out)
     if not dev:
         raise not_found(up)
     print(f"device:  {dev.id.text}  ({dev.name})" + ("  in update mode: the write will be finished" if dev.id.loader else ""),

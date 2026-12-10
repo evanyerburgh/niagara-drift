@@ -2,10 +2,10 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Felucca memory map.
  * Code + constants execute in place from XIP (app.bin offset 0 = 0x02000120).
- * 0x01C00000..0x01C0B800 holds .ram_text (code that must run while the flash
+ * 0x01C00000..0x01C0BC00 holds .ram_text (code that must run while the flash
  * is busy: the flash driver) and, inside it, .app_ram (Niagara Drift: the audio's
- * hot loops, in RAM for speed; fm1-base's layout; 42 KiB since the strings' job and the engines' went in, 46 since the block's tail, 2026-11-30).
- * RAM  : .data/.bss (98 KiB)
+ * hot loops, in RAM for speed; fm1-base's layout; 42 KiB since the strings' job and the engines' went in, 46 since the block's tail, 2026-11-30, 47 since the delay's helpers, 2026-12-10).
+ * RAM  : .data/.bss (97 KiB)
  * POOL : big zero-initialised buffers (FX lines, canvases), section .pool
  * STACKS with 256-byte guard bands; NOINIT survives resets and UBOOT entry.
  * SPARE: NOINIT's room past the reset-kept records, zeroed at boot as .bss, for a buffer that need not survive a reset
@@ -17,8 +17,8 @@
 MEMORY
 {
     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
-    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0xB800
-    RAM    (rwx) : ORIGIN = 0x01C0B800, LENGTH = 98K
+    RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0xBC00
+    RAM    (rwx) : ORIGIN = 0x01C0BC00, LENGTH = 97K
     POOL   (rw)  : ORIGIN = 0x01C24000, LENGTH = 0x55500
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
 }

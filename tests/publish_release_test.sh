@@ -122,4 +122,15 @@ git fetch -q pub; git fetch -q dev
 [ "$(git rev-parse 'v0.2.1^{commit}')" = "$(git rev-parse pub/release-0.2)" ] || fail "the patch's tag"
 [ "$(git rev-parse pub/main)" = "$(git rev-parse 'v0.3^{commit}')" ] || fail "the patch moved the public main"
 
+# a patch with no release branch on dev (main is still that version's line, as 0.4.1): it goes on the public main
+git checkout -q main
+printf '# Changes\n\n## 0.3.1 (2026-12)\n\n- A fix to 0.3.\n\n## 0.3 (2026-12)\n\n- The third.\n' > CHANGELOG.md
+git commit -q -am "0.3.1"; git push -q dev main; built 0.3.1
+sh "$SCRIPT" 0.3.1 --yes >"$T/out" 2>&1 || { cat "$T/out"; fail "a patch from main was refused"; }
+git fetch -q pub; git fetch -q dev
+[ "$(git rev-parse 'pub/main^')" = "$C3" ] || fail "the patch from main isn't on the public main"
+[ "$(git rev-parse 'v0.3.1^{commit}')" = "$(git rev-parse pub/main)" ] || fail "the patch from main's tag"
+[ "$(git rev-parse 'dev/main^2')" = "$(git rev-parse pub/main)" ] || fail "dev's main doesn't record the patch"
+git rev-parse -q --verify pub/release-0.3 >/dev/null && fail "a patch from main made a release branch"
+
 echo "publish_release_test: ok"

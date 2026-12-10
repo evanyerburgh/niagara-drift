@@ -200,6 +200,21 @@ plaits::Engine *(*volatile const pl_get_far)(int, int, int) = pl_get;   /* pl_en
 
 }  // namespace
 
+/* THE MUTABLE NOISES' BOOM TAKEN OUT (ledger 172, the 0.4 QA): tuned to a low note, Filtered and Particle put most of
+ * their energy under 200 Hz, where the ear hears little; made up to our white noise there, it filled the headroom (a
+ * drone on D2, the noise an octave up: 5-11 % of samples in the output's clip at every Noise from 100 to 200). With
+ * the engine tuned no lower than C3 (drone_plaits.c), a two-pole high-pass (Butterworth, NZ_HPF Hz) on the noise slots
+ * takes out the boom and leaves what's heard: at or over our white noise all along the knob, under 0.5 % clipped */
+#ifndef NZ_HPF
+#define NZ_HPF 200
+#endif
+namespace {
+constexpr float kHpK = 3.14159265f * NZ_HPF / 44100.0f, kHpQ = 0.70710678f;   /* tan(k) ~ k this low */
+constexpr float kHpN = 1.0f / (1.0f + kHpK / kHpQ + kHpK * kHpK);
+constexpr float kHpB0 = kHpN, kHpA1 = 2.0f * (kHpK * kHpK - 1.0f) * kHpN, kHpA2 = (1.0f - kHpK / kHpQ + kHpK * kHpK) * kHpN;
+float pl_hp[2][2];                                     /* each noise slot's state (transposed direct form II) */
+}
+
 extern "C" IN_RAM void pl_eng_render(int g, const pl_req_t *q, int16_t *ring, uint32_t w, uint32_t n)
 {
     if (q->eng <= PL_OURS || q->eng >= PL_NALL)
@@ -238,6 +253,13 @@ extern "C" IN_RAM void pl_eng_render(int g, const pl_req_t *q, int16_t *ring, ui
                 const float a = x < 1.0f ? x : 1.0f;
                 y = y * fm_sqrtf(a) + out2[j] * q->g_old * fm_sqrtf(1.0f - a);
                 x += q->xs;
+            }
+            if (g >= 2) {                              /* a noise slot: the boom out (b = b0, -2 b0, b0) */
+                float *h = pl_hp[g & 1];
+                const float v = kHpB0 * y + h[0];
+                h[0] = -2.0f * kHpB0 * y - kHpA1 * v + h[1];
+                h[1] = kHpB0 * y - kHpA2 * v;
+                y = v;
             }
             int32_t s = 1 + static_cast<int32_t>(y * (0.8f * -32767.0f));
             ring[(w + j) & (PL_RING - 1u)] = static_cast<int16_t>(s < -32768 ? -32768 : s > 32767 ? 32767 : s);

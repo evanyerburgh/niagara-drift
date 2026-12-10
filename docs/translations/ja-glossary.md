@@ -131,8 +131,11 @@ checked by a native speaker: corrections welcome.
 | time | タイム | prose: 時間 |
 | tempo / clock / sync | テンポ / クロック / 同期 | |
 | MIDI in | MIDIイン | |
+| MIDI out | MIDI出力 | |
+| control change | コントロールチェンジ | as Roland's manuals |
 | audio over USB | USBオーディオ | the FM-1 as an audio input; "sound card" サウンド・カード, "sampler" サンプラー |
 | headphones / speaker | ヘッドホン / スピーカー | |
+| low cut | ローカット | as Roland's manuals (the speaker's low cut) |
 | low end (bass) | 低音 | |
 | volume (MASTER) | 音量 | MASTER stays as printed |
 | calibration (the knobs') | キャリブレーション | |

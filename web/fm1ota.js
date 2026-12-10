@@ -11,6 +11,9 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 const MAXDATA = 512;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
+// the port names probed without a reconnect: an FM-1's own, and the update modes' ("Felucca Update", "Tessera Update",
+// "Caravel Update", ...); any other device is never sent anything
+const PORT_NAMES = /fm-1|fm1|felucca|ota|composite|sinco|usb-midi|update/i;
 
 // errors carry a code the pages translate: notfound, model, stopped, noloader, lost, noreturn,
 // mismatch (detail: the identity the device reports), badreq
@@ -266,17 +269,34 @@ export class Updater {
   constructor(access, log) {
     this.access = access;
     this.log = log || (() => {});
+    // ports that (re)connected since this updater was made: the FM-1 coming back in update mode, restarting, or
+    // replugged. They are probed whatever the computer calls them: every Felucca-based firmware has the same USB IDs
+    // (1209:0001 running, 1209:0002 updating), so a computer shows our FM-1 under the name of the first one it met
+    // there ("Tessera Update", "Caravel"), which the name filter can't know. Nothing else plugs in at those moments.
+    this.fresh = new Set();
+    const state = new Map();
+    for (const p of access.inputs.values()) state.set(p.id, p.state);
+    const seenPort = (p) => {
+      if (!p || p.type !== "input") return;
+      if (p.state === "connected" && state.get(p.id) !== "connected") this.fresh.add(p.id);
+      state.set(p.id, p.state);
+    };
+    if (access.addEventListener) access.addEventListener("statechange", (ev) => seenPort(ev.port));
+    else access.onstatechange = (ev) => seenPort(ev.port);
+    this.onReplug = null;   // set by the page: called when no FM-1 answers, before waiting for a replug
   }
 
   // every in/out pair with the same port name that answers the handshake; what each port did is kept in this.seen,
   // for the log when nothing is found (a player's report then says why: no ports, a port another app holds, ...)
-  async find(filter) {
+  // freshOnly: only the ports that reconnected (waiting for a replug)
+  async find(filter, freshOnly = false) {
     const outs = [...this.access.outputs.values()];
     const seen = this.seen = [];
     for (const input of this.access.inputs.values()) {
       const name = input.name || "(no name)";
+      const fresh = this.fresh.has(input.id);
       if (input.state === "disconnected") { seen.push(`${name}: disconnected`); continue; }
-      if (!/fm-1|felucca|ota|composite|sinco|usb-midi/i.test(input.name || "")) { seen.push(`${name}: not probed`); continue; }   // never probe other gear
+      if (freshOnly ? !fresh : !fresh && !PORT_NAMES.test(input.name || "")) { seen.push(`${name}: not probed`); continue; }   // never probe other gear
       const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
       if (!output) { seen.push(`${name}: no output of that name`); continue; }
       try { await input.open(); await output.open(); } catch (e) { seen.push(`${name}: wouldn't open (${e && e.name || e})`); continue; }
@@ -300,10 +320,27 @@ export class Updater {
     return Object.assign(fail(code, msg), { why });
   }
 
-  async waitFor(filter, ms) {
+  // the FM-1 running a firmware (not in update mode). When no port answers and none is busy or silent (the FM-1 may
+  // be there under another firmware's name), ask for a replug and probe the port that comes back, for up to 30 s
+  async running() { return this.device((id) => !IS_OTA(id)); }
+
+  // the FM-1 that answers want (any FM-1 when null), with the same replug fallback: an FM-1 already in update mode
+  // under a name the filter doesn't know comes back from the replug and is found
+  async device(want) {
+    const dev = await this.find(want);
+    if (dev || !this.onReplug) return dev;
+    const seen = this.seen;
+    if (seen.some((l) => l.includes("wouldn't open") || l.endsWith("no answer"))) return null;
+    this.onReplug();
+    const back = await this.waitFor(want, 30000, true);
+    if (!back) this.seen = seen;
+    return back;
+  }
+
+  async waitFor(filter, ms, freshOnly = false) {
     const end = Date.now() + ms;
     while (Date.now() < end) {
-      const dev = await this.find(filter);
+      const dev = await this.find(filter, freshOnly);
       if (dev) return dev;
       await sleep(1000);
     }
@@ -342,7 +379,7 @@ export class Updater {
   // full install: running firmware -> loader -> new firmware
   async install(image, product, onStep) {
     const step = onStep || (() => {});
-    const dev = await this.find((id) => !IS_OTA(id));
+    const dev = await this.running();
     if (!dev) throw this.notFound("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     const [model] = product.split("_");
     if (dev.id.model !== model) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
@@ -354,7 +391,11 @@ export class Updater {
     if (!s1.finished) throw Object.assign(fail(s1.lost ? "lost" : "stopped", `the device ${s1.lost ? "was disconnected" : "stopped"} after ${s1.served} requests: nothing was written`), { step: 1 });
     step("loader");
     await sleep(3000);
-    const ota = await this.waitFor(IS_OTA, 30000);
+    let ota = await this.waitFor(IS_OTA, 30000);
+    if (!ota && this.onReplug) {   // update mode under a name the filter doesn't know, and no reconnect seen
+      this.onReplug();
+      ota = await this.waitFor(IS_OTA, 30000, true);
+    }
     if (!ota) throw this.notFound("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device stays in update mode until it is finished.");
     const s2 = await this.write(ota, image, step);
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Replug and press Install again to resume.`);
@@ -370,7 +411,7 @@ export class Updater {
 
   // Niagara Drift running: its saved objects and its identity, or null (another firmware, or update mode)
   async backup() {
-    const dev = await this.find((id) => !IS_OTA(id));
+    const dev = await this.running();
     if (!dev) throw this.notFound("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     try {
       const objs = await ndBackup(dev.link);
@@ -381,7 +422,7 @@ export class Updater {
   // Niagara Drift running: write a backup back (it restarts with it): "restored", "cancelled" (on the FM-1), or false
   // when the firmware can't take one; onAsk: the FM-1 is asking
   async restore(objs, onAsk) {
-    const dev = await this.find((id) => !IS_OTA(id));
+    const dev = await this.running();
     if (!dev) throw this.notFound("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     try {
       if (!(await ndTransact(dev.link, 0x70, [0, 0, 0], (r) => r.length >= 5 && r[0] === 0))) return false;

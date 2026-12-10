@@ -7,6 +7,15 @@
 #ifndef OM_CPU2
 #define OM_CPU2 1                 /* the second core (felucca-bsp's fm1_cpu1.h): started at power-on; its tests on request */
 #endif
+#ifndef OM_AUDIO_AHEAD
+#define OM_AUDIO_AHEAD 1          /* a block rendered ahead (fm1-base's audio_ahead, main_fm1.c fm1_alnk0_irq): a run of
+                                   * slow blocks catches up instead of clicking; 5.8 ms more latency. 0: as 0.4 */
+#endif
+#ifndef OM_PRESSURE_MIDI
+#define OM_PRESSURE_MIDI 0        /* the keys' raw readings sent over USB-MIDI for tools/fm1_pressure.py (CC 0-26 on channel
+                                   * 16; the aftertouch always goes): a measuring build's only (0.4.1, the QA: a DAW listening took them for
+                                   * bank select, volume, pan). OM_PRESSURE_MIDI=1 ./build.sh to measure the keys */
+#endif
 #ifndef OM_RAILS
 #define OM_RAILS 1                /* M-VAVE's own supplies at start (fm1_cstart) */
 #endif

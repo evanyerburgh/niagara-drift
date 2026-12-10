@@ -458,13 +458,23 @@ void dr_st_job(uint32_t arg)               /* the job (on the second core), from
     DR_FAR(st_job_ram)(0);
 }
 
-/* the Mix and Hollow knobs as a gain: Mix (k / 70)^2 (70: the test builds' level, 100 +6 dB); Hollow evens its own
- * level (the renders, 2026-11-16: the strings ~12 dB louder at the ends than in the middle, linear in the distance from
- * the middle; 0 dB at Rings' 0.3, Hollow 60) */
+/* the Mix and Hollow knobs as a gain: Mix (k / 70)^2 from 30 up (70: the test builds' level, 100 +6 dB); under 30 it
+ * goes on down at 30's slope in dB (0.579 dB a step: -31.5 dB at 1, from 0.4.1; it was -55 dB at 3, the bottom tenth
+ * of the knob unheard, 169f), so the values the Presets and most sounds sit at keep their level; under 1 to nothing
+ * (0 is off: st_ramp fades it). Hollow evens its own level (the renders, 2026-11-16: the strings ~12 dB louder at the
+ * ends than in the middle, linear in the distance from the middle; 0 dB at Rings' 0.3, Hollow 60) */
+#define ST_MIX_KNEE 30.0f
 static float st_level(void)
 {
-    const float a = pfs[P_ST_MIX] * (1.0f / 70.0f), d = 0.5f - pfs[P_ST_HOLLOW] * 0.005f;
-    return a * a * fm_exp2f(-23.8f * (d - 0.2f) * 0.16609640f);   /* dB -> a gain: 2^(dB / 6.02) */
+    const float k = pfs[P_ST_MIX], d = 0.5f - pfs[P_ST_HOLLOW] * 0.005f;
+    float g;
+    if (k >= ST_MIX_KNEE) {
+        const float a = k * (1.0f / 70.0f);
+        g = a * a;
+    } else {   /* (30 / 70)^2, then 40 / (30 ln 10) dB a step, as 2^(dB / 6.02) */
+        g = (ST_MIX_KNEE * ST_MIX_KNEE / 4900.0f) * fm_exp2f((k - ST_MIX_KNEE) * 0.57906f * 0.16609640f) * fm_minf(k, 1.0f);
+    }
+    return g * fm_exp2f(-23.8f * (d - 0.2f) * 0.16609640f);   /* dB -> a gain: 2^(dB / 6.02) */
 }
 
 static void st_publish_knobs(void)         /* (CPU0, no job out) the knobs as Rings' 0..1 */

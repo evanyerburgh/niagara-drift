@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Publish a release to the public repo as one commit (the release skill's step 2).
 #   tools/publish_release.sh X.Y [--yes]       a release, from dev's main
-#   tools/publish_release.sh X.Y.Z [--yes]     a patch, from dev's release-X.Y
+#   tools/publish_release.sh X.Y.Z [--yes]     a patch, from dev's release-X.Y; from dev's main when there's no
+#                                              release-X.Y (main is still X.Y's line: 0.4.1)
 # Work is developed on the private repo (remote "dev") and reaches the public one (remote "origin") only here: dev's
 # files at the release, as one commit on top of the public branch, tagged vX.Y (release.yml then builds and signs
 # it). Then dev records that commit (merge -s ours: dev's files unchanged), so the next release can check that
@@ -17,7 +18,7 @@ DEV="${DEV_REMOTE:-dev}"; PUB="${PUB_REMOTE:-origin}"
 cd "$(git rev-parse --show-toplevel)"
 
 case "$V" in
-    [0-9]*.[0-9]*.[0-9]*) BR="release-${V%.*}" ;;      # X.Y.Z: a patch on release-X.Y
+    [0-9]*.[0-9]*.[0-9]*) BR="release-${V%.*}" ;;      # X.Y.Z: a patch on release-X.Y (or main: below)
     [0-9]*.[0-9]*)        BR=main ;;
     *) die "usage: tools/publish_release.sh X.Y[.Z] [--yes]" ;;
 esac
@@ -26,6 +27,8 @@ esac
 # 1. where we are: dev's branch, clean, and the release build made from exactly it
 git fetch -q "$DEV"
 git fetch -q --tags "$PUB"
+# a patch whose version has no release branch on dev is main's: nothing newer has merged since X.Y (0.4.1)
+[ "$BR" = main ] || git rev-parse -q --verify "$DEV/$BR" >/dev/null || BR=main
 [ -z "$(git status --porcelain)" ] || die "the checkout has uncommitted changes"
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "$DEV/$BR")" ] || die "check out $BR as on $DEV ($DEV/$BR) first"
 PKG="build/niagara-drift-$V.fwsc"

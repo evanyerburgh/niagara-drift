@@ -66,7 +66,8 @@ static const char *const INTERVAL_NAME[DR_NINTERVALS] = {"-Oct", "-5th", "-5th j
  * some delay with a gentle wobble, a little more reverb; the oscillators' depths start at 0. The cutoffs 1 kHz and
  * 1.2 kHz (Evan, 2026-11-08; 2.3 and 2.0 before, where half of each sweep went above what a D3 drone lets you hear),
  * the levels 84 and 68 for the same loudness */
-static const dr_param_t PARAMS[DR_NPARAMS] = {
+static const dr_param_t PARAMS[DR_NPARAMS] DR_RAM_DATA = {   /* (in RAM: read every block; from the flash
+                                                                * it missed the cache every block, 2026-12-10) */
     VOICE_PARAMS(5000, 67, DR_IV_UNISON, 30, 575, 84, DR_LFO_I, DR_LFO_I, 85),     /* I: D3, saw, partner in unison */
     VOICE_PARAMS(5700, 33, DR_IV_UNISON + 9, 15, 600, 68, DR_LFO_II, DR_LFO_II, -85),  /* II: A3, triangle, partner an octave up */
     {"Cross-mod", 0, DR_XMOD_OUT, 0}, {"X-mod amt", 0, 100, 40}, {"Hard sync", 0, 1, 0}, {"Pitch link", 0, 1, 0},
@@ -1093,7 +1094,7 @@ const char *const DR_GEST_NAME[DR_NGTYPE] = {"Weight", "Shift", "Clean", "Wash",
 const uint8_t DR_GEST_DEPTH[DR_NGTYPE] = {70, 100, 100, 70, 100, 100, 100, 100};   /* a tap, or a hold all the way in */
 const uint8_t DR_GEST_TIME[DR_NGTYPE] = {30, 40, 35, 35, 55, 55, 55, 55};   /* 0..100 = 1 .. 30 s: 2.8 s, 3.9 s, 3.3 s, 3.3 s;
                                                                           * the pressure keys' 6.5 s (as tried on the FM-1) */
-static const move_t MACRO_MV[DR_NGTYPE][MV_N] = {
+static const move_t MACRO_MV[DR_NGTYPE][MV_N] DR_RAM_DATA = {   /* (in RAM, as PARAMS) */
     /* WEIGHT: a full, warm bass (Evan, 2026-10-18): the sub comes up through most of the swell (a little: the main
      * oscillator's fundamental is the low-mids a small speaker plays), the drones come up, the resonance and the
      * noise give way and the cutoffs ease down a little (warm, not dark), then drive and the vintage character
@@ -1228,7 +1229,7 @@ static int heard(int i)                          /* the sound's own value with t
 }
 /* WANDER, n samples on: a slow random melody for drone II (Evan, 2026-10-18): it jumps from note to note in no
  * order, the notes of a scale on drone I (P_WSCALE: minor or major pentatonic, fifths and octaves, whole tone,
- * Dorian, or just: harmonics 1-8 folded into an octave; in any octave) up to an octave from drone II's own pitch,
+ * Dorian, or just: harmonics 1-8 folded into an octave; in any octave, however far apart the drones) up to an octave from drone II's own pitch,
  * only now and then home. The knob is how often, at random times within a range (Evan, 2026-10-18): 25-30 s apart
  * at 1 .. 0.5-2 s at 100 (wander_gap). It doesn't glide by itself: GLO's Glide does that, as for a pitch knob */
 #define WS_MAX 7
@@ -1307,7 +1308,11 @@ static void wander_run(uint32_t n)
             float rel = grp[0].ps2 - grp[1].ps2, deg[8];   /* drone I's root, from drone II's own pitch; the
                                                             * scale's notes over it, on the Tuning */
             const int nd = wander_degs(deg);
-            for (o = -2; o <= 2; o++)
+            /* the octaves around drone II, not drone I (a player, 2026-12-09: drone I at ~2 Hz, five octaves under,
+             * left Wander no note to go to). The notes within reach come in the same order as the old -2..2 found
+             * them, so where it found them all, the melody is the same */
+            const int k0 = (int)fm_floorf(-rel * (1.0f / 12.0f) + 0.5f);
+            for (o = k0 - 2; o <= k0 + 2; o++)
                 for (i = 0; i < nd; i++) {
                     float x = rel + deg[i] + 12.0f * (float)o;
                     if (fm_fabsf(x) <= reach && fm_fabsf(x - wand_to) > 0.5f && fm_fabsf(x) > 0.5f && nc < 40)
@@ -2942,7 +2947,7 @@ static void clean_hold(float *l, float *r, uint32_t k)
 /* THE BLOCK'S TAIL, after the effects: Feedback's ring and level, the speaker's or the headphones' low cut, MASTER and
  * the clip. Its own function in RAM (2026-11-30, fm1-emu's profile of the stress scene: dr_render ran from the flash, a
  * quarter of the main core's cache misses; ~1.6 points of a block there), the same code as it was in dr_render */
-static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mout)
+static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mout, float gain0, float mout0)
 {
     uint32_t j;
     {                                        /* FEEDBACK: this block's sound, for the drones 256 samples on */
@@ -3034,12 +3039,20 @@ static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mou
         if (duck != duck_to)
             duck = duck_to < duck ? fm_maxf(duck - 1.0f / (0.020f * DR_SR), duck_to)
                                   : fm_minf(duck + 1.0f / (0.030f * DR_SR), duck_to);
+        if (gain0 != gain || mout0 != mout) {    /* MASTER turned: from the last block's to this one's across
+                                                  * the block, never a step at its edge (#131: a click a block) */
+            const float t = (float)(j + 1u) / (float)k, g = gain0 + (gain - gain0) * t;
+            o = (mout0 + (mout - mout0) * t) * 8300000.0f * duck;
+            out[2 * j] = (int32_t)(outclip(mixl[j] * g) * o);
+            out[2 * j + 1] = (int32_t)(outclip(mixr[j] * g) * o);
+            continue;
+        }
         o = mout * 8300000.0f * duck;
         out[2 * j] = (int32_t)(outclip(mixl[j] * gain) * o);
         out[2 * j + 1] = (int32_t)(outclip(mixr[j] * gain) * o);
     }
 }
-DR_FAR_FN(void, blk_tail, (int32_t *, uint32_t, float, float))
+DR_FAR_FN(void, blk_tail, (int32_t *, uint32_t, float, float, float, float))
 
 void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
@@ -3049,6 +3062,16 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
      * six presets measured are within +-2.3 dB, 0 on average) */
     const float m = (float)gain_q12 * (1.0f / 4096.0f), over = fm_maxf((m - 0.8f) * 5.0f, 0.0f);
     const float gain = fm_minf(m, 0.8f) * 1.78f * (1.0f + 4.0f * over), mout = fm_exp2f(-0.72f * fm_log2f(1.0f + 4.0f * over));
+    static float gain_was = -1.0f, mout_was;     /* the last block's MASTER: this one glides from it */
+    float gain0, mout0;
+    if (gain_was < 0.0f) {
+        gain_was = gain;
+        mout_was = mout;
+    }
+    gain0 = gain_was;
+    mout0 = mout_was;
+    gain_was = gain;
+    mout_was = mout;
     drain();
     morph_t = dr_time_s(P_MORPH, par[P_MORPH]);
     if (swf_left) {
@@ -3121,7 +3144,9 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             fx_rest();
             dr_tail = 0.0f;
         }
-        DR_FAR(blk_tail)(out, k, gain, mout);
+        DR_FAR(blk_tail)(out, k, gain, mout, gain0, mout0);
+        gain0 = gain;                            /* (a longer call: only its first block glides) */
+        mout0 = mout;
         pl_end();                                /* the engines' job back (drone_plaits.c) */
         out += 2 * k;
         n -= k;

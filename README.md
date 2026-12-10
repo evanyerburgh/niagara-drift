@@ -21,10 +21,11 @@ eight banks you pick with SEL and the gesture keys; keys 9–12 and the top four
 Drones, Pitch · ENV Noise, Noise setup, Life · EDIT Osc, Sub · Drive · SEQ Partner, Pitch moves · LFO LFO sends, FX LFO, Mods · ARP Swell ·
 FX Space, Details, Strings · GLO Setup 1, 2, MIDI.*
 
-**Status: 0.4.** It runs on the FM-1 and in the browser:
+**Status: 0.4.1.** It runs on the FM-1 and in the browser:
 [try it](https://evanyerburgh.github.io/niagara-drift/) without an FM-1, the same code with sound.
 
 This manual describes the newest version; its pages are in [docs/manual](docs/manual/index.md). Older versions:
+[0.4](https://github.com/evanyerburgh/niagara-drift/blob/v0.4/README.md),
 [0.3.1](https://github.com/evanyerburgh/niagara-drift/blob/v0.3.1/README.md),
 [0.3](https://github.com/evanyerburgh/niagara-drift/blob/v0.3/README.md),
 [0.2.1](https://github.com/evanyerburgh/niagara-drift/blob/v0.2.1/README.md),
@@ -80,7 +81,7 @@ This manual describes the newest version; its pages are in [docs/manual](docs/ma
    or the FM-1 until it says Done. Then press PLAY.
 
 Or from a terminal, with the file from the [releases](https://github.com/evanyerburgh/niagara-drift/releases):
-`pip3 install mido python-rtmidi`, then `python3 tools/fm1_install.py niagara-drift-0.4.fwsc`.
+`pip3 install mido python-rtmidi`, then `python3 tools/fm1_install.py niagara-drift-0.4.1.fwsc`.
 
 **What it replaces:** Niagara Drift takes the place of M-VAVE's firmware, so the FM-1's own sounds and
 sequencer are gone until you go back (below).

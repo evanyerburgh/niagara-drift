@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import fm1_install as I  # noqa: E402
 
 I.DELAY.update(open=0, start=0.01, reply=0, loader=0.01, reboot=0.01, retry=0.02, poll=0.05, hs=0.1,
-               idle_check=0.4, idle_write=0.4, wait_loader=2, wait_reboot=2, backup=0.1)
+               idle_check=0.4, idle_write=0.4, wait_loader=2, wait_reboot=2, backup=0.1, replug=1)
 failed = 0
 
 
@@ -70,8 +70,10 @@ class FakeFM1:
     """a MIDI backend with one FM-1 on it"""
 
     def __init__(self, image, identity="FM-1_015", name="FM-1", unplug_after=None, after_write="FM-1_900",
-                 stall_after=None, bad_addr=None, stored=None, nobj=8, safe=False, answer="sel"):
+                 stall_after=None, bad_addr=None, stored=None, nobj=8, safe=False, answer="sel",
+                 loader_name="Felucca Update", back_name="Felucca"):
         self.image, self.unplug_after, self.after_write = image, unplug_after, after_write
+        self.loader_name, self.back_name = loader_name, back_name   # what the computer calls it in update mode, after
         self.stored = stored                  # Niagara Drift's objects {obj: bytes}; None: no backup commands
         self.nobj = nobj                      # objects this firmware knows (older ones: 4, no Presets bank; 5, no
                                               # banks 4-6)
@@ -176,9 +178,9 @@ class FakeFM1:
             if self.stall_after and self.served >= self.stall_after:
                 return
             if addr == I.FINISH_CHECK:
-                threading.Timer(0.05, self.boot, ("ota-FM-1_900", "Felucca Update")).start()
+                threading.Timer(0.05, self.boot, ("ota-FM-1_900", self.loader_name)).start()
             elif addr == I.FINISH_WRITE:
-                threading.Timer(0.05, self.boot, (self.after_write, "Felucca")).start()
+                threading.Timer(0.05, self.boot, (self.after_write, self.back_name)).start()
             else:
                 self.next()
 
@@ -266,6 +268,39 @@ def installs():
     dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
     rc, out, err = cli(["--info"], dev)
     ok(rc == 0 and "update loader" in out, "--info: device in update mode")
+
+
+def other_names():
+    """every Felucca-based firmware has the same USB IDs, so a computer may call our FM-1 by another one's name"""
+    raw = package()
+    image = I.logical_image(raw)
+    p = pkgfile("ok.fwsc", raw)
+
+    dev = FakeFM1(image, identity="FM-1_015", name="Tessera FM-1", loader_name="Tessera Update", back_name="Caravel")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_900" in out,
+       "install: update mode called \"Tessera Update\", back as \"Caravel\" (a port that appears is probed)")
+
+    dev = FakeFM1(image, identity="FM-1_015", name="Tessera FM-1", loader_name="Galleon", back_name="Galleon 2")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_900" in out,
+       "install: update mode under a name no filter knows (\"Galleon\"): the port that appears is probed")
+
+    dev = FakeFM1(image, identity="FM-1_015", name="Caravel")
+    def replug():
+        time.sleep(0.15)
+        dev.connected = False
+        time.sleep(0.15)
+        dev.connected = True
+    threading.Thread(target=replug, daemon=True).start()
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and "plug it back in" in out and "done: the FM-1 runs FM-1_900" in out,
+       "install: the running FM-1 called \"Caravel\": a replug asked for, then found")
+
+    dev = FakeFM1(image, name="Keystep")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 3 and "plug it back in" in out and not dev.links and dev.upgrades == 0,
+       "no FM-1, nothing replugged: exit 3; the other device sent nothing")
 
 
 def errors():
@@ -421,6 +456,7 @@ def backups():
 
 wire()
 installs()
+other_names()
 backups()
 errors()
 against_js()
