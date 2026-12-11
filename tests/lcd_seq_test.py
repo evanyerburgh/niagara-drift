@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""firmware/src/lcd.c's LCD_SEQ, walked as lcd_init walks it (command, count, that many bytes; command 0 a wait of
-one byte): the walk ends exactly at the table's end, every count fits lcd_small, and the commands and their bytes are
+"""firmware/src/lcd_seq.h's LCD_SEQ (lcd.c's, and the update loader's screen's), walked as lcd_init walks it (command, count, that many bytes; command 0 a wait of
+one byte): the walk ends exactly at the table's end, every count fits lcd_small and the loader's scr_small, and the commands and their bytes are
 M-VAVE's own ST7789V setup in M-VAVE's order (public issue #125: the newer FM-1s' screen). What the panel shows is
 only seen on an FM-1. Run from the repo root:
   python3 tests/lcd_seq_test.py"""
@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = (ROOT / "firmware" / "src" / "lcd.c").read_text()
+SEQ = (ROOT / "firmware" / "src" / "lcd_seq.h").read_text()
+LDR = (ROOT / "firmware" / "loader" / "ldr_screen.c").read_text()
 
 # M-VAVE's sequence (command, bytes; None = a wait of that many ms), as Dinghy's docs/NEWER-FM1-SCREEN.md lists it.
 GAMMA = [0xD0, 0x0D, 0x14, 0x0B, 0x0B, 0x07, 0x3A, 0x44, 0x50, 0x08, 0x13, 0x13, 0x2D, 0x32]
@@ -30,13 +32,14 @@ def ok(cond, what):
     failed += not cond
 
 
-m = re.search(r"static const uint8_t LCD_SEQ\[\] = \{(.*?)\n\};", SRC, re.S)
-ok(m is not None, "LCD_SEQ found in firmware/src/lcd.c")
+m = re.search(r"static const uint8_t LCD_SEQ\[\] = \{(.*?)\n\};", SEQ, re.S)
+ok(m is not None, "LCD_SEQ found in firmware/src/lcd_seq.h")
 if m is None:
     sys.exit(1)
 body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)
 seq = [int(t, 0) for t in re.findall(r"0x[0-9A-Fa-f]+|\d+", body)]
-small = int(re.search(r"static uint8_t lcd_small\[(\d+)\]", SRC).group(1))
+small = min(int(re.search(r"static uint8_t lcd_small\[(\d+)\]", SRC).group(1)),
+            int(re.search(r"static uint8_t scr_small\[(\d+)\]", LDR).group(1)))
 
 got, r, walk_ok = [], 0, True
 while r < len(seq):
@@ -52,7 +55,7 @@ while r < len(seq):
     if cmd == 0 and n != 1:
         walk_ok = False
     r += 2 + n
-ok(walk_ok and r == len(seq), "the walk ends exactly at the table's end, counts within lcd_small[%d]" % small)
+ok(walk_ok and r == len(seq), "the walk ends exactly at the table's end, counts within lcd_small and scr_small (%d)" % small)
 ok(got == WANT, "M-VAVE's registers, values and order (%d steps)" % len(WANT))
 if got != WANT:
     for i, (g, w) in enumerate(zip(got + [None] * len(WANT), WANT + [None] * len(got))):
