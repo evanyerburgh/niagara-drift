@@ -254,6 +254,20 @@ int main(void)
     CHECK(sent == 0, "%u bytes sent after done", sent);
     screen("DONE", "RESTARTING", "100%", SCR_BAR_W, __LINE__);
 
+    /* before the restart: the ground everywhere, and nothing drawn after */
+    ldr_screen_off();
+    {
+        uint32_t x, y, other = 0;
+        for (y = 0; y < 240u; y++)
+            for (x = 0; x < 240u; x++)
+                other += frame[y][x] != SCR_BG;
+        CHECK(other == 0, "after ldr_screen_off: %u pixels not the ground", other);
+        sent = 0;
+        ticks(3 * SCR_LOST_POLLS);
+        ldr_screen_progress(1, 1);
+        CHECK(sent == 0, "%u bytes sent after ldr_screen_off", sent);
+    }
+
     /* every percentage reads back */
     for (i = 0; i <= 100u; i++) {
         char want[8];

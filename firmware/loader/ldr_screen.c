@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Charles Vestal
  * Niagara Drift's changes (2026-12-11, ledger 178): our screen's colors (look.c's ground, values, labels and the
  * system's neutral), the panel's setup from src/lcd_seq.h (the app's own), our usb.c's frame flag; from felucca-bsp
- * b463e7d (loader/ldr_screen.c) */
+ * b463e7d (loader/ldr_screen.c); "DONE" held 1.5 s and the screen cleared before the restart (loader.c,
+ * ldr_screen_off), so the app's start doesn't show it again */
 /* The update loader's screen: "UPDATING", "DO NOT UNPLUG" and "DO NOT POWER OFF" (smaller), a bar that fills as the
  * app area is written (ldr_progress) and its percentage under it, in the screen's own colors (app/look.c). Until the host
  * starts the install, a short piece of the bar sweeps across it (the loader waits, alive). Mid-install, a host silent
@@ -267,4 +268,14 @@ static void ldr_screen_done(void)
     ldr_screen_progress(1, 1);
     scr_state = 2;
     scr_lines("DONE", "RESTARTING", 0);
+}
+
+/* before the restart: the whole screen to the ground (the panel keeps its picture through the reset, until the app
+ * clears it) */
+static void ldr_screen_off(void)
+{
+    if (!scr_on)
+        return;
+    scr_fill(0, 0, 240, 240, SCR_BG);
+    scr_on = 0;
 }

@@ -101,8 +101,13 @@ void ldr_main(void)
             usb.ota_req = 0;
             ldr_screen_progress(0, 1);              /* an install: from here a silent host is a lost cable */
             if (ldr_session() == 0) {
+                uint32_t t0 = ldr_ms();
                 ldr_screen_done();                  /* "DONE", "RESTARTING" */
-                fm1_delay_ms(200);                  /* the "success" reply leaves */
+                while (ldr_ms() - t0 < 1500u)       /* long enough to read (Evan, 2026-12-11: it "flashed almost
+                                                     * too quickly to read"); USB still answered, the "success"
+                                                     * reply leaves */
+                    ldr_poll();
+                ldr_screen_off();                   /* the ground: the app's start doesn't flash "DONE" again */
                 usb_detach();
                 fm1_delay_ms(30);
                 fm1_core_reset();                   /* the SPL boots the new app */
