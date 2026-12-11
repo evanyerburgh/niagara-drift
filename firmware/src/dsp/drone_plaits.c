@@ -191,8 +191,11 @@ static float nz_tab(const float *t, int p)  /* a table over a knob (0, 10, .. 10
  * -1.6), made up to our white noise as far as +6 dB and peaks under 0.85 allow (low, it stays darker: its sound).
  * Ledger 172 (the 0.4 QA): low, they filled the headroom (5-35 % of samples in the output's clip); now tuned no
  * lower than C3 (nz_after) and their boom under 200 Hz taken out (a high-pass in the job, drone_plaits.cc): at or over
- * our white noise above 200 Hz all along Noise 0-200, under 0.5 % clipped */
-static const float NZ_NT[2][6] = {{1.995f, 1.995f, 1.496f, 1.161f, 1.216f, 1.995f},
+ * our white noise above 200 Hz all along Noise 0-200, under 0.5 % clipped. Ledger 193 (the 0.4.1 QA, Evan's pick
+ * 2026-12-11): Filtered on notes 48-66 (a drone up to ~F#3, the noise an octave up) still came out 6-10 dB over our
+ * white-pink (A-weighted + 200 Hz high-pass) and clipped 3-8 % of samples at half MASTER (Noise 100-200); its make-up
+ * at MIDI 48, 60 and 72 brought down to 0-4 dB over white-pink, <= 0.3 % clipped (the Presets with it: 0.6 dB at most) */
+static const float NZ_NT[2][6] = {{1.995f, 1.0f, 0.6f, 0.85f, 1.216f, 1.995f},
                                   {1.995f, 1.884f, 1.445f, 1.135f, 1.059f, 1.202f}};
 static float nz_nt(int e, float note)       /* engine e's make-up at its note */
 {
