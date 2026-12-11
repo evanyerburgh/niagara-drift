@@ -220,10 +220,20 @@ def source_id(flags):
     the same bytes (a release compares byte for byte with GitHub's) and any change to the code gives a new ID (the crash
     bar's only need)"""
     h = hashlib.sha256(" ".join(map(str, flags)).encode())
-    for root in (FW, GEN):
-        for f in sorted(p for p in root.rglob("*") if p.is_file()):
-            h.update(str(f.relative_to(SRC)).encode() + b"\0" + f.read_bytes())
+    for f in sorted(fw_files()) + sorted(p for p in GEN.rglob("*") if p.is_file()):
+        h.update(str(f.relative_to(SRC)).encode() + b"\0" + f.read_bytes())
     return h.hexdigest()[:8]
+
+
+def fw_files():
+    """firmware/'s files as GitHub's checkout has them: the ones git tracks, as they are on disk (ledger 199: a stray
+    file in firmware/, a .DS_Store or an editor's backup, gave a local build another ID than the same commit's on
+    GitHub); every file when the tree isn't a git checkout (a source tarball)"""
+    r = subprocess.run(["git", "-C", str(SRC), "ls-files", "-z", "--", str(FW.relative_to(SRC))],
+                       capture_output=True)
+    if r.returncode != 0:
+        return [p for p in FW.rglob("*") if p.is_file()]
+    return [SRC / n for n in r.stdout.decode().split("\0") if n and (SRC / n).is_file()]
 
 
 def build_app():
@@ -527,10 +537,6 @@ def main():
         raise SystemExit("build: checks failed")
     pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT)
     (OUT / name).write_bytes(pkg)
-    if a.release:   # the tree it came from, for tools/publish_release.sh ("dirty": uncommitted changes went into it)
-        git = lambda *c: subprocess.run(["git", "-C", str(SRC), *c], capture_output=True, text=True).stdout.strip()
-        tree = "dirty" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
-        (OUT / f"{name}.tree").write_text(tree + "\n")
     print(f"app      {OUT / 'omni.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")
     print(f"package  {OUT / name}  {len(pkg)} B, identity {PRODUCT}")
