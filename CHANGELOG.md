@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.2 (2026-12)
+
+Recordings over USB keep their bass, Filtered noise stays clean on low notes, and the FM-1's screen shows an install as
+it happens. An update from 0.4.1 keeps your sound and scenes, and 0.4.1 still reads a sound saved on 0.4.2.
+
+- **[Recording over USB](https://evanyerburgh.github.io/niagara-drift/manual/recipes/performing/#record)** is always the whole sound, its lows too, even while
+  the FM-1 plays on its speaker (the speaker's low cut was recorded with it). Headphones aren't needed for it any more.
+- **[Filtered noise](https://evanyerburgh.github.io/niagara-drift/manual/reference/life/#noise)** on a low drone (up to about F#3) no longer reaches the output's
+  clip at a high Noise; it sits about as loud as White-pink there.
+- **Installing:** the FM-1's screen lights up while an install writes, with how far it has got, a warning not to unplug,
+  a message if the cable comes out, and DONE before it restarts (it used to stay dark, which looked like a dead FM-1).
+  It shows from this install on.
+- **The site:** the [cheat sheet](https://evanyerburgh.github.io/niagara-drift/cheatsheet/niagara-drift-cheatsheet.pdf) is in the menu, and the
+  [install page](https://evanyerburgh.github.io/niagara-drift/install/) offers it once an install is done; What's new is linked from About.
+
 ## 0.4.1 (2026-12)
 
 Fixes for 0.4: no dropouts on the heaviest sounds, MASTER turns without clicks, Wander plays with the drones far
@@ -11,13 +26,15 @@ an older FM-1.
 - **MASTER** turned while a drone plays no longer clicks: the volume glides instead of stepping.
 - **Wander** with the drones more than two octaves apart lost the notes on one side (from three octaves it moved only
   toward drone I), and from about four octaves apart (drone I very low) it found none and held still; it now moves both
-  ways however far apart they are, so a sound with the drones far apart plays a different melody. The Pitch moves picture keeps its size then, its rungs named by their
-  note (root, 4th, 5th).
+  ways however far apart they are, so a sound with the drones far apart plays a different melody. Pitch moves keeps its usual size then, its rungs named
+  root, 4th and 5th.
 - **The loop** (REC) records notes from a MIDI keyboard, over USB or the TRS jack, with your other moves.
 - **MIDI out:** a pressed key no longer also sends control changes on channel 16 (readings left from testing), which a
   DAW listening could take as bank select, volume or pan. The pressure still goes out as aftertouch on channel 1.
 - **The Strings' Mix:** the bottom of the knob was almost silent; from 1 up the strings are now heard, a faint ring
   at first. From 30 up nothing changed.
+- **The install page** finds the FM-1 whatever the computer calls it (FM-1s with another firmware's name from before
+  were missed, and an FM-1 left waiting in update mode); if it can't, it asks you to unplug the cable and plug it back in.
 - **The engines:** Filtered and Particle noise on low notes boom far less into the output's clip (Filtered at a high
   Noise can still clip on the lowest notes, under D2); Additive's Wave on high notes is heard across its whole turn.
 

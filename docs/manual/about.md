@@ -15,6 +15,8 @@ over them. There's no sequencer, and it isn't generative: it moves on its own, b
 
 A journey on headphones, alone or with other instruments. Lyra vibes, made for the FM-1.
 
+What changed in each version: [What's new](../../CHANGELOG.md).
+
 ## What it does
 
 ### Sound

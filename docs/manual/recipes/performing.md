@@ -100,13 +100,12 @@ image: p-retune-1.png
 
 *The USB cable carries the sound: record it in any app, here Logic*
 
-1. Plug headphones into the FM-1: on its speaker, the speaker's low cut is recorded too, and the bass is lost.
-2. Connect the FM-1's USB to the computer.
-3. In Logic, choose **Logic Pro → Settings → Audio**, and on **Devices** set **Input Device** to Niagara Drift FM-1.
-4. Choose **Track → New Audio Track**, stereo, input 1 + 2.
-5. Tap the track's record button, then [[PLAY]] on the FM-1.
+1. Connect the FM-1's USB to the computer.
+2. In Logic, choose **Logic Pro → Settings → Audio**, and on **Devices** set **Input Device** to Niagara Drift FM-1.
+3. Choose **Track → New Audio Track**, stereo, input 1 + 2.
+4. Tap the track's record button, then [[PLAY]] on the FM-1.
 
-> **Good to know.** The recording is what you hear on the FM-1, at 44.1 kHz, 16-bit stereo: **MASTER** sets its
-> level, and the headphones keep playing. Listen there and leave the track's input monitoring off, or you'll hear it
-> twice, a little late. Another app works the same way: pick Niagara Drift FM-1 as its input; a phone or tablet that
+> **Good to know.** The recording is the whole sound, its lows too, even while the FM-1 plays on its speaker, at
+> 44.1 kHz, 16-bit stereo: **MASTER** sets its level, and the FM-1 keeps playing. Listen there and leave the track's
+> input monitoring off, or you'll hear it twice, a little late. Another app works the same way: pick Niagara Drift FM-1 as its input; a phone or tablet that
 > takes USB audio does too.
