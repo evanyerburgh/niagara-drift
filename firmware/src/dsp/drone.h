@@ -329,6 +329,10 @@ void dr_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12);
 extern volatile float dr_level[DR_NGROUPS];    /* each drone's output level, 0..~1 (peak, decaying) */
 extern volatile float dr_fade;                 /* the PLAY fade, 0..1 */
 extern volatile uint8_t dr_phones;             /* headphones in: the Speaker low cut stays out (the UI sets it) */
+extern void (*volatile dr_rec_sink)(int32_t l, int32_t r);   /* USB audio recording (0: not): while the speaker
+                                                * plays, dr_render hands it the sound before its low cut, frame by frame */
+int dr_rec_took(void);                         /* 1: the last dr_render's frames went to dr_rec_sink; 0: record its
+                                                * output (headphones in: what's heard is the full sound) */
 extern volatile float dr_duck_level;           /* the dip now, 1 (none) .. 0 (out) */
 extern volatile float dr_tail;                 /* the effects' output, the last block's peak (0 resting): a save
                                                 * (its erase cuts the audio for a few ms) dips first while it's heard */

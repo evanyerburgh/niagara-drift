@@ -927,6 +927,13 @@ static float spk_x, spk_f;                       /* ... how far it's in (0..1), 
  * silent, 51-74 % of the time held lightly; with it, ~1 %). The speaker has its own, above; crossfaded the same way */
 #define HP_CUT_HZ 12.0f
 static float hpc[2][2], hpc_x;
+/* THE USB RECORDING while the speaker plays (Evan, 2026-12-11, ledger 194: "the USB recording should be the full
+ * sound"): the block before the speaker's low cut, through the headphones' cut (its own states), MASTER, the clip and
+ * the dip, as headphones would hear it, handed to the recording frame by frame (no buffer: main RAM is full). Only
+ * while USB audio records and the speaker's cut is in; otherwise the output itself is recorded */
+static float rhc[2][2];
+static uint8_t rec_ok, rec_was;
+void (*volatile dr_rec_sink)(int32_t l, int32_t r);
 /* every parameter as it sounds: gliding to its setting. A knob's detent glides over the time until the
  * next is due (dr_pslide, as a pitch's); anything else (a scene's morph, MIDI, a load) over 25 ms. The
  * engine reads the continuous ones from here, so a slow turn is a sweep, never a staircase */
@@ -2944,6 +2951,37 @@ static void clean_hold(float *l, float *r, uint32_t k)
         }
 }
 
+static void rec_run(uint32_t k, int fresh, float gain, float mout, float gain0, float mout0, float d)
+{                                            /* (flash) the USB recording's block, its frames to dr_rec_sink */
+    void (*const sink)(int32_t, int32_t) = dr_rec_sink;
+    const float gc = fm_tanf(FM_PI * HP_CUT_HZ * (1.0f / DR_SR));
+    const float a1 = 1.0f / (1.0f + gc * (gc + 1.41421356f)), a2 = gc * a1, a3 = gc * a2;
+    uint32_t j;
+    if (fresh)                               /* a recording starts (or the speaker comes back): from rest */
+        rhc[0][0] = rhc[0][1] = rhc[1][0] = rhc[1][1] = 0.0f;
+    for (j = 0; j < k; j++) {
+        float y[2], g = gain, o;
+        int c;
+        for (c = 0; c < 2; c++) {            /* the headphones' low cut */
+            const float m = c ? mixr[j] : mixl[j], v3 = m - rhc[c][1];
+            const float v1 = a1 * rhc[c][0] + a2 * v3, v2 = rhc[c][1] + a2 * rhc[c][0] + a3 * v3;
+            rhc[c][0] = 2.0f * v1 - rhc[c][0];
+            rhc[c][1] = 2.0f * v2 - rhc[c][1];
+            y[c] = m - (1.41421356f * v1 + v2);
+        }
+        if (d != duck_to)                    /* MASTER, the clip and the dip, as the output's below */
+            d = duck_to < d ? fm_maxf(d - 1.0f / (0.020f * DR_SR), duck_to) : fm_minf(d + 1.0f / (0.030f * DR_SR), duck_to);
+        if (gain0 != gain || mout0 != mout) {
+            const float t = (float)(j + 1u) / (float)k;
+            g = gain0 + (gain - gain0) * t;
+            o = (mout0 + (mout - mout0) * t) * 8300000.0f * d;
+        } else
+            o = mout * 8300000.0f * d;
+        sink((int32_t)(outclip(y[0] * g) * o), (int32_t)(outclip(y[1] * g) * o));
+    }
+}
+DR_FAR_FN(void, rec_run, (uint32_t, int, float, float, float, float, float))
+
 /* THE BLOCK'S TAIL, after the effects: Feedback's ring and level, the speaker's or the headphones' low cut, MASTER and
  * the clip. Its own function in RAM (2026-11-30, fm1-emu's profile of the stress scene: dr_render ran from the flash, a
  * quarter of the main core's cache misses; ~1.6 points of a block there), the same code as it was in dr_render */
@@ -2992,6 +3030,10 @@ static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mou
             fb_d += (d - fb_d) * fm_minf((float)k / (0.05f * DR_SR), 1.0f);
         }
     }
+    rec_ok = dr_rec_sink && (!dr_phones || spk_x > 0.0f);
+    if (rec_ok)                         /* the USB recording: the block as it is, before the speaker's cut */
+        DR_FAR(rec_run)(k, !rec_was, gain, mout, gain0, mout0, duck);
+    rec_was = rec_ok;
     if (!dr_phones || spk_x > 0.0f) {   /* the SPEAKER low cut: 12 dB, ~120 Hz (TPT state-variable), while the
                                          * speaker plays; never with headphones in */
         /* on and off it crossfades (~20 ms: switched at once, its phase shift made a step, a click); its
@@ -3053,6 +3095,11 @@ static DR_RAM_CODE void blk_tail(int32_t *out, uint32_t k, float gain, float mou
     }
 }
 DR_FAR_FN(void, blk_tail, (int32_t *, uint32_t, float, float, float, float))
+
+int dr_rec_took(void)                         /* the last block went to dr_rec_sink itself (else record the output) */
+{
+    return rec_ok;
+}
 
 void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {

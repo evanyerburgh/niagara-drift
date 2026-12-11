@@ -282,9 +282,15 @@ static void render_block(int32_t *o)                /* ALNK0: one half, measured
     {
         uint32_t k;
         for (k = 0; k < HALF_FRAMES; k += REND_FRAMES) {
+#if FELUCCA_UAC
+            const int rec = uac_tap_start();        /* the USB audio input: the full sound, before the speaker's low
+                                                     * cut (ledger 194), else the same master output */
+            dr_rec_sink = rec ? uac_frame : 0;
+#endif
             dr_render(o + 2u * k, REND_FRAMES, master_q12);
 #if FELUCCA_UAC
-            uac_tap(o + 2u * k, REND_FRAMES);       /* the USB audio input: the same master output */
+            if (rec && !dr_rec_took())
+                uac_frames(o + 2u * k, REND_FRAMES);
 #endif
         }
     }
