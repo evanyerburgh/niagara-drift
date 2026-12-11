@@ -1776,28 +1776,15 @@ static const char *lk_rung(float s)          /* a rung's name from drone I's roo
     return 0;
 }
 
-static int lk_rung_pc(float s)               /* far apart: a rung's pitch class from drone I's root if it's a named
-                                              * one (root, 4th, 5th), else -1 */
-{
-    const int k = ((int)fm_floorf(s + lk_woc + 0.5f) % 12 + 12) % 12;
-    return fm_fabsf(s + lk_woc - fm_floorf(s + lk_woc + 0.5f)) >= 0.3f || (k != 0 && k != 5 && k != 7) ? -1 : k;
-}
-
 static const char *lk_rung_at(float s)       /* a rung's name: close, by its distance (as 0.4); far apart (whole
-                                              * octaves left out), the root, 4th and 5th rungs by their notes, as the
-                                              * top right names drone II (Evan, 2026-12-11, ledger 198: the folded
-                                              * names, "5th / root / 5th / root", didn't say which octave) */
+                                              * octaves left out), by the note alone, true in any octave: root, 4th,
+                                              * 5th (Evan, 2026-12-10: the folded names, without their octaves) */
 {
-    static char nb[4][8];                    /* a few names in use at once: the caller draws each before the next */
-    static unsigned ni;
-    char *t;
+    int k;
     if (lk_woc == 0.0f)
         return lk_rung(s);
-    if (lk_rung_pc(s) < 0)
-        return 0;
-    t = nb[ni = (ni + 1u) & 3u];
-    lk_note(dr_pitch[0] + dr_mac_pitch(0) + s + lk_woc, t);
-    return t;
+    k = ((int)fm_floorf(s + lk_woc + 0.5f) % 12 + 12) % 12;
+    return fm_fabsf(s + lk_woc - fm_floorf(s + lk_woc + 0.5f)) >= 0.3f ? 0 : k == 0 ? "root" : k == 5 ? "4th" : k == 7 ? "5th" : 0;
 }
 
 static void lk_pic_moves(void)
@@ -1900,13 +1887,11 @@ static void lk_pic_moves(void)
             y = LK_SY(s);
             for (k = 80; k < 190; k += 4)
                 cv_rect(k, y, 2, 1, LK_UNLIT);
-            if (nm && (lk_woc == 0.0f ? (nm[1] == '4' || nm[0] == '4') && ((int)(s + 120.5f) % 12 == 5 ||
-                (int)(s + 120.5f) % 12 == 7) : lk_rung_pc(s) == 5) && lo + span > s + 2.0f && s - 2.0f > lo)
-                for (k = 0; k < nd; k++) {     /* a fourth gives way to a fifth two semitones off */
-                    const float s2 = deg[k] + 12.0f * (float)o;
-                    if (fm_fabsf(fm_fabsf(s2 - s) - 2.0f) < 0.3f && (lk_woc == 0.0f ? lk_rung(s2) != 0 : lk_rung_pc(s2) >= 0))
+            if (nm && (nm[1] == '4' || nm[0] == '4') && lo + span > s + 2.0f && s - 2.0f > lo &&
+                ((int)(s + 120.5f) % 12 == 5 || (int)(s + 120.5f) % 12 == 7))
+                for (k = 0; k < nd; k++)       /* a fourth gives way to a fifth two semitones off */
+                    if (fm_fabsf(fm_fabsf(deg[k] + 12.0f * (float)o - s) - 2.0f) < 0.3f && lk_rung_at(deg[k] + 12.0f * (float)o))
                         nm = 0;
-                }
             if (nm && (ly < -90 || ly - y >= (int32_t)LK_F_SMALL.h - 6 || y - ly >= (int32_t)LK_F_SMALL.h - 6) &&
                 y - LK_B(LK_F_SMALL) / 2 - 1 >= top - 2) {
                 cv_text(232 - text_w(&LK_F_SMALL, nm), y - LK_B(LK_F_SMALL) / 2 - 1, &LK_F_SMALL, nm, LK_LABEL);
