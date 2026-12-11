@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Build the GitHub Pages site for release VERSION (tools/make_pages.py) and push it to the gh-pages
 # branch of origin, replacing what was there (the branch holds only the generated site).
-#   tools/publish_pages.sh 0.1-beta          (after ./build.sh --release 0.1-beta)
+#   tools/publish_pages.sh 0.4.2             (the release's package in build/niagara-drift-0.4.2.fwsc)
 set -e
 cd "$(dirname "$0")/.."
 V="${1:?usage: tools/publish_pages.sh VERSION}"
 PKG="build/niagara-drift-$V.fwsc"
 [ -f "$PKG" ] || { echo "no $PKG: run ./build.sh --release $V first"; exit 1; }
-# only the released version's files (development is private until a release: a site built from a later main would
-# show its unreleased features): the checkout must match the public tag vVERSION
+# only the released version's files (a site built from a later main would show its unreleased features): the checkout
+# must match the tag vVERSION
 git fetch -q origin "refs/tags/v$V:refs/tags/v$V" 2>/dev/null || true
-git rev-parse -q --verify "v$V^{commit}" >/dev/null || { echo "no tag v$V on origin: publish the release first (tools/publish_release.sh)"; exit 1; }
+git rev-parse -q --verify "v$V^{commit}" >/dev/null || { echo "no tag v$V on origin: tag the release first (BUILDING.md, Publishing a release)"; exit 1; }
 git diff --quiet "v$V" -- || { echo "the checkout differs from v$V: check out the release's files (git checkout v$V) and run again"; exit 1; }
 OM_VERSION="$V" sh web/emu/build.sh
 python3 tools/make_pages.py "$PKG" "$V" build/pages

@@ -115,10 +115,12 @@ is; so does [M-Flasher](https://github.com/jvitkauskas/m-flasher) (Windows too).
 
 ## Publishing a release
 
-1. `./build.sh --release X.Y` (for example 0.2, or 0.1-beta): `build/niagara-drift-X.Y.fwsc`, identity
-   FM-1_8XXYYZZ (what the installer checks, and what the FM-1 reports after an install).
-2. `tools/publish_pages.sh X.Y`: builds the emulator with that version, then the site with
-   `tools/make_pages.py` (the emulator page as the front page, with Install / Download / Full manual / Source;
-   the web installer at `install/`; the firmware at `firmware/`) and pushes it to the `gh-pages` branch,
-   which GitHub Pages serves at <https://evanyerburgh.github.io/niagara-drift/>.
-3. `gh release create vX.Y build/niagara-drift-X.Y.fwsc` for the download on GitHub (`--prerelease` for a beta).
+1. The release's last PR merged on `main` (its CHANGELOG entry and version).
+2. Tag that commit `vX.Y` (or `vX.Y.Z`) and push the tag: `.github/workflows/release.yml` builds
+   `./build.sh --release X.Y` on GitHub (identity FM-1_8XXYYZZ, what the installer checks and what the FM-1 reports
+   after an install), signs it and makes the release of that tag with `niagara-drift-X.Y.fwsc`.
+3. `gh release download vX.Y -D build` for that same package, then, with the tag checked out,
+   `tools/publish_pages.sh X.Y`: builds the emulator with that version, then the site with `tools/make_pages.py` (the
+   emulator page as the front page, with Install / Download / Full manual / Source; the web installer at `install/`;
+   the firmware at `firmware/`) and pushes it to the `gh-pages` branch, which GitHub Pages serves at
+   <https://evanyerburgh.github.io/niagara-drift/>.
