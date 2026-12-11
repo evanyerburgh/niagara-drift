@@ -48,6 +48,10 @@ run drone-cost sh -c "$CC -O2 -ffp-contract=off -std=c99 -D_DARWIN_C_SOURCE -Wal
 mkdir -p build/drone
 run drone-render sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-missing-field-initializers -Werror -DOM_HOST \
     -Ifirmware/src/dsp -o $OUT/drone_render host/drone_render.c firmware/src/dsp/drone.c && $OUT/drone_render build/drone"
+# the update loader's screen (Charles Vestal's ldr_screen.c) on a model of the panel; its screens in build/ldr-screen
+mkdir -p build/ldr-screen
+run ldr-screen sh -c "$CC -std=c11 -O1 -Wall -Wextra -Werror -Wno-unused-function -Ifirmware/hal \
+    -o $OUT/ldr_screen_test tests/host/ldr_screen_test.c && LDR_SCREEN_SHOTS=build/ldr-screen $OUT/ldr_screen_test"
 run storage sh -c "$CC -O2 -o $OUT/storage_test tests/storage_test.c && $OUT/storage_test"
 # the safe restore's flash core (fm1-base's) on that storage, the power cut after every erase and write
 run restore sh -c "$CC -O2 -Wall -Wextra -Wno-unused-function -o $OUT/restore_test tests/restore_test.c && $OUT/restore_test"

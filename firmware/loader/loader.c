@@ -4,7 +4,8 @@
  * an update record, with interrupts off: USB is polled from the main loop.
  * It is a USB-MIDI device "Felucca Update" (1209:0002) that answers the
  * M-UPGRADE update protocol as "ota-FM-1_900" (hosts look for "ota-"), and
- * writes the app area only (ldr_core.c). The UBOOT soft key works here too.
+ * writes the app area only (ldr_core.c). The UBOOT soft key works here too. The screen says where it is
+ * (ldr_screen.c, Charles Vestal's, MPL-2.0: "UPDATING", "DO NOT UNPLUG", a bar).
  * Single compilation unit. */
 #include <stdint.h>
 #define FELUCCA_LOADER 1
@@ -21,6 +22,7 @@
 #include "fm1_flash.h"
 #include "../src/libc.c"
 #include "../src/usb.c"
+#include "ldr_screen.c"
 
 static uint32_t ldr_ms(void)   /* monotonic ms; survives the TIMER4 wrap (178.9 s) */
 {
@@ -33,7 +35,7 @@ static uint32_t ldr_ms(void)   /* monotonic ms; survives the TIMER4 wrap (178.9 
     return ms;
 }
 
-static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog */
+static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog; the screen counts silent polls */
 {
     static uint32_t last;
     uint32_t now = fm1_ticks();
@@ -41,6 +43,10 @@ static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog *
     if (now - last >= 500u * FM1_TICKS_PER_US) {
         last = now;
         usb_poll();
+        if (sx_ready || usb.ota_req)                /* (a frame waits for ota.c) */
+            ldr_screen_heard();
+        else
+            ldr_screen_tick();
     }
 }
 
@@ -71,7 +77,7 @@ static void ldr_record_clear(void)
 {
     fm1_updata_parm_clear();                        /* CRC 0: the SPL ignores it on a warm reset */
 }
-static void ldr_progress(uint32_t done, uint32_t total) { (void)done; (void)total; ldr_poll(); }
+static void ldr_progress(uint32_t done, uint32_t total) { ldr_screen_progress(done, total); ldr_poll(); }
 #include "ldr_core.c"
 
 extern uint32_t _bss_start[], _bss_end[];
@@ -80,6 +86,7 @@ void ldr_main(void)
 {
     fm1_wdt_arm(0x0D);                              /* ~8 s, fed by ldr_poll */
     fm1_time_init();
+    ldr_screen_init();                              /* "UPDATING", "DO NOT UNPLUG", the bar, "0%" (~0.4 s) */
     usb_start();
     for (;;) {
         ldr_poll();
@@ -92,8 +99,15 @@ void ldr_main(void)
         ota_service();                              /* handshake */
         if (usb.ota_req) {
             usb.ota_req = 0;
+            ldr_screen_progress(0, 1);              /* an install: from here a silent host is a lost cable */
             if (ldr_session() == 0) {
-                fm1_delay_ms(200);                  /* the "success" reply leaves */
+                uint32_t t0 = ldr_ms();
+                ldr_screen_done();                  /* "DONE", "RESTARTING" */
+                while (ldr_ms() - t0 < 1500u)       /* long enough to read (Evan, 2026-12-11: it "flashed almost
+                                                     * too quickly to read"); USB still answered, the "success"
+                                                     * reply leaves */
+                    ldr_poll();
+                ldr_screen_off();                   /* the ground: the app's start doesn't flash "DONE" again */
                 usb_detach();
                 fm1_delay_ms(30);
                 fm1_core_reset();                   /* the SPL boots the new app */
