@@ -94,6 +94,16 @@ static float rms(void) { return sqrtf(sumsq / (2.0f * (float)frames)); }
 static int secs(float s) { return (int)(s * DR_SR / 256.0f + 0.5f); }
 
 /* n frames of one channel (0 left, 1 right) into out, as floats */
+static float rec_w[44100];                          /* the USB recording's left frames (ledger 194) */
+static int rec_n;
+static void rec_sink(int32_t l, int32_t r)
+{
+    (void)r;
+    if (rec_n < 44100)
+        rec_w[rec_n++] = (float)l / FS;
+    else
+        rec_n++;
+}
 static void capture(float *out, int n, int ch)
 {
     int k = 0, i;
@@ -1434,6 +1444,23 @@ int main(void)
         on = tone_level(w, 44100, 41.2f);
         printf("    speaker low cut: 41 Hz %.3f on headphones, %.3f on the speaker\n", (double)off, (double)on);
         check("speaker low cut: the deep bass down 12 dB or more", on < 0.25f * off);
+        {   /* the USB recording on the speaker (ledger 194): the full sound, the deep bass as on headphones */
+            int i, none = 0;
+            rec_n = 0;
+            dr_rec_sink = rec_sink;
+            for (i = 0; i < 44100 / 256 + 1; i++) {
+                dr_render(buf, 256, 3277);
+                none |= !dr_rec_took();
+            }
+            on = tone_level(rec_w, 44100, 41.2f);
+            printf("    USB recording on the speaker: 41 Hz %.3f (headphones %.3f)\n", (double)on, (double)off);
+            check("USB recording on the speaker: every block recorded", !none && rec_n >= 44100);
+            check("USB recording on the speaker: the deep bass within 1 dB of headphones", on > 0.89f * off && on < 1.12f * off);
+            dr_phones = 1;
+            run(secs(0.1f));
+            check("USB recording with headphones in: the output is it", !dr_rec_took());
+            dr_rec_sink = 0;
+        }
         dr_phones = 1;
     }
     {   /* MASTER past 4/5: it drives (more harmonics) at about the same loudness, inside full scale */

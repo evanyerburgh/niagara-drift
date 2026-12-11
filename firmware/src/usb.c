@@ -851,40 +851,57 @@ static inline int32_t uac_s16(int32_t v)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
-static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   /* audio ISR: one block,
-                                                                                  * 24-bit in int32 (X0X) */
+static void uac_frame(int32_t l, int32_t r)        /* audio ISR: one frame in, 24-bit in int32 (X0X): as many
+                                                     * out as the step gives */
 {
-    uint32_t w = ua_w, i;
-    if (!uac.feed)
-        return;
-    uac_window(w - ua_r);
-    for (i = 0; i < n; i++) {                            /* each frame in: as many out as the step gives */
-        float *h = uac.rs_h;
-        h[0] = h[2]; h[2] = h[4]; h[4] = h[6]; h[6] = (float)(out[2u * i] >> 8);
-        h[1] = h[3]; h[3] = h[5]; h[5] = h[7]; h[7] = (float)(out[2u * i + 1u] >> 8);
-        while (uac.rs_pos < 1.0f) {                     /* between h[2..3] and h[4..5]: cubic Hermite */
-            float t = uac.rs_pos, y[2];
-            int c;
-            for (c = 0; c < 2; c++) {
-                float xm = h[c], x0 = h[2 + c], x1 = h[4 + c], x2 = h[6 + c];
-                float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-                float c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
-                y[c] = ((c3 * t + c2) * t + c1) * t + x0;
-            }
-            if (w - ua_r >= UA_N) {                     /* nobody reads: drop the frame */
-                uac.overruns++;
-                uac.rs_pos += uac.rs_step;
-                continue;
-            }
-            ua_ring[w & (UA_N - 1u)] = (uint32_t)(uint16_t)uac_s16((int32_t)(y[0] + (y[0] >= 0.0f ? 0.5f : -0.5f))) |
-                                       (uint32_t)(uint16_t)uac_s16((int32_t)(y[1] + (y[1] >= 0.0f ? 0.5f : -0.5f))) << 16;
-            w++;
-            uac.rs_pos += uac.rs_step;
+    uint32_t w = ua_w;
+    float *h = uac.rs_h;
+    h[0] = h[2]; h[2] = h[4]; h[4] = h[6]; h[6] = (float)(l >> 8);
+    h[1] = h[3]; h[3] = h[5]; h[5] = h[7]; h[7] = (float)(r >> 8);
+    while (uac.rs_pos < 1.0f) {                         /* between h[2..3] and h[4..5]: cubic Hermite */
+        float t = uac.rs_pos, y[2];
+        int c;
+        for (c = 0; c < 2; c++) {
+            float xm = h[c], x0 = h[2 + c], x1 = h[4 + c], x2 = h[6 + c];
+            float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+            float c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
+            y[c] = ((c3 * t + c2) * t + c1) * t + x0;
         }
-        uac.rs_pos -= 1.0f;
+        if (w - ua_r >= UA_N) {                         /* nobody reads: drop the frame */
+            uac.overruns++;
+            uac.rs_pos += uac.rs_step;
+            continue;
+        }
+        ua_ring[w & (UA_N - 1u)] = (uint32_t)(uint16_t)uac_s16((int32_t)(y[0] + (y[0] >= 0.0f ? 0.5f : -0.5f))) |
+                                   (uint32_t)(uint16_t)uac_s16((int32_t)(y[1] + (y[1] >= 0.0f ? 0.5f : -0.5f))) << 16;
+        w++;
+        uac.rs_pos += uac.rs_step;
     }
+    uac.rs_pos -= 1.0f;
     RING_PUBLISH();
     ua_w = w;
+}
+
+static int uac_tap_start(void)                      /* audio ISR, a block's start: 1 if it records */
+{
+    if (!uac.feed)
+        return 0;
+    uac_window(ua_w - ua_r);
+    return 1;
+}
+
+static __attribute__((noinline)) void uac_frames(const int32_t *out, uint32_t n)   /* audio ISR: a block's
+                                                                                     * frames (after uac_tap_start) */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        uac_frame(out[2u * i], out[2u * i + 1u]);
+}
+
+static void uac_tap(const int32_t *out, uint32_t n)  /* audio ISR: one block, 24-bit in int32 (X0X) */
+{
+    if (uac_tap_start())
+        uac_frames(out, n);
 }
 
 /* the next packet into d: 44 / 45 frames, the 44.1 pattern, from the ring or, until it is
