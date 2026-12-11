@@ -96,7 +96,8 @@ hear is within 10 cents; otherwise the familiar name ("5th").
 - **Sync** shows the clock under it: "no clock", "120 BPM", "keeps 120" (stopped, at the last tempo) or "free time".
 - **Tune** moves 1 Hz a click, 0.1 with [[SEL]] ("432Hz").
 - **A drone playing alone** sits in the middle, whatever Stereo says.
-- **The speaker** gets a low cut (about 120 Hz) for bass it can't play; it's off while headphones are in.
+- **The speaker** gets a low cut (about 120 Hz) for bass it can't play; it's off while headphones are in, and the
+  sound over USB never has it.
   Headphones get one far below hearing (12 Hz), so the slowest subs and Tick's beats don't push the sound into its limit.
 
 ### Tunings

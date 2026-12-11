@@ -37,6 +37,7 @@ PAIRS = [
     ('content="https://evanyerburgh.github.io/niagara-drift/">', 'content="https://evanyerburgh.github.io/niagara-drift/ja/">', 1),
     ('<p class="tag">Drone synthesizer firmware for the M-VAVE FM-1</p>', '<p class="tag">M-VAVE FM-1用のドローン・シンセ・ファームウェア</p>', 2),
     (SPEC_EN, SPEC_JA, 2),
+    ('<a class="skip" href="#device">Skip to the emulator</a>', '<a class="skip" href="ja/#device">エミュレーターへ移動</a>', 1),
     ('<span class="here">Play it here ↓</span>', '<span class="here">ここで弾く ↓</span>', 2),
     ('aria-label="The FM-1: knobs, buttons, screen and keys"', 'aria-label="FM-1：ノブ、ボタン、画面、鍵盤"', 1),
     ('aria-label="The FM-1 screen"', 'aria-label="FM-1の画面"', 1),

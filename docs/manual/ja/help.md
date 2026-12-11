@@ -62,8 +62,8 @@ FM-1のチップには、どのファームウェアにも上書きされない�
    書き込む前にFM-1全体をバックアップします。
 
 > **補足** 別のファームウェアを試す前に、[M-Flasher](https://github.com/jvitkauskas/m-flasher/releases/latest)で
-> FM-1全体をバックアップしておけば、あとでファームウェア、サウンド、設定をすべて戻せます。MacやLinuxでは、
-> `tools/fm1_rescue.sh`でターミナルからM-VAVEのファームウェアに戻せます（[BUILDING.md](../../../BUILDING.md#install)、英語）。
+> FM-1全体をバックアップしておけば、あとでファームウェア、サウンド、設定をすべて戻せます。MacやLinuxでは、Niagara Driftの
+> ソースコードにあるスクリプトでも、ターミナルからM-VAVEのファームウェアに戻せます（[BUILDING.md](../../../BUILDING.md#install)、英語）。
 
 ## 音がおかしい {#sound-and-playing}
 

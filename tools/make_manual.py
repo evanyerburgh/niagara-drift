@@ -55,7 +55,7 @@ def icon(name, cls="ic"):
 
 
 MENU_ICON = {"Play it": "play", "Recipes": "cooking-pot", "Reference": "book-open",
-             "Shortcuts": "keyboard", "Help": "lifebuoy", "About": "info"}
+             "Shortcuts": "keyboard", "Cheat sheet": "scroll", "Help": "lifebuoy", "About": "info"}
 TAB_ICON = {"sounds": "waveform", "gestures": "hand-pointing", "scenes": "floppy-disk", "time": "timer",
             "performing": "faders", "scratch": "plant"}
 CHANGES = SRC / "CHANGELOG.md"                     # the English What's new page (manual/changes/); ja/changes.md its twin
@@ -64,6 +64,7 @@ MENU = [("", "Play it", "the emulator, and the first steps under it"),
         ("manual/recipes/sounds/", "Recipes", "how to get a sound or a move"),
         ("manual/reference/", "Reference", "every page, knob and key"),
         ("manual/reference/shortcuts/", "Shortcuts", "every combination, hold and tap"),
+        ("cheatsheet/niagara-drift-cheatsheet.pdf", "Cheat sheet", "one page to print and keep by the FM-1"),
         ("manual/help/", "Help", "installing, going back, problems, feedback"),
         ("manual/about/", "About", "what it does, the details, where it came from")]
 # Japanese: a page not translated goes to the English one, marked 英語 (ja_href; docs/translations/ja-glossary.md)
@@ -71,6 +72,7 @@ MENU_JA = [("ja/", "Play it", "弾いてみる", "エミュレーターと、そ
            ("manual/recipes/sounds/", "Recipes", "レシピ", "音や動きの作り方"),
            ("manual/reference/", "Reference", "リファレンス", "すべてのページ、ノブ、キー"),
            ("manual/reference/shortcuts/", "Shortcuts", "ショートカット", "キーの組み合わせ、長押しとタップ"),
+           ("cheatsheet/niagara-drift-cheatsheet.pdf", "Cheat sheet", "チートシート", "印刷してFM-1のそばに置く1ページ"),
            ("ja/manual/help/", "Help", "ヘルプ", "インストール、元に戻す、トラブル、フィードバック"),
            ("manual/about/", "About", "概要", "できること、詳細、成り立ち")]
 

@@ -22,7 +22,7 @@ Pick what's happening.
 | To | Do |
 |---|---|
 | **Install** | Open the [web installer](https://evanyerburgh.github.io/niagara-drift/install/) in Chrome or Edge, with a USB data cable straight into the computer. Over Niagara Drift it saves your sounds and scenes to a file first |
-| **Update** | Run the installer again. Your sounds and scenes are kept, unless that version's notes in the [changelog](../../CHANGELOG.md) say otherwise |
+| **Update** | Run the installer again. Your sounds and scenes are kept, unless that version's notes in [What's new](../../CHANGELOG.md) say otherwise |
 
 Installing firmware is at your own risk.
 
@@ -58,8 +58,8 @@ brought back.
 
 > **Good to know.** Before trying another firmware, a full backup of the FM-1 with
 > [M-Flasher](https://github.com/jvitkauskas/m-flasher/releases/latest) can put everything back later: the firmware,
-> its sounds and settings. On a Mac or Linux, `tools/fm1_rescue.sh` puts M-VAVE's firmware back from a terminal
-> ([BUILDING.md](../../BUILDING.md#install)).
+> its sounds and settings. On a Mac or Linux, a script in Niagara Drift's source code can also put M-VAVE's firmware back from a
+> terminal ([BUILDING.md](../../BUILDING.md#install)).
 
 ## Something sounds wrong {#sound-and-playing}
 
