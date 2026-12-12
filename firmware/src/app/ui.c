@@ -1808,8 +1808,8 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
     const int fixed = BANK_IS_PRESETS(proj.bank);
     int i;
     switch (ui.sm) {
-    case SM_SAVE: return fixed ? "can't save\non Presets" : "tap a key\nto save to";
-    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "tap a key\nto copy to";
+    case SM_SAVE: return fixed ? "can't save\non Presets" : "tap a scene\nto save to";
+    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "tap a scene\nto copy to";
     case SM_COPY: return "tap a scene\nto copy";
     case SM_DEL:
         for (i = 0; i < NPLAY && !scene_has(proj.bank, i); i++)
@@ -4270,7 +4270,7 @@ static void sp_smap(int open)
     } else if (ui.sm == SM_COPY_TO) {
         sp_cat("Copy from ");
         sp_scene(ui.sm_sb, ui.sm_sk);
-        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, [SEL] + key switches banks" : ", tap a key to copy to");
+        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, [SEL] + key switches banks" : ", tap a scene to copy to");
     } else {
         sp_cat(ui.sm == SM_COPY ? "Copy, " : ui.sm == SM_DEL ? "Delete, " : "Save, ");
         p = sm_hint(t);
