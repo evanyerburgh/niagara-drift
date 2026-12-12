@@ -13,13 +13,70 @@ static const uint8_t BANKX_OBJ[3] = {OBJ_BANKD, OBJ_BANKE, OBJ_BANKF};
 #define BANK_X(b) ((b) >= BANK_D && (b) < BANK_D + 3)
 static uint16_t p_moved;                   /* the old Presets object's scenes moved to the banks, to be cleared there */
 static const uint8_t BANK_OBJ[3] = {OBJ_BANKB, OBJ_BANKC, OBJ_BANKP};
+/* THE ROOM (0.5.0; ledger 192, 144; Evan, 2026-12-12: keep 0.4's layout, so a player who goes back to 0.4.x and
+ * returns keeps every sound): what 0.4 can't hold goes where 0.4 never looks, the project object's keys 9-12 (1,160 B,
+ * empty since 0.3 moved any sound there to keys 1-8; 0.4.0 to 0.4.2 all write those bytes back as they found them).
+ * The flash stays 0.4's layout byte for byte, format 54. In the room: each scene of yours, its name (10 characters:
+ * DREAMHOUSE's, Evan) and a signature of its values in eight groups. A scene stored over on 0.4.x no longer matches its
+ * signature: most groups differ, a different sound, and its name goes (and, once there are any, the settings newer
+ * than 0.4 take their starting values); a few differ, the same sound tweaked, and it keeps them (Evan: "Yes, that").
+ * The room is written only while the project's keys 9-12 are empty: a sound left there by a first 0.3 start cut short
+ * keeps its place, and the names stay in RAM */
+#define ROOM_MAGIC 0x4D4F4F52u                 /* "ROOM" */
+#define ROOM_VER 1u
+#define ROOM_NAME SCENE_NAME_LEN                /* a name's characters, no terminator stored */
+#define ROOM_NSIG 8                            /* a signature's groups, a byte each (never 0: 0 = none yet) */
+#define ROOM_SAME 4                            /* groups that still match: fewer, a different sound (the sixteen Presets
+                                                * pairwise match in at most 2 of 8; three knobs moved leave 5: the test) */
+#define ROOM_NB 6                              /* the banks of yours, A B C D E F (0 1 2 4 5 6) */
+#define ROOM_NP 145                            /* the values 0.4 stores in a scene (format 54) */
+_Static_assert(DR_NPARAMS == ROOM_NP, "a parameter past 0.4's 145 isn't stored in 0.4's layout: give it a place in the "
+                                      "room (each scene's newer values, starting values when a scene isn't the same "
+                                      "sound: room_check), keep the signature on the first 145, then raise this");
+typedef struct {
+    uint32_t magic;
+    uint16_t ver, rsv;
+    char name[ROOM_NB][NPLAY][ROOM_NAME];
+    uint8_t sig[ROOM_NB][NPLAY][ROOM_NSIG];
+} room_t;
+_Static_assert(sizeof(room_t) <= sizeof(int16_t) * (NSCENES - NPLAY) * DR_NPARAMS, "the room fits keys 9-12");
+static room_t room OM_SPARE;                   /* (872 B; NOINIT's spare room, as the banks) */
+
+static int room_bank(int bank)                 /* a bank of yours -> its row in the room, else -1 */
+{
+    return bank >= 0 && bank <= 2 ? bank : BANK_X(bank) ? 3 + BX(bank) : -1;
+}
+
+static void room_sig(const int16_t *v, uint8_t *s)
+{
+    int g, k;
+    for (g = 0; g < ROOM_NSIG; g++) {
+        uint32_t h = 2166136261u;              /* FNV-1a over the group's values */
+        for (k = g * ROOM_NP / ROOM_NSIG; k < (g + 1) * ROOM_NP / ROOM_NSIG; k++) {
+            h = (h ^ (uint8_t)v[k]) * 16777619u;
+            h = (h ^ (uint8_t)((uint16_t)v[k] >> 8)) * 16777619u;
+        }
+        s[g] = (uint8_t)((h ^ h >> 8 ^ h >> 16 ^ h >> 24) | 1u);
+    }
+}
+
+static void room_blank(void)
+{
+    memset(&room, 0, sizeof room);
+    room.magic = ROOM_MAGIC;
+    room.ver = ROOM_VER;
+}
+
 static uint32_t proj_h;                    /* a hash of the project as on the flash, 0 = unknown: a save that
                                             * would write the same bytes skips it (each write is a late block) */
 static uint32_t proj_hash(void)
 {
     const uint8_t *p = (const uint8_t *)&proj;
-    uint32_t h = 2166136261u, i;               /* FNV-1a */
+    uint32_t h = 2166136261u, i;               /* FNV-1a, the project and the room */
     for (i = 0; i < sizeof proj; i++)
+        h = (h ^ p[i]) * 16777619u;
+    p = (const uint8_t *)&room;
+    for (i = 0; i < sizeof room; i++)
         h = (h ^ p[i]) * 16777619u;
     return h | 1u;                             /* never 0 */
 }
@@ -307,6 +364,7 @@ void project_defaults(void)
     bank_blank(&bank_bc[1]);
     for (i = 0; i < 3; i++)
         bankx_blank(&bank_x[i]);
+    room_blank();
     p_moved = 0;
     proj.bank = BANK_PRESETS;                  /* a new FM-1: the keys play the Presets (P9-P16 in their second bank) */
 }
@@ -362,7 +420,66 @@ int scene_put(int bank, int n)
     }
     for (k = 0; k < DR_NPARAMS; k++)
         d[k] = proj.par[k];
+    room_sig(d, room.sig[room_bank(bank)][n]);   /* (its name stays: what saving over a named scene does is PR 5's) */
     return 0;
+}
+
+int scene_title(int bank, int n, char *out)     /* out: ROOM_NAME + 1; 1 = it has a name */
+{
+    const int r = room_bank(bank);
+    int i;
+    out[0] = 0;
+    if (r < 0 || n < 0 || n >= NPLAY || !scene_has(bank, n))
+        return 0;
+    for (i = 0; i < ROOM_NAME && room.name[r][n][i]; i++)
+        out[i] = room.name[r][n][i];
+    out[i] = 0;
+    return i > 0;
+}
+
+int scene_title_set(int bank, int n, const char *s)   /* "" or 0 clears it; 0 ok */
+{
+    const int r = room_bank(bank);
+    int i;
+    if (r < 0 || n < 0 || n >= NPLAY || !scene_has(bank, n))
+        return -1;
+    for (i = 0; i < ROOM_NAME; i++)
+        room.name[r][n][i] = s && (i == 0 || room.name[r][n][i - 1]) ? s[i] : 0;
+    return 0;
+}
+
+/* the load's last step: each scene of yours against its signature (above, THE ROOM). 1: something changed */
+static int room_check(void)
+{
+    int b, n, g, same, changed = 0;
+    uint8_t now[ROOM_NSIG];
+    for (b = 0; b < NBANKS; b++) {
+        const int r = room_bank(b);
+        if (r < 0)
+            continue;
+        for (n = 0; n < NPLAY; n++) {
+            uint8_t *s = room.sig[r][n];
+            if (!scene_has(b, n)) {            /* nothing there: no name, no signature */
+                for (g = 0; g < ROOM_NSIG; g++)
+                    changed |= s[g] != 0;
+                for (g = 0; g < ROOM_NAME; g++)
+                    changed |= room.name[r][n][g] != 0;
+                memset(s, 0, ROOM_NSIG);
+                memset(room.name[r][n], 0, ROOM_NAME);
+                continue;
+            }
+            room_sig(scene_get(b, n), now);
+            if (memcmp(s, now, ROOM_NSIG) == 0)
+                continue;
+            for (g = same = 0; g < ROOM_NSIG; g++)
+                same += s[g] == now[g];
+            if (s[0] && same < ROOM_SAME)       /* stored over elsewhere (0.4.x) with another sound: its name goes */
+                memset(room.name[r][n], 0, ROOM_NAME);
+            memcpy(s, now, ROOM_NSIG);          /* (none yet: saved before the room; a tweak: brought up to date) */
+            changed = 1;
+        }
+    }
+    return changed;
 }
 
 /* format 43 to 44: an LFO depth on X-WAVE (sq: squared) or the resonance (linear), whose swing was cut off at the
@@ -1390,6 +1507,7 @@ int project_load(void)
     bank_blank(&bank_bc[1]);
     for (i = 0; i < 3; i++)
         bankx_blank(&bank_x[i]);
+    room_blank();
     memset(ld.raw, 0, sizeof ld.raw);
     n = plat_store_load(OBJ_PROJ, ld.raw, sizeof ld.raw);
     from = ld.p.format;
@@ -1399,6 +1517,10 @@ int project_load(void)
     }
     if (from == PROJ_FORMAT) {
         proj = ld.p;
+        if (n == (int)sizeof(proj_v54_t) && !(proj.scene_used >> NPLAY) &&
+            ((const room_t *)(ld.raw + sizeof proj))->magic == ROOM_MAGIC &&
+            ((const room_t *)(ld.raw + sizeof proj))->ver == ROOM_VER)
+            memcpy(&room, ld.raw + sizeof proj, sizeof room);   /* the room, in keys 9-12 (THE ROOM, above) */
     } else if (from == 53u) {                  /* 53: 143 values a sound (before the noise sends) */
         const proj_v53_t *o = &ld.o53;
         memset(&proj, 0, sizeof proj);
@@ -1668,7 +1790,9 @@ int project_load(void)
     for (i = 0; i < NPLAY; i++)              /* a scene out of range is dropped, not the project */
         if ((proj.scene_used >> i & 1u) && !in_range(proj.scene[i]))
             proj.scene_used &= (uint16_t)~(1u << i);
-    proj_h = from == PROJ_FORMAT && !moved_a ? proj_hash() : 0u;   /* converted: not yet on the flash in this format */
+    i = room_check();
+    proj_h = from == PROJ_FORMAT && !moved_a && !i ? proj_hash() : 0u;   /* converted, or the room's signatures
+                                                                          * brought up to date: not yet on the flash */
     return 0;
 }
 
@@ -1685,6 +1809,8 @@ static int store_kept(uint32_t obj, const void *ram, uint32_t ram_n, uint32_t fu
         *used &= (uint16_t)((1u << NPLAY) - 1u);
     }
     memcpy(ld.raw, ram, ram_n);
+    if (obj == OBJ_PROJ && !(*used >> NPLAY))  /* keys 9-12 empty: the room there (THE ROOM, above) */
+        memcpy(ld.raw + ram_n, &room, sizeof room);
     return plat_store_save(obj, ld.raw, full);
 }
 
