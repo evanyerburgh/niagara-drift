@@ -133,6 +133,9 @@ static void lk_sound_at(void)
     proj.snd_chg = lk_chg;
 }
 
+static int lk_from(void) { return lk_at; }
+static int lk_from_chg(void) { return lk_at >= 0 && lk_chg; }
+
 /* the gesture to show: the one last pressed of those held or moving, or arrived under 2 s ago (-1 none). A latched
  * one that has arrived isn't shown: its key's light says it, and how far (Evan, 2026-11-25: "they are wasting space
  * because the lights are already on the keys") */
