@@ -1267,6 +1267,88 @@ int main(void)
         check("a first save (nothing on the flash): keys 9-12 empty", project_save() == 0 &&
               store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) && !(((const project_t *)store[OBJ_PROJ])->scene_used >> 9 & 1u));
     }
+    {   /* 0.5.0, THE ROOM (project.c): names and signatures in the project's keys 9-12, 0.4's layout kept byte for byte,
+         * so a player can go back to 0.4.x and return; a scene stored over there with another sound loses its name */
+        static uint8_t keep[PLAT_STORE_MAX];
+        int a, b, g, same, most = 0, keep_n;
+        uint8_t sa[ROOM_NSIG], sb[ROOM_NSIG];
+        char nm[SCENE_NAME_LEN + 1];
+        for (a = 0; a < NPRESETS; a++)         /* two different sounds: few groups alike */
+            for (b = a + 1; b < NPRESETS; b++) {
+                room_sig(preset_get(a), sa);
+                room_sig(preset_get(b), sb);
+                for (g = same = 0; g < ROOM_NSIG; g++)
+                    same += sa[g] == sb[g];
+                if (same > most)
+                    most = same;
+            }
+        printf("      (the Presets pairwise: at most %d of %d groups alike)\n", most, ROOM_NSIG);
+        check("any two Presets count as different sounds", most < ROOM_SAME);
+
+        memset(store_n, 0, sizeof store_n);
+        project_defaults();
+        memcpy(proj.par, preset_get(1), sizeof proj.par);
+        scene_put(0, 0);                       /* A1 (bank 3 from 0.5.0) */
+        memcpy(proj.par, preset_get(4), sizeof proj.par);
+        scene_put(BANK_D, 2);                  /* D3 */
+        scene_put(1, 5);                       /* B6, unnamed */
+        check("names set on scenes of yours, not on Presets or empty slots",
+              scene_title_set(0, 0, "GLACIER") == 0 && scene_title_set(BANK_D, 2, "DREAMHOUSEX") == 0 &&
+                  scene_title_set(BANK_PRESETS, 0, "X") != 0 && scene_title_set(0, 3, "X") != 0);
+        check("... a name keeps its first ten characters", scene_title(BANK_D, 2, nm) && strcmp(nm, "DREAMHOUSE") == 0);
+        check("saved in 0.4's layout: format 54, 3,796 B, keys 1-8 and the head as 0.4 has them",
+              project_save() == 0 && store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) &&
+                  ((const project_t *)store[OBJ_PROJ])->format == 54u &&
+                  memcmp(store[OBJ_PROJ], &proj, sizeof proj) == 0 &&
+                  !(((const project_t *)store[OBJ_PROJ])->scene_used >> NPLAY));
+        memset(&proj, 0, sizeof proj);
+        memset(&room, 0, sizeof room);
+        check("read back: the names", project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "GLACIER") == 0 &&
+                                         scene_title(BANK_D, 2, nm) && strcmp(nm, "DREAMHOUSE") == 0 &&
+                                         !scene_title(1, 5, nm) && nm[0] == 0);
+        memcpy(keep, store[OBJ_PROJ], sizeof keep);
+        keep_n = store_n[OBJ_PROJ];
+
+        /* on 0.4.x: A1 stored over with another sound (0.4 writes keys 1-8 and the head; 9-12 as it found them) */
+        for (b = 0; b < DR_NPARAMS; b++)
+            ((proj_v54_t *)store[OBJ_PROJ])->scene[0][b] = preset_get(9)[b];
+        check("back on 0.5.0: A1 is another sound, its name gone; D3 keeps DREAMHOUSE",
+              project_load() == 0 && !scene_title(0, 0, nm) && scene_title(BANK_D, 2, nm) &&
+                  strcmp(nm, "DREAMHOUSE") == 0 && scene_get(0, 0)[0] == preset_get(9)[0]);
+        check("... and the next save writes the room as it is now", proj_h == 0u && project_save() == 0 &&
+                                                                    project_load() == 0 && !scene_title(0, 0, nm));
+
+        /* on 0.4.x: A1 tweaked (three knobs) and stored again */
+        memcpy(store[OBJ_PROJ], keep, sizeof keep);
+        store_n[OBJ_PROJ] = keep_n;
+        {
+            int16_t *v = ((proj_v54_t *)store[OBJ_PROJ])->scene[0];
+            v[DR_GP(0, GP_CUTOFF)] = (int16_t)(v[DR_GP(0, GP_CUTOFF)] + 37);
+            v[P_REV_MIX] = (int16_t)(v[P_REV_MIX] > 50 ? 10 : 90);
+            v[DR_GP(1, GP_LEVEL)] = (int16_t)(v[DR_GP(1, GP_LEVEL)] > 50 ? 5 : 95);
+            room_sig(v, sa);
+            room_sig(preset_get(1), sb);
+            for (g = same = 0; g < ROOM_NSIG; g++)
+                same += sa[g] == sb[g];
+            printf("      (three knobs moved: %d of %d groups alike)\n", same, ROOM_NSIG);
+        }
+        check("a tweak on 0.4.x keeps its name", project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "GLACIER") == 0);
+
+        /* a 0.4 save from before 0.5.0 (no room): the scenes are taken as they are, no names */
+        memcpy(store[OBJ_PROJ], keep, sizeof keep);
+        memset(store[OBJ_PROJ] + sizeof proj, 0, sizeof(proj_v54_t) - sizeof proj);
+        check("a 0.4.2 save: loads, no names, signatures taken (the room written with the next save)",
+              project_load() == 0 && !scene_title(0, 0, nm) && room.sig[0][0][0] != 0 && proj_h == 0u &&
+                  project_save() == 0 && ((const room_t *)(store[OBJ_PROJ] + sizeof proj))->magic == ROOM_MAGIC);
+
+        /* a sound left on key 10 (a first 0.3 start cut short): its place kept, the room not written over it */
+        memcpy(store[OBJ_PROJ], keep, sizeof keep);
+        ((project_t *)store[OBJ_PROJ])->scene_used |= 1u << 9;
+        memset(store[OBJ_PROJ] + sizeof proj, 0x5A, sizeof(proj_v54_t) - sizeof proj);
+        check("a scene on key 10: no room read or written there",
+              project_load() == 0 && !scene_title(0, 0, nm) && scene_title_set(0, 0, "X") == 0 && project_save() == 0 &&
+                  store[OBJ_PROJ][sizeof proj] == 0x5A && store[OBJ_PROJ][sizeof(proj_v54_t) - 1] == 0x5A);
+    }
     printf("project: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }
