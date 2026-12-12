@@ -1642,6 +1642,7 @@ static void sm_key(int n)                      /* a scene key in the map */
 {
     const int has = scene_has(proj.bank, n), fixed = BANK_IS_PRESETS(proj.bank);
     ui.sm_t = plat_ms();
+    ui.sm_note = 0;                            /* (a note lasts until the next pick) */
     switch (ui.sm) {
     case SM_SAVE: case SM_ASK:
         if (fixed) {
@@ -1692,6 +1693,7 @@ static void sm_sel(void)                       /* SEL tapped in the map: yes to 
     char t[12] = "SCENE ";
     const int n = ui.sm_k;
     ui.sm_t = plat_ms();
+    ui.sm_note = 0;
     if (n < 0)
         return;
     if (ui.sm == SM_ASK) {
@@ -1715,6 +1717,7 @@ static void sm_black(int i)                    /* a black key in the map: copy, 
     ui.sm_t = plat_ms();
     if (ui.sm_held)
         return;
+    ui.sm_note = 0;
     if (i == SM_COPY_KEY) {
         ui.sm = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK ? SM_SAVE : SM_COPY;
         ui.sm_k = -1;
@@ -1730,9 +1733,10 @@ static const char *sm_prompt(char *t, int *red)   /* red: the delete's ask */
                                      "REPLACE ", "DELETE: TAP A KEY", "DELETE "};
     const char *p = P[ui.sm & 7u];
     int i = 0;
-    *red = ui.sm == SM_DEL_ASK;
+    *red = 0;
     if (ui.sm_note && plat_ms() - ui.sm_note_t < SM_NOTE_MS)
         return ui.sm_note;
+    *red = ui.sm == SM_DEL_ASK;
     if ((ui.sm == SM_SAVE || ui.sm == SM_COPY_TO) && BANK_IS_PRESETS(proj.bank))
         return "A BANK: [SEL] + KEY";          /* (the Presets are fixed: the move to a bank of yours) */
     if (!sm_ask())
@@ -1774,6 +1778,7 @@ static int sm_keys(uint32_t ch, uint32_t keys)
         if (ui.btn >> B_SEL & 1u) {            /* SEL + a scene key: the bank of its number (ledger 202) */
             ui.btn_used |= 1u << B_SEL;
             ui.sm_t = plat_ms();
+            ui.sm_note = 0;
             if (proj.bank != KEY_BANK[i]) {
                 proj.bank = KEY_BANK[i];
                 ui.scene_at = -1;
