@@ -3992,7 +3992,10 @@ static void lk_sm_draw(int32_t oy)
         lk_sm_join(ln, p);
         cv_text(4, 2 - oy, &FONT_B, ln, red ? LK_RED : LK_GOLD);
         if (sm_ask())
-            lk_ktext(4, 26 - oy, &LK_F_SMALL, "[SEL] yes, or tap another key", LK_WHITE);
+        {                                      /* its two answers; cancel goes back to choosing a key */
+            const int32_t x = lk_ktext(4, 26 - oy, &LK_F_SMALL, "[SEL] yes", LK_WHITE) + 16;
+            lk_ktext(x, 26 - oy, &LK_F_SMALL, "[F#5] cancel", LK_WHITE);
+        }
     } else {
         static const char *const ACT[3] = {"SAVE", "COPY", "DELETE"};
         char a[12] = "COPY ";
@@ -4010,10 +4013,6 @@ static void lk_sm_draw(int32_t oy)
         if (!fixed)
             lk_ktext(x, 48 - oy, &LK_F_SMALL, "[D#5] delete", LK_LABEL);
     }
-    if (!done && !ui.sm_held)                  /* the way out, top right on every step, as a close box (F#5, the
-                                                * key beside copy and delete) */
-        lk_ktext(236 - lk_ktext_w(&LK_F_SMALL, "[F#5] cancel"), 2 - oy + FONT_B_BASE - LK_B(LK_F_SMALL),
-                 &LK_F_SMALL, "[F#5] cancel", LK_LABEL);
     {
         int32_t x;
         ln[0] = 'B', ln[1] = 'A', ln[2] = 'N', ln[3] = 'K', ln[4] = ' ', ln[5] = BANK_L[proj.bank], ln[6] = 0;

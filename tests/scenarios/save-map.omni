@@ -76,7 +76,7 @@ tap SAVE
 wait 300
 expect savemap 0
 expect store_writes 4
-# an ask, then F#5: cancelled, nothing; F#5 from the first screen and from copy too
+# an ask, then F#5: cancel, back to choosing a key (the map stays); F#5 with no ask: nothing; SAVE: closed
 tap SAVE
 wait 300
 tapkey w3
@@ -84,18 +84,17 @@ wait 300
 expect savemap 2
 tapkey b10
 wait 300
-expect savemap 0
-tap SAVE
-wait 300
+expect savemap 1
 tapkey b10
 wait 300
-expect savemap 0
-tap SAVE
-wait 300
+expect savemap 1
 tapkey b8
 wait 300
 expect savemap 3
 tapkey b10
+wait 300
+expect savemap 3
+tap SAVE
 wait 300
 expect savemap 0
 # SEL + SAVE with the map up: closes it, nothing undone (the sound stays the scene's)
