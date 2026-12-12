@@ -877,6 +877,10 @@ static void fm1_main(void)
             bootguard.pending = 0;
             bootguard.failed = 0;
         }
+        if (fm1_an.batt) {                          /* the battery: a slow average (plat_battery; X0X's) */
+            int32_t b = fm1_an.batt;
+            batt_raw = batt_raw ? batt_raw + (b - batt_raw) / 32 : b;
+        }
         {
             int32_t a = fm1_an.master;              /* sampled by the scan tick (it owns the converter) */
             {

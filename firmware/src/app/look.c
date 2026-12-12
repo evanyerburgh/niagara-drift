@@ -116,8 +116,8 @@ static void lk_sound_at(void)
                                                 * header still says "P5 changed" (an unmoved one: ui_init) */
         lk_begun = 1;
         lk_prev_bank = proj.bank;
-        if (proj.snd_at) {
-            lk_at = (int16_t)(proj.snd_at - 1u);
+        if (snd_at_get()) {
+            lk_at = (int16_t)(snd_at_get() - 1u);
             lk_chg = proj.snd_chg ? 1u : 0u;
         }
     }
@@ -129,7 +129,7 @@ static void lk_sound_at(void)
     }
     lk_prev = ui.scene_at;
     lk_prev_bank = proj.bank;
-    proj.snd_at = lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u;   /* (saved with the sound's next save) */
+    snd_at_put(lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u);   /* (saved with the sound's next save) */
     proj.snd_chg = lk_chg;
 }
 
@@ -264,7 +264,7 @@ static void lk_bar(void)
                  (uint32_t)((ui.view == V_FX || ui.view == V_FX2) && proj.par[P_REV_LEN] >= 100) << 30);
     h = hash(hash(h, (uint32_t)(gest + 1) | (uint32_t)ui.hold_from << 8 |
                          (uint32_t)(line < 0.0f ? 0xFFFu : (uint32_t)(line * 224.0f)) << 12),
-             (uint32_t)(gest_pct + 1));
+             (uint32_t)(gest_pct + 1) | (uint32_t)(plat_battery() + 1) << 8);
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
@@ -314,6 +314,11 @@ static void lk_bar(void)
     if (proj.par[P_II_OUT] && nb < 6) {            /* a drone out on its own (both: one badge) */
         badge[nb] = proj.par[P_II_OUT] == 3 ? "I+II OUT" : proj.par[P_II_OUT] == 2 ? "I OUT" : "II OUT";
         bcol[nb++] = LK_DRONE[proj.par[P_II_OUT] == 1];
+    }
+    if ((plat_battery() == 0 || plat_battery() == 1) && nb < 6) {   /* the battery low (ledger 183): only then; its
+                                                                     * bars in the SEL map */
+        badge[nb] = plat_battery() ? "batt low" : "batt empty";
+        bcol[nb++] = LK_RED;
     }
     state = !ui.playing ? (fade_q() > 0 ? "FADING OUT" : "[PLAY] to start") : fade_q() < 20 ? "FADING IN" : 0;
     st_short = !ui.playing && fade_q() == 0 ? "[PLAY]" : "FADING";
@@ -3853,20 +3858,113 @@ static void lk_values(void)
     cv_blit(0, LK_VAL_Y);
 }
 
-/* a frame of the new look (every page since 0.3's PR H) */
+/* ---------------------------------------------------- SEL held: the map --- */
+/* (ledger 184, Evan's pick of 2026-12-11 after twelve tries; 0.5) holding SEL shows the white keys turned on their side,
+ * two columns of eight bars, the first key at the top: F3-F4 a bank's number (SEL + the key picks it, ledger 202) and
+ * the bank's scene on that key, the one playing a filled gold bar; G4-G5 the gestures, in white (the one place naming
+ * them: Evan, 2026-12-12, "SEL map only"); the battery in the corner. The renders and the tries:
+ * ~/niagara-drift-notes/renders/2026-12-10-keymap-184/ */
+#define KM_EDGE RGB(96, 92, 114)               /* the bars' outlines: 3.3:1 on the ground once rounded (LK_UNLIT 2.9) */
+static uint32_t lk_keymap_sig(void)
+{
+    uint32_t h = hash(2166136261u, 0x4B4Du | (uint32_t)proj.bank << 16 | (uint32_t)(plat_battery() + 1) << 20);
+    int i;
+    for (i = 0; i < NPLAY; i++)                /* the bank's scenes, the one playing */
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
+    return h;
+}
+
+/* the battery (ledger 183; Evan, 2026-12-12: "B + C"): its bars in the map's corner, white, red at one bar or none;
+ * on a USB host's power the three gray (plat_battery 4); nothing before the first reading */
+static void lk_batt(int32_t x, int32_t y, int bars)
+{
+    int i;
+    if (bars < 0)
+        return;
+    lk_box(x, y, 16, 9, KM_EDGE);
+    cv_rect(x + 16, y + 3, 2, 3, KM_EDGE);
+    for (i = 0; i < 3; i++)
+        if (bars == 4 || i < bars)
+            cv_rect(x + 2 + i * 5, y + 2, 4, 5, bars == 4 ? LK_LABEL : bars <= 1 ? LK_RED : LK_WHITE);
+}
+static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (drawn in two bands) */
+{
+    const felucca_font_t *f = &FONT_B;
+    const int32_t top = 28 - oy, pitch = 26, bh = 24, lw = 146, rx = 152, rw = 86;
+    int i;
+    cv_text(17 - text_w(&FONT_XS, "BANK") / 2, 7 - oy, &FONT_XS, "BANK", LK_LABEL);
+    cv_text(38, 7 - oy, &FONT_XS, "SCENES", LK_LABEL);
+    cv_text(rx + 2, 7 - oy, &FONT_XS, "GESTURES", LK_LABEL);
+    lk_batt(221, 9 - oy, plat_battery());
+    for (i = 0; i < 16; i++) {
+        const int scene = i < NPLAY, n = scene ? i : i - NPLAY;
+        const int32_t y = top + n * pitch, ty = y + (bh - (int32_t)f->h) / 2;
+        char nm[16];
+        if (scene) {
+            const char *t = 0;
+            const int cur = ui.scene_at == n, gold = proj.bank == KEY_BANK[n];
+            int32_t w;
+            if (BANK_IS_PRESETS(proj.bank))
+                t = preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
+            else if (scene_has(proj.bank, n)) {
+                scene_name(nm, proj.bank, n);
+                t = nm;
+            }
+            lk_box(2, y, lw, bh, KM_EDGE);
+            if (t && cur)
+                cv_round(34, y + 2, lw - 34, bh - 4, 2, LK_GOLD);
+            if (t)
+                cv_text(38, ty, f, t, cur ? LK_BG : LK_GOLD);
+            nm[0] = (char)('1' + n), nm[1] = 0;
+            w = text_w(f, nm);
+            if (gold)
+                cv_round(5, y + 2, 26, bh - 4, 2, LK_WHITE);
+            cv_text(18 - w / 2, ty, f, nm, gold ? LK_BG : LK_WHITE);
+        } else {
+            lk_box(rx, y, rw, bh, KM_EDGE);
+            cv_text(rx + 6, ty, f, GESTURE[n < 4 ? n + 4 : n - 4], LK_WHITE);
+        }
+    }
+}
+static void lk_keymap(void)
+{
+    const uint32_t h = lk_keymap_sig();
+    if (h == ui.sig[1])
+        return;
+    ui.sig[0] = ui.sig[1] = ui.sig[2] = h;
+    cv_begin(240, 124, LK_BG);
+    lk_km_draw(0);
+    cv_blit(0, 0);
+    cv_begin(240, 116, LK_BG);
+    lk_km_draw(124);
+    cv_blit(0, 124);
+}
+
+/* a frame of the new look (every page since 0.3's PR H), the key map while SEL is held */
 /* between the bands: the knobs and keys read again, so a turn waits for one band's drawing, not three (on the FM-1
  * the audio nests in the drawing: at a 66 % load the picture alone took ~7 ms of wall time, the knobs 12-18 ms behind,
- * 53-75 ms when the bands changed together). A page changed: the rest waits for the next frame, which
+ * 53-75 ms when the bands changed together). A page or the key map changed: the rest waits for the next frame, which
  * draws them afresh */
 static int lk_between(void)
 {
-    const int v = ui.view;
+    const int v = ui.view, km = keymap_on();
     input();
-    return ui.view != v;
+    return ui.view != v || keymap_on() != km;
 }
 static void lk_frame(void)
 {
+    static int was = -1;                       /* into or out of the key map: every band afresh */
+    const int km = keymap_on();
     lk_osc_keep();
+    if (km != was) {
+        was = km;
+        ui.sig[0] = ui.sig[1] = ui.sig[2] = 0;
+        lcd_fill(0, 0, 240, 240, LK_BG);
+    }
+    if (km) {
+        lk_keymap();
+        return;
+    }
     lk_bar();
     if (lk_between())
         return;

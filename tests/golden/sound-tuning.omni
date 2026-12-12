@@ -15,7 +15,7 @@ set 50 25
 set 81 0
 set 78 85
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 tap PLAY
 wait 1500
@@ -35,8 +35,8 @@ wait 300
 shot sound-tuning-setup.png
 tap HOME
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 6000
 wavstop

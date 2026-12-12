@@ -32,9 +32,9 @@ wait 1500
 spin K4 1
 wait 100
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 1500
 expect par64 2
 page 9

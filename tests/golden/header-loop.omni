@@ -6,7 +6,7 @@ plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenario
 notips
 tap PLAY
 wait 1500
-tapkey w0
+tapkey w1
 wait 2000
 tap REC
 wait 200

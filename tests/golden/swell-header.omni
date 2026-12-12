@@ -4,7 +4,7 @@
 # on a MIDI clock. No expectations (main's build plays this script too).
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
-tapkey w0
+tapkey w1
 wait 200
 page 12
 wait 300

@@ -64,15 +64,15 @@
                                           * effects, 7: the pulse, 6: scenes) */
 #define NSCENES 12                       /* a bank's slots: the 12 lower white keys (F3 .. C5, which sense pressure) */
 #define NPLAY 8                          /* ... the scenes it plays: keys 1-8 (F3 .. F4); 9-12 are gestures (v0.3) */
-#define NBANKS 8                         /* the banks, by number: A, B, C (yours), the Presets (P1-P8, fixed, in the
-                                          * firmware), D, E, F (yours, v0.3), the Presets' second bank (P9-P16): numbered
-                                          * so a project from before keeps its bank (3 the Presets); on the keys in a
-                                          * row, A .. F, P1-P8, P9-P16 (ui.c KEY_BANK) */
+#define NBANKS 8                         /* the banks as stored: A, B, C (yours), the Presets' first bank (fixed, in the
+                                          * firmware), D, E, F (yours, v0.3), the Presets' second bank: numbered so a
+                                          * project from before keeps its bank (3 the Presets); the screen numbers them
+                                          * 1-8 from the left, the Presets 1 and 2, yours 3-8 (0.5; ui.c KEY_BANK) */
 #define BANK_PRESETS 3
 #define BANK_PRESETS2 7
 #define BANK_D 4                         /* D, E, F: 4, 5, 6 (their own flash objects, 8 scenes each) */
 #define BANK_IS_PRESETS(b) ((b) == BANK_PRESETS || (b) == BANK_PRESETS2)
-#define PRESET_LOCKED 15                 /* P16, the bare sound */
+#define PRESET_LOCKED 0                  /* 1.1, the bare sound (0.5; P16 before) */
 
 typedef struct {
     uint32_t magic, format;
@@ -87,7 +87,8 @@ typedef struct {
                                           * never had them where 0.2 did, so they start seen */
     int8_t tun_off[3];                   /* each pitch knob's offset off the Tuning's grid, cents (SEL's fine tuning; drone
                                           * I, drone II, the link offset; v0.3): the player's, not a scene's */
-    uint8_t snd_at;                      /* where the sound began, for the header ("P5 changed"): bank << 4 | key, + 1
+    uint8_t snd_at;                      /* where the sound began, for the header ("P5 changed"): bank << 4 | key, + 1,
+                                          * the Presets as 0.4 placed them (snd_at_get / _put in project.c)
                                           * (0: none); kept through a power-off (Evan, 2026-11-30: players want to know
                                           * where a sound of theirs started from) */
     uint8_t snd_chg;                     /* ... and whether a hand has moved it since */
@@ -124,7 +125,9 @@ int project_save(void);                  /* 0 = saved and verified */
 extern int proj_note_moved, proj_note_stored, proj_note_presets;   /* the load's moves for 0.3's keys 9-12 */
 int scene_has(int bank, int n);                 /* scene n of a bank holds a sound */
 const int16_t *scene_get(int bank, int n);   /* scene n of a bank, or 0 if empty (a Preset's: until another is asked for) */
-const char *preset_name(int n);          /* the Preset's name (P1 "NIAGARA" ..) */
+const char *preset_name(int n);          /* the Preset's name, by key (1.1 "BARE", 1.2 "NIAGARA" ..) */
+uint8_t snd_at_get(void);                /* proj.snd_at in 0.5's Preset places */
+void snd_at_put(uint8_t a);
 int scene_put(int bank, int n);         /* the sound now into scene n of a bank of yours (marks it to save); 0 ok */
 #define SCENE_NAME_LEN 10                /* a scene's name, characters (Evan, 2026-12-12: DREAMHOUSE's ten) */
 int scene_title(int bank, int n, char *out);   /* a scene of yours: its name into out (SCENE_NAME_LEN + 1); 1 = named */

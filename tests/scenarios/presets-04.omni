@@ -3,8 +3,8 @@
 # values checked by number (the parameters' numbers from drone.omni's list, not drone.h's names: a value on the wrong
 # parameter fails here). P13 Enigma and P16 Bare unchanged. Scene time 0, so a Preset lands at once.
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
 pressure w1 0
+pressure w7 0
 pressure w2 0
 pressure w3 0
 pressure w4 0
@@ -21,7 +21,7 @@ set 74 0
 tap PLAY
 wait 500
 # P1
-tapkey w0
+tapkey w1
 wait 300
 expect par112 75
 expect par113 45
@@ -38,13 +38,15 @@ expect par124 80
 expect par127 3
 expect par128 3
 # P2
-tapkey w1
+bank 2
+tapkey w7
 wait 300
 expect par19 17
 expect par40 17
 expect par121 1
 expect par122 1
 # P3
+bank 1
 tapkey w2
 wait 300
 expect par117 6
@@ -86,7 +88,7 @@ expect par118 5
 expect par119 25
 expect par120 25
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 wait 100
 # P9
@@ -139,5 +141,6 @@ expect par124 60
 expect par127 2
 expect par128 2
 # P16
-tapkey w7
+bank 1
+tapkey w0
 wait 300

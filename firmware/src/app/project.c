@@ -81,8 +81,8 @@ static uint32_t proj_hash(void)
     return h | 1u;                             /* never 0 */
 }
 
-/* the Presets (0.3, Evan, 2026-11-09, after eight audition rounds): two banks of eight, P1 the starting sound, P16 the
- * bare one (one oscillator, everything off); between them sounds that move and show what the synth can do, in
+/* the Presets (0.3, Evan, 2026-11-09, after eight audition rounds): two banks of eight, Niagara the starting sound,
+ * Bare the bare one (one oscillator, everything off; 1.1 since 0.5, P16 before); between them sounds that move and show what the synth can do, in
  * different moods. Each a list of changes from the defaults, ended by -1; all fixed. The drones' levels set so each
  * one's loud moments meet P1's (the mean of A-weighted and 200 Hz high-passed power, 95th percentile of 0.4 s);
  * Dreamhouse and Ashram 3 dB under that, Thrum 2 dB: loud on headphones, where bass counts (Evan, 2026-11-14) */
@@ -219,7 +219,7 @@ static const int16_t PRESET_CHANGES[][PRESET_N + 1] = {
      P_DLY_TYPE, 1, P_REV_LEN, 92, P_REV_DAMP, 20, P_SUBW_0, 1, P_SUBW_1, 1, P_TUNING, 7,
      P_NZ_SRC_0, 1, P_NZ_SRC_1, 1, I_(GP_NOISE), 40, II_(GP_NOISE), 40, P_NZ_RESO_0, 60, P_NZ_RESO_1, 60,
      P_NZ_OCT_0, 2, P_NZ_OCT_1, 2, -1},
-    /* P16 BARE: one oscillator: drone I's saw alone through the filter at 70, everything else off (Evan, 2026-11-30: a
+    /* BARE (1.1 since 0.5, P16 before): one oscillator: drone I's saw alone through the filter at 70, everything else off (Evan, 2026-11-30: a
      * sine rendered beside it, "saw"; open, it was "so bright"); drone II out, as bare when brought in (locked) */
     {I_(GP_MIX), 0, I_(GP_CUTOFF), 700, I_(GP_RESO), 0, I_(GP_DRIVE), 0, I_(GP_LEVEL), 80,
      I_(GP_PARTNER), 0, I_(GP_FLFO_DEPTH), 0, II_(GP_WAVE), 67, II_(GP_MIX), 0, II_(GP_CUTOFF), 700, II_(GP_RESO), 0,
@@ -230,9 +230,26 @@ static const int16_t PRESET_CHANGES[][PRESET_N + 1] = {
 static const char *const PRESET_NAME[] = {"NIAGARA", "EMBERS", "ETHERSHIP", "DREAMHOUSE", "ABYSS", "SEANCE", "SONAR", "SIBYL",
                                           "HOWL", "CISTERN", "CARAVAN", "ASHRAM", "ENIGMA", "THRUM", "FALLING", "BARE"};
 _Static_assert(sizeof PRESET_NAME / sizeof PRESET_NAME[0] == NPRESETS, "a name for each Preset");
+/* the Presets' keys (0.5, ledger 209; Evan, 2026-12-12: "so that bare isn't hidden at the end of bank 2"): Bare 1.1,
+ * Niagara 1.2, Ethership to Falling where they were, Embers 2.8; the tables above keep 0.4's order */
+static const uint8_t PRESET_KEY[16] = {15, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 1};
+/* the sound's key in the project (snd_at) is stored as 0.4 placed the Presets, so a player going back and forth
+ * keeps its name: 0.4's P1 Niagara, P2 Embers and P16 Bare are 0.5's 1.2, 2.8 and 1.1 */
+static uint8_t at_moved(uint8_t a, int to_new)
+{
+    static const uint8_t OLD[3] = {(BANK_PRESETS << 4) + 1, (BANK_PRESETS << 4) + 2, (BANK_PRESETS2 << 4) + 8},
+                         NEW[3] = {(BANK_PRESETS << 4) + 2, (BANK_PRESETS2 << 4) + 8, (BANK_PRESETS << 4) + 1};
+    int i;
+    for (i = 0; i < 3; i++)
+        if (a == (to_new ? OLD[i] : NEW[i]))
+            return to_new ? NEW[i] : OLD[i];
+    return a;
+}
+uint8_t snd_at_get(void) { return at_moved(proj.snd_at, 1); }
+void snd_at_put(uint8_t a) { proj.snd_at = at_moved(a, 0); }
 const char *preset_name(int n)             /* a Preset's name */
 {
-    return n >= 0 && n < NPRESETS ? PRESET_NAME[n] : 0;
+    return n >= 0 && n < NPRESETS ? PRESET_NAME[PRESET_KEY[n]] : 0;
 }
 /* 0.2'S PRESETS THAT 0.3 DROPS (Evan, 2026-11-10): for a player updating from 0.2, into bank F (F1-F6; F is new in
  * 0.3, so empty), as they sound on 0.3's engine (main's lists before the new sixteen: #84's cutoffs, #78's LFO scale).
@@ -315,7 +332,7 @@ static void quiet_filtered(int16_t *d)
 static const int16_t *preset_get(int n)
 {
     if (n != preset_n) {
-        changes_build(preset, PRESET_CHANGES[n], PRESET_N);
+        changes_build(preset, PRESET_CHANGES[PRESET_KEY[n]], PRESET_N);
         quiet_filtered(preset);
         preset_n = n;
     }
@@ -346,9 +363,9 @@ void project_defaults(void)
     memset(&proj, 0, sizeof proj);
     proj.magic = PROJ_MAGIC;
     proj.format = PROJ_FORMAT;
-    memcpy(proj.par, preset_get(0), sizeof proj.par);   /* a new FM-1 plays P1 Niagara, as Start here says (the 0.4 QA,
+    memcpy(proj.par, preset_get(1), sizeof proj.par);   /* a new FM-1 plays Niagara, as Start here says (the 0.4 QA,
                                                         * Evan 2026-12-01: P1 had grown its Strings and noise in #162) */
-    proj.snd_at = (uint8_t)((BANK_PRESETS << 4) + 1);   /* ... and the header names it, "P1 NIAGARA" */
+    snd_at_put((BANK_PRESETS << 4) + 2);       /* ... and the header names it, "1.2 NIAGARA" */
 #ifdef OM_HOST
     if (om_plain_start) {
         for (i = 0; i < DR_NPARAMS; i++)
@@ -366,7 +383,7 @@ void project_defaults(void)
         bankx_blank(&bank_x[i]);
     room_blank();
     p_moved = 0;
-    proj.bank = BANK_PRESETS;                  /* a new FM-1: the keys play the Presets (P9-P16 in their second bank) */
+    proj.bank = BANK_PRESETS;                  /* a new FM-1: the keys play the Presets' first bank (1.1-1.8) */
 }
 
 int scene_has(int bank, int n)                 /* scene n of a bank holds a sound (builds nothing) */
@@ -377,8 +394,8 @@ int scene_has(int bank, int n)                 /* scene n of a bank holds a soun
     case 0: return n < NPLAY && (proj.scene_used >> n & 1u);
     case 1: case 2: return n < NPLAY && (bank_bc[bank - 1].used >> n & 1u);
     case BANK_D: case BANK_D + 1: case BANK_D + 2: return n < NPLAY && (bank_x[BX(bank)].used >> n & 1u);
-    case BANK_PRESETS: return n < NPLAY;   /* P1-P8 on keys */
-    case BANK_PRESETS2: return n < NPRESETS - NPLAY;   /* P9 .. on keys 1 .. */
+    case BANK_PRESETS: return n < NPLAY;   /* 1.1-1.8 */
+    case BANK_PRESETS2: return n < NPRESETS - NPLAY;   /* 2.1 .. */
     default: return 0;
     }
 }

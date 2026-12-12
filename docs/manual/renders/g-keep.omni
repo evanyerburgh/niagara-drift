@@ -6,7 +6,8 @@ notips
 phones 1
 set 74 0
 set 71 0
-tapkey w1
+bank 2
+tapkey w7
 tap PLAY
 wait 2500
 wav g-keep.wav

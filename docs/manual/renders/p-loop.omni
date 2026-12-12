@@ -7,7 +7,7 @@ phones 1
 set 74 0
 set 71 0
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 tapkey w5
 tap PLAY

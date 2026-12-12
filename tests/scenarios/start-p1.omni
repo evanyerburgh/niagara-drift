@@ -6,7 +6,7 @@
 notips
 listen
 wait 100
-said Stopped,_Preset_1_NIAGARA
+said Stopped,_bank_1_key_2_NIAGARA
 expect par11 74
 expect par32 60
 expect par19 60
@@ -20,14 +20,15 @@ wait 300
 shot changed.png
 where
 wait 100
-said Playing,_Preset_1_NIAGARA,_changed
+said Playing,_bank_1_key_2_NIAGARA,_changed
 press SEL
-tapkey w14
+tapkey w0
 release SEL
 wait 100
-tapkey w1
+bank 2
+tapkey w7
 wait 1500
 shot gliding.png
 where
 wait 100
-said Playing,_on_its_way_to_Preset_2_EMBERS
+said Playing,_on_its_way_to_bank_2_key_8_EMBERS

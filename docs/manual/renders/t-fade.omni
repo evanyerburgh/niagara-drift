@@ -7,7 +7,7 @@ set 74 0
 set 71 0
 set 51 55
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 tapkey w4
 tap GLO

@@ -5,13 +5,13 @@
 # to 0 (a 4 s wash out); then the strings again and a stop: with the delay and the reverb out, the output under
 # -120 dB within 40 s of the stop (a string held at a quiet level for good, the lines' limit cycle, can't come back)
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
 pressure w1 0
+pressure w7 0
 notips
 set 71 24
 set 74 0
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 tap PLAY
 wait 1500

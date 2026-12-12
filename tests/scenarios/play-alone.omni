@@ -7,7 +7,7 @@ plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenario
 notips
 set 71 0
 press SEL
-tapkey w14
+tapkey w0
 release SEL
 # stopped, both in: HOME + PLAY, drone I alone
 press HOME
@@ -67,7 +67,7 @@ wait 2500
 tap PLAY
 wait 2500
 expect par72 1
-tapkey w0
+tapkey w1
 wait 500
 expect par72 0
 tap PLAY
@@ -78,11 +78,11 @@ tap PLAY
 wait 2500
 # P16 Bare (drone II out, saved so): plain PLAY keeps drone II out
 press SEL
-tapkey w15
+tapkey w1
 release SEL
-press SEL
-tapkey w7
-release SEL
+press HOME
+tapkey w0
+release HOME
 wait 500
 expect par72 1
 tap PLAY
@@ -120,9 +120,9 @@ tap PLAY
 wait 2500
 # back to P1 (both in), playing: drone II taken out by hand; stop, PLAY: both
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 tap PLAY
 wait 2500
 expect par72 0
@@ -175,11 +175,11 @@ expect par72 0
 expect playing 1
 # on Bare, both taken out by hand, PLAY brings both in; stop, PLAY: Bare again (drone II out)
 press SEL
-tapkey w15
+tapkey w1
 release SEL
-press SEL
-tapkey w7
-release SEL
+press HOME
+tapkey w0
+release HOME
 wait 2500
 expect par72 1
 press HOME
@@ -202,9 +202,9 @@ expect playing 1
 tap PLAY
 wait 6000
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 500
 tap PLAY
 wait 5000
@@ -274,9 +274,9 @@ expect peak_db_min -30
 tap PLAY
 wait 6000
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 500
 tap PLAY
 wait 3000
@@ -315,11 +315,11 @@ expect peak_db_min -30
 # a combo during a scene's glide (Bare's, half a second): the hand wins, the glide leaves the drones as set
 set 71 43
 press SEL
-tapkey w15
+tapkey w1
 release SEL
-press SEL
-tapkey w7
-release SEL
+press HOME
+tapkey w0
+release HOME
 wait 100
 press HOME
 tap PLAY
@@ -332,11 +332,11 @@ set 71 0
 tap PLAY
 wait 6000
 press SEL
-tapkey w15
+tapkey w1
 release SEL
-press SEL
-tapkey w7
-release SEL
+press HOME
+tapkey w0
+release HOME
 wait 500
 expect par72 1
 tap SAVE

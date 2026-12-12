@@ -3,7 +3,7 @@
 # MIDI (GLO's third page) with Sync locked to it, then Details with the delay's Time as a note value.
 notips
 phones 1
-tapkey w0
+tapkey w1
 tap PLAY
 wait 2000
 clock 120

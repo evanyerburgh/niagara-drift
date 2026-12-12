@@ -6,11 +6,12 @@ notips
 phones 1
 set 74 0
 set 71 27
-tapkey w1
+bank 2
+tapkey w7
 tap PLAY
 wait 2500
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 press SAVE
 tapkey w0

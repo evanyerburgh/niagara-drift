@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the SEL map and the banks from the left (0.5; ledger 184, 202, 209): SEL held 0.4 s shows the map (1.5 s on a page
+# with a SEL job); SEL + a scene key picks the bank of that number, the map staying up; SEL + a gesture key does
+# nothing; HOME + F3 is Bare at once on any bank, HOME's own job left alone; F3 alone on bank 1 says the move
+plainstart   # a new FM-1 on the defaults
+notips
+set 71 0
+tap PLAY
+wait 1500
+expect bank 3
+# the map after 0.4 s of SEL alone, not before
+press SEL
+wait 300
+expect keymap 0
+wait 200
+expect keymap 1
+release SEL
+wait 100
+expect keymap 0
+# SEL + G3: bank 2, the map up at once and kept while SEL is held
+press SEL
+tapkey w1
+wait 50
+expect bank 7
+expect keymap 1
+# ... A3: bank 3 (stored as A), F4: bank 8
+tapkey w2
+expect bank 0
+tapkey w7
+expect bank 6
+# a gesture key with SEL: nothing
+tapkey w8
+expect bank 6
+release SEL
+wait 100
+expect keymap 0
+# a scene stored on bank 8, then back to bank 1 and Niagara on its key 2
+press SAVE
+tapkey w0
+release SAVE
+wait 300
+expect bscenes 1
+press SEL
+tapkey w0
+release SEL
+expect bank 3
+tapkey w1
+wait 1500
+expect scene_at 1
+# HOME + F3: Bare at once (drone II out), the page unchanged
+page 1
+press HOME
+tapkey w0
+release HOME
+wait 800
+expect view 1
+expect scene_at 0
+expect par72 1
+# from another bank too: it comes back to bank 1
+press SEL
+tapkey w2
+release SEL
+tapkey w1
+wait 300
+press HOME
+tapkey w0
+release HOME
+wait 800
+expect bank 3
+expect scene_at 0
+# F3 alone on bank 1 only says the move (no glide to Bare)
+tapkey w1
+wait 1500
+expect scene_at 1
+listen
+wait 2000
+tapkey w0
+wait 300
+said BARE
+expect scene_at 1
+# on a page with a SEL job (Details) the map waits 1.5 s
+page 14
+press SEL
+wait 600
+expect keymap 0
+wait 1000
+expect keymap 1
+release SEL

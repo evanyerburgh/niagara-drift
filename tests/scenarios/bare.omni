@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Bare at once (row 151, Evan 2026-11-30): SEL + P16's key brings P16 Bare in half a second from a busy sound (Howl,
+# Bare at once (row 151, Evan 2026-11-30): HOME + F3 (SEL + P16's key before 0.5) brings Bare in half a second from a busy sound (Howl,
 # the Strings, both noises, Wash latched, a motion loop playing): the effects, the Strings, the noise and the gesture
-# go with it, the loop stops, Pitch lock keeps the pitches. P16's key alone says the move and changes nothing. Bare is
+# go with it, the loop stops, Pitch lock keeps the pitches. Its key, 1.1, alone says the move and changes nothing. Bare is
 # a saw (drone II, out, the same saw). Then: the noise sources turn Filtered, Particle, White-pink; and the header keeps
 # where a sound began ("P5 changed") through a power cycle. par1 drone I's Wave, par62 / 63 the effects' mixes, 112
 # the Strings' Mix, 19 / 40 the noises, 72 the drones out, 93 Wash's latch, 121 drone I's noise source
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 set 71 0
 tap PLAY
@@ -26,15 +26,16 @@ tap REC
 wait 2000
 shot busy.png
 set 71 40
-tapkey w7
+bank 1
+tapkey w0
 wait 300
 shot p16-alone.png
 expect par112 70
 expect par63 50
 wait 1500
-press SEL
-tapkey w7
-release SEL
+press HOME
+tapkey w0
+release HOME
 wait 100
 expect morphms 500
 wait 600
@@ -81,7 +82,7 @@ expect par121 0
 # the header's sound through a power cycle: P5 turned stays "P5 changed"
 page 0
 press SEL
-tapkey w14
+tapkey w0
 release SEL
 set 71 0
 tapkey w4

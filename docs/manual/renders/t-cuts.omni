@@ -6,7 +6,7 @@ notips
 phones 1
 set 74 0
 set 71 0
-tapkey w0
+tapkey w1
 tap PLAY
 wait 2500
 tap GLO
@@ -19,7 +19,7 @@ shot t-cuts-0.png
 tapkey w4
 wait 2500
 # @ P1 tapped: a cut back
-tapkey w0
+tapkey w1
 wait 2500
 # @ Scene time turned to 8 s; P5 tapped: a slow glide, the filters and pitches moving across
 set 71 40

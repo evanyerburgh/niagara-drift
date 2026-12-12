@@ -30,16 +30,17 @@ said Pitch_page._Drone_1:_Pitch_D3
 tapkey b9
 wait 100
 said Hard_sync_On
-# the Presets, P2 from its key
+# the Presets: SEL + F3 opens the map on bank 1 (said whole: its scenes, the battery, the gestures), Embers 2.8 from its key
 press SEL
-tapkey w14
+tapkey w0
 release SEL
 wait 100
-said BANK_PRESETS_1-8
+said Bank_1:_key_1_BARE,_key_2_NIAGARA
 wait 100
-tapkey w1
+bank 2
+tapkey w7
 wait 300
-said to_Preset_2_EMBERS
+said to_bank_2_key_8_EMBERS
 # SEL held, a key touched: nothing (0.4: the key map went; steps kept for the timing)
 press SEL
 wait 600
@@ -51,22 +52,22 @@ wait 300
 # the reader asks for everything
 where
 wait 100
-said Playing,_on_its_way_to_Preset_2_EMBERS
+said Playing,_on_its_way_to_bank_2_key_8_EMBERS
 wait 9000
 where
 wait 100
-said Playing,_Preset_2_EMBERS
+said Playing,_bank_2_key_8_EMBERS
 tap PLAY
 wait 100
 said Stop
-# your banks by number (Evan, 2026-11-13): bank 1, a scene stored on its first key, "1.1" said as bank and key
+# your banks by number (Evan, 2026-11-13; 0.5: 3-8): bank 3, a scene stored on its first key, "3.1" said as bank and key
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 wait 100
-said BANK_1
+said Bank_3:_empty
 press SAVE
 tapkey w0
 release SAVE
 wait 100
-said SCENE_bank_1_key_1_STORED
+said SCENE_bank_3_key_1_STORED

@@ -29,6 +29,18 @@ int32_t plat_enc(int role)
 
 static volatile uint32_t master_q12 = 2048;
 uint32_t plat_master(void) { return master_q12; }
+/* the battery (0.5, ledger 183): its divider's ADC (the scan tick's, fm1_an.batt), smoothed by the main loop, in X0X's
+ * plat_battery's bars (Charles Vestal, charlesvestal/fm1-x0x plat_fm1.c, commit cc6b317, GPL-3.0: M-VAVE's thresholds, as melodee and
+ * dxsloop use them); no charger line, so a USB host means power */
+static int32_t batt_raw;
+int plat_battery(void)
+{
+    if (usb.config && !usb.suspended)
+        return 4;
+    if (!batt_raw)
+        return -1;
+    return batt_raw >= 591 ? 3 : batt_raw >= 561 ? 2 : batt_raw >= 531 ? 1 : 0;
+}
 
 /* LEDs: the picture is built off-line and copied one byte per column (Felucca: clearing
  * and relighting would let the scan catch the dark gap and flicker) */

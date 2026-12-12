@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the SEL map (0.5; ledger 184, 202, 209): SEL held shows the banks' scenes beside the gestures, the battery in the
+# corner; SEL + a scene key picks a bank (the Presets 1 and 2, yours 3-8); HOME + F3 is Bare at once (1.1). The
+# battery low in the header, red, only then. The screens and the sound, for same-samples
+notips
+tap PLAY
+wait 1500
+press SEL
+wait 1700
+shot bank1.png
+tapkey w1
+wait 300
+shot bank2.png
+tapkey w2
+wait 300
+shot bank3-empty.png
+release SEL
+wait 500
+press SAVE
+tapkey w0
+wait 400
+tapkey w3
+wait 400
+tapkey w4
+wait 400
+release SAVE
+wait 3000
+press SEL
+wait 1700
+shot bank3.png
+release SEL
+wait 300
+press HOME
+tapkey w0
+release HOME
+wait 1500
+press SEL
+wait 1700
+shot bare.png
+release SEL
+# the battery: one bar (red, and "batt low" in the header), none, on a USB host's power, not read yet
+batt 1
+wait 300
+shot batt-low-header.png
+press SEL
+wait 1700
+shot batt-low.png
+release SEL
+batt 0
+wait 300
+shot batt-empty-header.png
+batt 4
+press SEL
+wait 1700
+shot batt-usb.png
+release SEL
+batt -1
+press SEL
+wait 1700
+shot batt-unread.png
+release SEL
+batt 3
+wait 500

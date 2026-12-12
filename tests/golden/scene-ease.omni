@@ -4,12 +4,12 @@
 # off (drone II climbs just over an octave: the glide's shape heard as a slide), Scene time ~7.8 s. Not a test of its
 # own (no expectations).
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
+pressure w1 0
 pressure w5 0
 notips
 phones 1
 set 71 0
-tapkey w0
+tapkey w1
 wait 1000
 tap PLAY
 wait 6000
@@ -20,6 +20,6 @@ wav scene-ease.wav
 wait 2000
 tapkey w5
 wait 12000
-tapkey w0
+tapkey w1
 wait 12000
 wavstop

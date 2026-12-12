@@ -28,7 +28,8 @@ pressure w8 0
 key w8 up
 wait 5000
 wavstop
-tapkey w1
+bank 2
+tapkey w7
 wait 2000
 set 55 1
 page 3

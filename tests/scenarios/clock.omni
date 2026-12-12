@@ -57,7 +57,7 @@ set 71 0
 expect par55 1
 expect par100 7
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 tapkey w3
 wait 1000

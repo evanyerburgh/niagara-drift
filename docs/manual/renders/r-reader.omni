@@ -5,7 +5,7 @@
 notips
 phones 1
 listen
-tapkey w0
+tapkey w1
 tap PLAY
 wait 9000
 tap HOME
