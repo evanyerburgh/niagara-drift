@@ -1679,8 +1679,14 @@ static void sm_back(void)                      /* an ask let go (another bank): 
 }
 static void sm_copied(int n)
 {
+    char t[SCENE_NAME_LEN + 1];
     if (scene_copy(ui.sm_sb, ui.sm_sk, proj.bank, n))
         return;
+    if (!scene_title(proj.bank, n, t)) {       /* a scene of yours with no name: "FROM 4.1" (Evan, 2026-12-13) */
+        t[0] = 'F', t[1] = 'R', t[2] = 'O', t[3] = 'M', t[4] = ' ';
+        scene_name(t + 5, ui.sm_sb, ui.sm_sk);
+        scene_title_set(proj.bank, n, t);
+    }
     sm_done(n, 1);
     save_ask(SAVE_QUIET);
 }

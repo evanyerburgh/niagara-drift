@@ -458,17 +458,29 @@ static int scene_write(int bank, int n, const int16_t *v)
 int scene_put(int bank, int n) { return scene_write(bank, n, proj.par); }
 
 /* the save map's copy (0.5, ledger 214; Evan, 2026-12-12: "A copy is a copy"): the stored values exactly, a Preset's
- * too; no name comes with it (the copy goes by its number) */
+ * too, and its name (Evan, 2026-12-13: "4.1 NIAGARA", the number says where it is, the name where it came from; a
+ * scene of yours with no name gives none here: the save map names it "FROM 4.1", sm_copied in ui.c) */
 int scene_copy(int sb, int sn, int db, int dn)
 {
     int16_t v[DR_NPARAMS];
+    char name[ROOM_NAME + 1];
     const int16_t *s = scene_get(sb, sn);
     if (!s || (sb == db && sn == dn) || dn < 0 || dn >= NPLAY || db < 0 || db >= NBANKS || BANK_IS_PRESETS(db))
         return -1;
     memcpy(v, s, sizeof v);
+    if (BANK_IS_PRESETS(sb)) {
+        const char *pn = preset_name(sn + (sb == BANK_PRESETS2 ? NPLAY : 0));
+        int i;
+        for (i = 0; i < ROOM_NAME && pn && pn[i]; i++)
+            name[i] = pn[i];
+        name[i] = 0;
+    } else
+        scene_title(sb, sn, name);                 /* before the write: the source may be the bank's own */
     if (scene_write(db, dn, v))
         return -1;
     room_name_clear(db, dn);
+    if (name[0])
+        scene_title_set(db, dn, name);
     return 0;
 }
 

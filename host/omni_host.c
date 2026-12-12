@@ -474,6 +474,19 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "savemap"))             /* the save map: 0 not up, else SM_* (1 save, 2 its ask, 3 copy,
                                                     * 4 copy to, 5 its ask, 6 delete, 7 its ask) */
         got = ui.sm;
+    else if (!strncmp(what, "stitle", 6)) {        /* stitleN_NAME: the current bank's scene N (1-8) is named NAME (1),
+                                                    * named otherwise (0), unnamed (-1); stitleN alone: named or not */
+        char t[SCENE_NAME_LEN + 1], w[32];
+        const char *want = strchr(what, '_');     /* (underscores for spaces, as said's) */
+        int i;
+        for (i = 0; want && want[i + 1] && i < 31; i++)
+            w[i] = want[i + 1] == '_' ? ' ' : want[i + 1];
+        w[i] = 0;
+        if (!scene_title(proj.bank, atoi(what + 6) - 1, t))
+            got = -1;
+        else
+            got = want ? !strcmp(t, w) : 1;
+    }
     else if (!strncmp(what, "ssig", 4)) {          /* ssigN: the current bank's scene N (1-8), every stored value as a
                                                     * hash (a copy is exact: the same), -1 empty */
         const int16_t *v = scene_get(proj.bank, atoi(what + 4) - 1);
