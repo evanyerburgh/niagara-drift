@@ -212,6 +212,28 @@ expect store_writes 6
 shot 10-deleted.png
 wait 1500
 expect savemap 1
+# delete, then the Presets' bank: still delete; a Preset tapped says it can't be deleted; D#5 there leaves delete
+tapkey b9
+wait 300
+expect savemap 6
+press SEL
+tapkey w0
+release SEL
+wait 300
+expect bank 3
+expect savemap 6
+tapkey w2
+wait 300
+expect savemap 6
+shot 10b-delete-preset.png
+tapkey b9
+wait 300
+expect savemap 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect bank 0
 # a page asked for: the map gives way
 tap ENV
 wait 300

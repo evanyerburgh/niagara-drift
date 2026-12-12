@@ -1720,7 +1720,7 @@ static void sm_key(int n)                      /* a scene key in the map */
         if (ui.sm == SM_DEL_ASK && ui.sm_k == n) {
             sm_back();                         /* the asked key again: no */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T\nCHANGE");
+            sm_say("PRESETS\nCAN'T BE\nDELETED");      /* (Evan, 2026-12-12: delete's own words) */
         } else if (!has) {
             sm_say("THAT KEY\nIS EMPTY");
         } else {
@@ -1764,7 +1764,7 @@ static void sm_black(int i)                    /* a black key in the map: copy, 
     if (i == SM_COPY_KEY) {
         ui.sm = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK ? SM_SAVE : SM_COPY;
         ui.sm_k = -1;
-    } else if (i == SM_DEL_KEY && !BANK_IS_PRESETS(proj.bank)) {
+    } else if (i == SM_DEL_KEY && (!BANK_IS_PRESETS(proj.bank) || ui.sm == SM_DEL || ui.sm == SM_DEL_ASK)) {
         ui.sm = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK ? SM_SAVE : SM_DEL;
         ui.sm_k = -1;
     }
@@ -1812,10 +1812,10 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
     case SM_SAVE: return "tap a scene\nto save to";
     case SM_COPY_TO: return "tap a scene\nto copy to";
     case SM_COPY: return "tap a scene\nto copy";
-    case SM_DEL:
+    case SM_DEL:                               /* (a Presets bank: what to tap, the warning on a tap) */
         for (i = 0; i < NPLAY && !scene_has(proj.bank, i); i++)
             ;
-        return i < NPLAY ? "tap a scene\nto delete" : "nothing to\ndelete";
+        return i < NPLAY || BANK_IS_PRESETS(proj.bank) ? "tap a scene\nto delete" : "nothing to\ndelete";
     default: (void)t; return "";
     }
 }
@@ -1870,9 +1870,7 @@ static int sm_keys(uint32_t ch, uint32_t keys)
                 ui.scene_at = -1;
                 ui.sm_auto = 0;                /* (a bank picked: it stays) */
                 mark_dirty();
-                sm_back();
-                if (BANK_IS_PRESETS(proj.bank) && (ui.sm == SM_DEL || ui.sm == SM_DEL_ASK))
-                    ui.sm = SM_SAVE;           /* (nothing to delete there) */
+                sm_back();                     /* (delete stays delete on the Presets: a tap says why not) */
             }
         } else {
             sm_key((int)i);
@@ -3498,7 +3496,7 @@ static void leds(void)
             k[BLACK_K[i]] = 0;
         if (!ui.sm_held) {
             k[BLACK_K[SM_COPY_KEY]] = !copy || blink(1000u) ? 255 : 0;
-            k[BLACK_K[SM_DEL_KEY]] = BANK_IS_PRESETS(proj.bank) ? 0 : !del || blink(1000u) ? 255 : 0;
+            k[BLACK_K[SM_DEL_KEY]] = BANK_IS_PRESETS(proj.bank) && !del ? 0 : !del || blink(1000u) ? 255 : 0;
         }
         if (sm_ask())
             k[BLACK_K[SM_CANCEL_KEY]] = 255;

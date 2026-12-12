@@ -4019,7 +4019,7 @@ static void lk_sm_draw(int32_t oy)
         cv_text(4, 72 - oy, &LK_F_SMALL, ln, LK_WHITE);
         x = 4 + text_w(&LK_F_SMALL, ln) + 10;
         if (pick)
-            lk_ktext(x, 72 - oy, &LK_F_SMALL, "[SEL] + key switch banks", fixed && to ? LK_WHITE : LK_LABEL);
+            lk_ktext(x, 72 - oy, &LK_F_SMALL, "[SEL] + key switch banks", fixed && (to || del) ? LK_WHITE : LK_LABEL);
     }
     /* the scenes */
     for (i = 0; i < NPLAY; i++) {
@@ -4043,14 +4043,14 @@ static void lk_sm_draw(int32_t oy)
             lk_box(x + 1, yy + 1, cw - 2, bh - 2, cc);
         }
         if (s && cur)
-            cv_round(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, 2, fixed && to ? LK_LABEL : LK_GOLD);
+            cv_round(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, 2, fixed && (to || del) ? LK_LABEL : LK_GOLD);
         if (!s)
             s = "empty";
         cv_track = 0;                          /* (a long name squeezed a pixel a letter, or two) */
         while (cv_track > -2 && text_w(f, s) > cw - (nx - x) - 3)
             cv_track--;
         cv_text(nx, ty, f, s, cur && (has || fixed) ? LK_BG : !has && !fixed ? LK_LABEL
-                : src ? LK_WHITE : fixed && to ? LK_LABEL : LK_GOLD);
+                : src ? LK_WHITE : fixed && (to || del) ? LK_LABEL : LK_GOLD);
         cv_track = 0;
         ln[0] = (char)('1' + i), ln[1] = 0;
         cv_text(x + 14 - text_w(f, ln) / 2, ty, f, ln, LK_WHITE);
