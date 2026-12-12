@@ -4038,7 +4038,7 @@ static void lk_sm_draw(int32_t oy)
         if (s)
             cv_text(38, ty, f, s, cur ? LK_BG : src ? LK_WHITE : fixed && to ? LK_LABEL : LK_GOLD);
         else
-            cv_text(38, ty, f, "free", LK_LABEL);
+            cv_text(38, ty, f, "empty", LK_LABEL);
         nm[0] = (char)('1' + i), nm[1] = 0;
         w = text_w(f, nm);
         if (gold)
@@ -4051,22 +4051,26 @@ static void lk_sm_draw(int32_t oy)
     {
         static const char *const ACT[3] = {"SAVE", "COPY", "DELETE"};
         const int act = cp ? 1 : dl ? 2 : 0, pick = !done && !sm_ask();
-        if (pick)
+        if (pick && ui.sm == SM_COPY_TO) {     /* "COPY 1.2": what's carried, across banks */
+            char c[12] = "COPY ";
+            scene_name(c + 5, ui.sm_sb, ui.sm_sk);
+            cv_text(rx + 2, top + 1, f, c, LK_GOLD);
+        } else if (pick)
             cv_text(rx + 2, top + 1, f, ACT[act], LK_GOLD);
         if (*p)                                /* (an ask or a result alone, in the name's place) */
             lk_sm_lines(rx + 2, pick ? top + 32 : top + 2, &LK_F_MSG, p, red ? LK_RED : LK_GOLD, 22);
         else
             lk_sm_lines(rx + 2, top + 32, &LK_F_SMALL, sm_hint(nm), LK_WHITE, 22);
         if (ui.sm == SM_SAVE && !ui.sm_held && !(ui.sm_note && plat_ms() - ui.sm_note_t < SM_NOTE_MS)) {
-            lk_sm_act(rx - 4, top + 4 * pitch + 6 + b18, "C#5", "copy", 0);
+            lk_sm_act(rx - 4, top + 6 * pitch + 6 + b18, "C#5", "copy", 0);
             if (!fixed)
-                lk_sm_act(rx - 4, top + 5 * pitch + 2 + b18, "D#5", "delete", 0);
+                lk_sm_act(rx - 4, top + 7 * pitch + 2 + b18, "D#5", "delete", 0);
         }
         if (pick) {
             const uint16_t c = fixed && to ? LK_WHITE : LK_LABEL;
-            const int32_t y = top + 6 * pitch + 4;
-            lk_ktext(rx + 2, y, &LK_F_SMALL, "[SEL] + key", c);
-            cv_text(rx + 2, y + 22, &LK_F_SMALL, "for a bank", c);
+            const int32_t y = top + 4 * pitch + 4;    /* (above copy and delete: Evan, 2026-12-12) */
+            cv_text(rx + 2, y, &LK_F_SMALL, "other bank:", c);
+            lk_ktext(rx + 2, y + 22, &LK_F_SMALL, "[SEL] + key", c);
         }
     }
 }

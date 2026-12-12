@@ -70,4 +70,4 @@ press SAVE
 tapkey w0
 release SAVE
 wait 100
-said Stored_bank_3_key_1
+said Saved_to_bank_3_key_1
