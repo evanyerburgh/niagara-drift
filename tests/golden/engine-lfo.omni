@@ -7,7 +7,7 @@ plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenario
 notips
 phones 1
 set 71 0
-tapkey w0
+tapkey w1
 wait 300
 # P1's Strings and noise (0.4) off, the drones at their old levels: drone I's engine alone, as before
 set 112 0

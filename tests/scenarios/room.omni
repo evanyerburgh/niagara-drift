@@ -6,16 +6,16 @@ notips
 set 71 0
 tap PLAY
 wait 1500
-tapkey w0
+tapkey w1
 wait 1500
-expect scene_at 0
+expect scene_at 1
 page 10
 spin K1 3
 wait 300
-expect scene_at 0
+expect scene_at 1
 spin K2 2
 wait 300
-expect scene_at 0
+expect scene_at 1
 page 0
 spin K2 2
 wait 300

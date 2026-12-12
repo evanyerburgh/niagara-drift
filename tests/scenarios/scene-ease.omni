@@ -4,11 +4,11 @@
 # Scene time 40 (~7.8 s): drone II's pitch (par21) 5700 to 6881. A straight glide was at ~5851 after 1 s, ~6730 at
 # 6.8 s; eased it has barely left at 1 s and is nearly there at 6.8 s
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
+pressure w1 0
 pressure w5 0
 notips
 set 71 0
-tapkey w0
+tapkey w1
 wait 1000
 tap PLAY
 wait 2000

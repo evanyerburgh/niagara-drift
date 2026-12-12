@@ -3,8 +3,8 @@
 # its key at MASTER 4/5, then Chorus hall fully wet at Length 99, the wash growing for 30 s until its loudest swells
 # are trimmed (on main it sat in the output's clip about half the time). Not a test of its own (no expectations).
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
 pressure w1 0
+pressure w7 0
 pressure w2 0
 pressure w3 0
 pressure w4 0
@@ -23,7 +23,7 @@ master 3277
 tap PLAY
 wait 1500
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 tapkey w0
 wait 3000

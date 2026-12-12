@@ -11,7 +11,7 @@ set 74 0
 tap PLAY
 wait 500
 press SEL
-tapkey w15
+tapkey w1
 release SEL
 tapkey w1
 wait 1500

@@ -56,7 +56,7 @@ Three times on **Setup 1** ([[GLO]]): Fade (KNOB 1), Morph (KNOB 2) and Scene ti
 
 *Fade: PLAY over up to a minute*
 
-1. Start from **Enigma** (P13): hold [[SEL]], tap [[G5]], then white key 5.
+1. Start from **Enigma** (2.5): hold [[SEL]], tap [[G3]], then white key 5.
 2. Tap [[GLO]] for **Setup 1**.
 3. Turn **Fade** (KNOB 1) to about **10 s**.
 4. Tap [[PLAY]] to stop.

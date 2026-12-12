@@ -16,6 +16,7 @@
  *   midi B0 B1 B2                incoming USB MIDI message (hex bytes)
  *   wav FILE | wavstop           start / stop recording the output
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
+ *   bank N                       bank N (1-8) at once, in no time
  *   shot FILE.png                save the screen
  *   leds                         print the lit buttons and keys
  *   expect WHAT VALUE            check state: exit 1 on mismatch; VALUE "<N" / ">N" is a bound
@@ -78,6 +79,8 @@ static int phones = 1;                     /* the browser: a computer's output, 
 static int phones;                         /* the scenarios: the speaker, unless "phones 1" */
 #endif
 int plat_headphones(void) { return phones; }
+static int batt = 3;                   /* "batt N": the battery's bars (0-3, 4 USB, -1 unread) */
+int plat_battery(void) { return batt; }
 uint32_t plat_keys(void) { return held_keys; }
 int32_t plat_enc(int role)
 {
@@ -462,8 +465,11 @@ static int expect(const char *what, const char *val)
         got = ui.scene_at;
     else if (!strcmp(what, "scenes"))              /* the scene slots in use, as a bit mask */
         got = proj.scene_used;
-    else if (!strcmp(what, "bank"))                /* the bank the scene keys play: 0 A, 1 B, 2 C, 3 Presets */
+    else if (!strcmp(what, "bank"))                /* the bank the scene keys play, as stored: 0-2 and 4-6 yours, 3 and
+                                                    * 7 the Presets (the screen's 3-5 and 6-8, 1 and 2) */
         got = proj.bank;
+    else if (!strcmp(what, "keymap"))              /* the SEL map up (1) */
+        got = keymap_on();
     else if (!strcmp(what, "bscenes")) {           /* the current bank's slots in use, as a bit mask */
         int n;
         got = 0;
@@ -665,6 +671,13 @@ int main(int argc, char **argv)
                 enc_acc[e] += s;
                 run_ms(gap);
             }
+        } else if (!strcmp(cmd, "bank")) {          /* bank N: bank N (1-8, as the screen numbers them) at once, in
+                                                    * no time (0.5 moved the Presets: the scripts kept their timing) */
+            const int n = atoi(a);
+            if (n >= 1 && n <= 8 && proj.bank != KEY_BANK[n - 1]) {
+                proj.bank = KEY_BANK[n - 1];
+                ui.scene_at = -1;
+            }
         } else if (!strcmp(cmd, "page")) {          /* page V: page V at once, in no time (the pages moved in v0.3:
                                                     * the scripts kept their timing, sample for sample) */
             set_view(atoi(a));
@@ -698,6 +711,8 @@ int main(int argc, char **argv)
             dr_st_avail = (uint8_t)atoi(a);
         else if (!strcmp(cmd, "phones"))           /* phones 1: headphones in (the Speaker cut out) */
             phones = atoi(a);
+        else if (!strcmp(cmd, "batt"))             /* batt N: the battery's bars (0-3, 4 on USB, -1 not read yet) */
+            batt = atoi(a);
         else if (!strcmp(cmd, "master"))
             master = (uint32_t)atoi(a);
         else if (!strcmp(cmd, "midi")) {

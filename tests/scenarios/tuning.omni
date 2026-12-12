@@ -214,7 +214,7 @@ wait 700
 expect par110 2
 tap HOME
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 press SAVE
 tapkey w0
@@ -233,12 +233,12 @@ expect par110 7
 wait 1200
 expect par110 2
 expect tunoff0 0
-# the Presets (SEL + F5), Pitch lock on: P1 Niagara names no Tuning, so 12-tone
+# the Presets (SEL + F3), Pitch lock on: P1 Niagara names no Tuning, so 12-tone
 set 74 1
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 1500
 expect par110 0
 # SEL's fine tuning comes back with its Tuning when a blend does (the review of #82): drone I on D3 (on 12-tone's
@@ -246,7 +246,7 @@ expect par110 0
 # tapped, then SEL + SAVE (undo): the same
 set 74 0
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 set 0 5000
 wait 300

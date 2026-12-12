@@ -186,9 +186,9 @@ tap PLAY
 wait 1000
 release SEL
 press SEL
-key w14 down
+key w0 down
 wait 100
-key w14 up
+key w0 up
 wait 1000
 release SEL
 # Strings (0.4, FX's third page): the strings ringing (last, so the pages above keep their sound)

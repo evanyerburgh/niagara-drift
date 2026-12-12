@@ -190,17 +190,14 @@ static int pg_of(int i, int v)                         /* which of button i's pa
 /* the black keys (key numbers, F3 = 0) and what each does: normally, and on the LFO page */
 static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 /* the white keys: the first NPLAY (F3 .. F4) the scenes of the bank; the next four (G4 .. C5, which sense pressure
- * too) the pressure gestures; the top four (D5 .. G5, no pressure) the gestures (Weight, Shift, Clean, Wash); SEL + any
- * of those eight: a bank (KEY_BANK) */
+ * too) the pressure gestures; the top four (D5 .. G5, no pressure) the gestures (Weight, Shift, Clean, Wash); SEL + a
+ * scene key: a bank (KEY_BANK, 0.5; SEL + the gesture keys before) */
 #define NWHITE 16
 static const uint8_t WHITE_K[NWHITE] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
-/* the banks by number: yours 1-6, the Presets' two "P" (Evan, 2026-11-13: a bank called A on the G note read as a
- * note) */
-static const char BANK_L[NBANKS] = {'1', '2', '3', 'P', '4', '5', '6', 'P'};
-/* SEL + the eight gesture keys (G4 .. C5, D5 .. G5, left to right): the banks in a row, 1 .. 6, then the Presets'
- * two (Evan, 2026-11-07: 6 yours + 2 Presets, one row) */
-static const uint8_t KEY_BANK[8] = {0, 1, 2, BANK_D, BANK_D + 1, BANK_D + 2, BANK_PRESETS, BANK_PRESETS2};
-static const char *const BANK_N[NBANKS] = {"1", "2", "3", "PRESETS 1-8", "4", "5", "6", "PRESETS 9-16"};
+/* the banks by number, from the left (0.5, ledger 202; Evan, 2026-12-12): SEL + a scene key picks the bank of that
+ * number, F3 the Presets 1.1-1.8, G3 2.1-2.8, A3 .. F4 yours 3-8 (stored as banks 0-2 and D-F, as before) */
+static const char BANK_L[NBANKS] = {'3', '4', '5', '1', '6', '7', '8', '2'};
+static const uint8_t KEY_BANK[8] = {BANK_PRESETS, BANK_PRESETS2, 0, 1, 2, BANK_D, BANK_D + 1, BANK_D + 2};
 static const char *const GESTURE[DR_NGTYPE] = {"WEIGHT", "SHIFT", "CLEAN", "WASH", "TICK", "CHORD", "SNARL",
                                                "STUTTER"};   /* D5-G5, then G4-C5: fixed */
 enum { S_NONE, S_PARTNER, S_SUBOCT, S_HP, S_OTAP, S_ODEST, S_FTAP, S_FDEST, S_PLINK, S_SYNC, S_XMOD, S_LFORESET, S_DTAP,
@@ -247,6 +244,8 @@ static struct {
     int8_t save_q;                     /* a save waiting for the dip (something heard): -2 none, -1 the sound, -3 the
                                         * autosave, N scene N */
     uint32_t save_t;                   /* ... asked then */
+    uint32_t sel_t;                    /* when SEL went down (the SEL map, keymap_on) */
+    uint8_t km_bank;                   /* a bank picked in this SEL hold: the map stays up */
     uint8_t jack;                      /* the headphone jack as last read (1: in), and since when */
     uint32_t jack_t;
     uint32_t rst_t;                    /* when the LFO reset key went down (a hold locks the LFO to the pulse) */
@@ -1507,17 +1506,12 @@ static int scene_room(int p)
            p == P_MIDI_MODE || p == P_MIDI_SPLIT;
 }
 
-/* a scene's name: your banks' bank and key ("3.5", Evan 2026-11-13: no letter to read as a note); the Presets by number ("P2", their
- * second bank "P9" ..) */
+/* a scene's name: its bank and key ("3.5", Evan 2026-11-13: no letter to read as a note), the Presets' too ("1.2", "2.8":
+ * 0.5, ledger 144) */
 static void scene_name(char *t, int bank, int n)
 {
     if ((unsigned)bank >= NBANKS)
         bank = 0;
-    if (BANK_IS_PRESETS(bank)) {
-        t[0] = 'P';
-        itoa_u((uint32_t)n + 1u + (bank == BANK_PRESETS2 ? NPLAY : 0u), t + 1);
-        return;
-    }
     t[0] = BANK_L[bank];
     t[1] = '.';
     itoa_u((uint32_t)n + 1u, t + 2);
@@ -1581,7 +1575,7 @@ static void save_run(void)                             /* each look at the input
 static void scene_store(int n)                         /* SAVE held + a white key: and into the flash */
 {
     if (BANK_IS_PRESETS(proj.bank)) {                  /* the Presets stay as they are (Evan, 2026-10-19) */
-        say_c("PRESETS ARE FIXED", "[SEL]+[G4]-[G5]: BANK", K_GOLD);
+        say_c("PRESETS ARE FIXED", "[SEL]+[F3]-[F4]: BANK", K_GOLD);
         return;
     }
     scene_put(proj.bank, n);
@@ -1705,10 +1699,10 @@ static void scene_recall(int n, int keep)              /* a white key: morph the
     loop_note(LP_SCENE, proj.bank << 4 | n, 0);
 }
 
-/* BARE AT ONCE (SEL + P16's key; Evan, 2026-11-30): the bare sound in half a second, not over the Scene time, for a
+/* BARE AT ONCE (HOME + F3 since 0.5, ledger 202; SEL + P16's key before; Evan, 2026-11-30): the bare sound in half a second, not over the Scene time, for a
  * player building from nothing ("just want a way for people to have control"): the effects' mixes and the Strings go
  * down with it (their tails fade out with them), and the gestures, the motion loop stops; Pitch lock still keeps the pitches; Undo
- * brings the sound back. P16's key alone says the move */
+ * brings the sound back. 1.1's key alone says the move */
 static float mtime_k(void);
 static int gl_par(int g);
 static void bare_now(void)
@@ -1718,7 +1712,11 @@ static void bare_now(void)
         ui.loop = L_IDLE;
         loop_bl_on = 0;
     }
-    scene_recall(PRESET_LOCKED - NPLAY, 1);
+    if (proj.bank != BANK_PRESETS) {           /* lands on 1.1, the Presets' bank (Evan, 2026-12-12) */
+        proj.bank = BANK_PRESETS;
+        mark_dirty();
+    }
+    scene_recall(PRESET_LOCKED, 1);
     if (ui.morph >= 0) {
         ui.morph_ms = BARE_MS;
         blend_fast = (float)BARE_MS * 0.001f;
@@ -2582,6 +2580,8 @@ static void input(void)
             const int sel = i == B_PLAY && (btn >> B_SEL & 1u), home = i == B_PLAY && !sel && (btn >> B_HOME & 1u);
             static uint8_t seeded;
             ui.btn_used &= ~m;
+            if (i == B_SEL)
+                ui.sel_t = plat_ms();
             if (i == B_OCTDN || i == B_OCTUP) {        /* the LFO waves, on the press; SEL + OCT: back one */
                 int back = (int)(btn >> B_SEL & 1u);
                 ui.btn_used |= m;
@@ -2638,6 +2638,8 @@ static void input(void)
     }
     ch = keys ^ ui.keys;                               /* the black keys: switches, on the press */
     ui.keys = keys;
+    if (!(btn >> B_SEL & 1u))
+        ui.km_bank = 0;
     for (i = 0; i < 11u; i++) {
         sw_t w = sw_layer()[i];
         if (ui.btn >> B_SEL & 1u) {                   /* SEL held: a black key does nothing (the key map's naming
@@ -2688,13 +2690,29 @@ static void input(void)
             if (btn >> B_SAVE & 1u) {
                 ui.btn_used |= 1u << B_SAVE;           /* SAVE let go: not a plain save */
                 scene_store((int)i);
-            } else if (proj.bank == BANK_PRESETS2 && (int)i == PRESET_LOCKED - NPLAY) {
-                if (btn >> B_SEL & 1u) {               /* SEL + Bare's key: there at once */
-                    ui.btn_used |= 1u << B_SEL;
-                    bare_now();
-                } else                                 /* alone: no glide or crossfade to it (Evan, 2026-11-30: "no one
+            } else if (btn >> B_SEL & 1u) {           /* SEL + a scene key: the bank of its number (not while a scene
+                                                        * is pressed or visited: its way back stays put) */
+                const uint8_t bk = KEY_BANK[i];
+                uint32_t j, held = 0;
+                ui.btn_used |= 1u << B_SEL;
+                for (j = 0; j < NPLAY; j++)
+                    held |= j != i && (keys >> WHITE_K[j] & 1u);
+                if (held || ui.press >= 0)
+                    continue;
+                ui.km_bank = 1;                        /* the map stays up while banks are picked */
+                if (proj.bank != bk) {
+                    proj.bank = bk;
+                    ui.scene_at = -1;
+                    mark_dirty();
+                }
+            } else if (btn >> B_HOME & 1u && i == 0) { /* HOME + F3: Bare at once, from any bank, on 1.1 (ledger 202) */
+                ui.btn_used |= 1u << B_HOME;
+                ui.hold_turned = 1;                    /* HOME's hold was a peek: let go, back on the page it came
+                                                        * from (as HOME + PLAY) */
+                bare_now();
+            } else if (BANK_IS_PRESETS(proj.bank) && proj.bank == BANK_PRESETS && (int)i == PRESET_LOCKED) {
+                say("1.1 BARE", "[HOME]+[F3]");        /* alone: no glide or crossfade to it (Evan, 2026-11-30: "no one
                                                         * is going to transition to it"), the move instead */
-                    say("P16 BARE", "[SEL]+KEY");
             } else if (plat_pressure(WHITE_K[i]) >= 0 && scene_has(proj.bank, (int)i)) {
                 press_start((int)i, scene_get(proj.bank, (int)i));   /* the pressure crossfade (v0.2) */
             } else {                                   /* no pressure here (the emulator): 0.1's timed visit */
@@ -2719,21 +2737,9 @@ static void input(void)
                                                                                           * gestures (v0.3) */
         if (!((ch & keys) >> WHITE_K[i] & 1u))
             continue;
-        if (btn >> B_SEL & 1u) {                       /* SEL + one: a bank, in a row (not while a scene key is
-                                                        * held: a visit's way back stays put) */
-            const uint8_t bk = KEY_BANK[i - NPLAY];
-            uint32_t j, held = 0;
+        if (btn >> B_SEL & 1u) {                       /* SEL + one: nothing (the banks moved to the scene keys in 0.5,
+                                                        * ledger 202: free for a later job) */
             ui.btn_used |= 1u << B_SEL;
-            for (j = 0; j < NPLAY; j++)
-                held |= keys >> WHITE_K[j] & 1u;
-            if (held)
-                continue;
-            if (proj.bank != bk) {
-                proj.bank = bk;
-                ui.scene_at = -1;
-                mark_dirty();
-            }
-            say_c("BANK", BANK_N[bk], K_GOLD);
         } else {
             gesture_down(g);                           /* the gestures (v0.2, v0.3) */
         }
@@ -2956,6 +2962,21 @@ static int32_t echo_shift(int ty, int k)
     return ty == 4 ? JIT[k & 7] : ty == 5 ? (int32_t)(k * k) / 3 : 0;
 }
 
+#define KEYMAP_MS 250u                 /* (Evan, 2026-12-12, on the FM-1: 0.4 s "a little long") */
+#define KEYMAP_JOB_MS 1500u
+static int keymap_on(void)              /* the SEL map (look.c): SEL held 0.25 s (1.5 s on a page with a SEL job), nothing
+                                         * else asked of it; up at once while banks are picked */
+{
+    uint32_t white = 0, i, wait = page_jobs(ui.view) ? KEYMAP_JOB_MS : KEYMAP_MS;
+    if (!(ui.btn >> B_SEL & 1u))
+        return 0;
+    for (i = 0; i < NWHITE; i++)
+        white |= 1u << WHITE_K[i];
+    if ((ui.btn_used >> B_SEL & 1u) && !ui.km_bank)
+        return 0;
+    return (plat_ms() - ui.sel_t >= wait || ui.km_bank) && !lit(0) && !lit(1) && !lit(2) && !lit(3) &&
+           (ui.km_bank || !(ui.keys & white)) && ui.press < 0;
+}
 static void sw_text(sw_t w, const char **name, const char **st)
 {
     static const char *const SUB[7] = {"", "-1 oct", "-2 oct", "1/3", "1/5", "-3 oct", "-4 oct"},
@@ -3179,8 +3200,8 @@ void ui_init(void)
     ui.visit = -1;
     ui.press = -1;
     ui.scene_at = -1;
-    if (proj.snd_at && !proj.snd_chg && (proj.snd_at - 1u) >> 4 == proj.bank)
-        ui.scene_at = (int8_t)((proj.snd_at - 1u) & 15u);   /* power-on on a scene, unmoved: still that scene (the
+    if (snd_at_get() && !proj.snd_chg && (snd_at_get() - 1u) >> 4 == proj.bank)
+        ui.scene_at = (int8_t)((snd_at_get() - 1u) & 15u);   /* power-on on a scene, unmoved: still that scene (the
                                                           * header's "P5", "changed" at the first hand on it) */
     ui.jack = dr_phones = (uint8_t)plat_headphones();
     ui.save_q = -2;
@@ -3306,6 +3327,7 @@ static struct {
     int8_t gest, playing, morph;
     uint32_t ls_t;                     /* the list popup last said (its ls_until): a press again says it again */
     uint8_t started, said;
+    uint32_t km;                               /* the SEL map said last (its bank, + 1; 0: not up) */
     uint32_t hint[3];                          /* each drone's key hints and the page's, hashed: a key press is said */
     char glab[2][16];
 } sp;
@@ -3513,18 +3535,16 @@ static void sp_knob(int i)
     }
 }
 
-/* a scene's name as said: "Preset 3 Ethership", "bank 3 key 5" (the screen's "P3", "3.5") */
+/* a scene's name as said: "bank 1 key 3 Ethership", "bank 3 key 5" (the screen's "1.3", "3.5") */
 static void sp_scene(int bank, int n)
 {
     char t[4];
-    sp_cat(BANK_IS_PRESETS(bank) ? "Preset " : "bank ");
-    if (!BANK_IS_PRESETS(bank)) {
-        t[0] = BANK_L[(unsigned)bank < NBANKS ? bank : 0];
-        t[1] = 0;
-        sp_cat(t);
-        sp_cat(" key ");
-    }
-    itoa_u((uint32_t)n + 1u + (bank == BANK_PRESETS2 ? NPLAY : 0u), t);
+    sp_cat("bank ");
+    t[0] = BANK_L[(unsigned)bank < NBANKS ? bank : 0];
+    t[1] = 0;
+    sp_cat(t);
+    sp_cat(" key ");
+    itoa_u((uint32_t)n + 1u, t);
     sp_cat(t);
     if (BANK_IS_PRESETS(bank)) {
         sp_cat(" ");
@@ -3828,6 +3848,52 @@ static void sp_snap(void)
         sp.hint[i] = sp_hint_sig(i);
 }
 
+/* the SEL map as said (ledger 184: the old map was read too): "Bank 1: key 1 Bare, key 2 Niagara, playing, ...";
+ * open: the battery, then the gestures by key, as the screen names them */
+static void sp_map(int open)
+{
+    static const char *const GKEY[8] = {"G4 ", "A4 ", "B4 ", "C5 ", "D5 ", "E5 ", "F5 ", "G5 "};
+    static const char *const BATT[5] = {"Battery empty.", "Battery one third.", "Battery two thirds.", "Battery full.",
+                                        "On USB power."};
+    char t[16];
+    int n, any = 0, b = plat_battery();
+    sp_start();
+    sp_cat("Bank ");
+    t[0] = BANK_L[proj.bank], t[1] = 0;
+    sp_cat(t);
+    sp_cat(":");
+    for (n = 0; n < NPLAY; n++) {
+        if (!scene_has(proj.bank, n))
+            continue;
+        sp_cat(any++ ? ", key " : " key ");
+        itoa_u((uint32_t)n + 1u, t);
+        sp_cat(t);
+        sp_cat(" ");
+        if (BANK_IS_PRESETS(proj.bank))
+            sp_cat(preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0)));
+        else {
+            scene_name(t, proj.bank, n);
+            sp_cat(t);
+        }
+        if (ui.scene_at == n)
+            sp_cat(", playing");
+    }
+    sp_cat(any ? "." : " empty.");
+    if (!open)
+        return;
+    if (b >= 0 && b <= 4) {
+        sp_cat(" ");
+        sp_cat(BATT[b]);
+    }
+    sp_cat(" Gestures:");
+    for (n = 0; n < 8; n++) {
+        sp_cat(n ? ", " : " ");
+        sp_cat(GKEY[n]);
+        sp_cat(GESTURE[n < 4 ? n + 4 : n - 4]);
+    }
+    sp_cat(".");
+}
+
 static void speak(void)
 {
     const uint32_t now = plat_ms();
@@ -3860,6 +3926,18 @@ static void speak(void)
     if (ui.playing != (uint8_t)sp.playing) {
         sp.playing = (int8_t)ui.playing;
         ann_say(ui.playing ? "Play" : "Stop", 0, ANN_NOW);
+    }
+    {
+        const uint32_t km = keymap_on() ? (uint32_t)proj.bank + 1u : 0u;
+        if (km != sp.km) {                            /* the SEL map up, or a bank picked on it */
+            const int open = !sp.km;
+            sp.km = km;
+            if (km) {
+                sp_map(open);
+                sp_send(0);
+                return;
+            }
+        }
     }
     c = sp_ctx_sig();
     if (c != sp.ctx) {                                /* a new page (or SEL's second jobs): said when it settles */
@@ -4031,6 +4109,19 @@ static void speak_dump(void)
     for (x = 0; x < DR_NGTYPE; x++) {
         sp_print("GESTURE", GESTURE[x]);
     }
+    {
+        const uint8_t keep_bank = proj.bank;
+        for (x = 0; x < 3; x++) {                     /* the SEL map: opened on the Presets, a bank picked on it */
+            proj.bank = (uint8_t)KEY_BANK[x];
+            ui.scene_at = (int8_t)(x ? -1 : 1);
+            sp_map(x == 0);
+            sp_split();
+            sp_print("MAP", sp_buf);
+            if (sp_rest[0])
+                sp_print("MAP", sp_rest);
+        }
+        proj.bank = keep_bank;
+    }
     proj = keep;
     lk_at = keep_at;
     ui.view = keep_view;
@@ -4069,10 +4160,10 @@ void ui_frame(void)
                         ;
                     scopy(q, " KEPT, UNPLAYED");
                 } else if (proj_note_presets)
-                    scopy(ui.msg_next, "0.2 PRESETS [SEL]+[E5]");
+                    scopy(ui.msg_next, "0.2 PRESETS [SEL]+[F4]");
                 ui.msg_until = plat_ms() + 3500u;
-            } else if (proj_note_presets) {      /* from 0.2: its dropped Presets are in bank F (SEL + E5) */
-                say_c("0.2 PRESETS [SEL]+[E5]", 0, K_GOLD);
+            } else if (proj_note_presets) {      /* from 0.2: its dropped Presets are in bank 8 (SEL + F4) */
+                say_c("0.2 PRESETS [SEL]+[F4]", 0, K_GOLD);
                 ui.msg_until = plat_ms() + 3500u;
             }
         } else {

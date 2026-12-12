@@ -6,7 +6,7 @@
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
 phones 1
-tapkey w0
+tapkey w1
 tap PLAY
 wait 1500
 set 71 0

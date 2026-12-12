@@ -43,7 +43,8 @@
  * key's carbon pill against the row's pull-up, 1023 open, falling as the pill is pressed harder.
  * FM1_INPUT_ANALOG(col, rowbit, v) is called from the tick with each sample (rowbit 3 = PA7,
  * 4 = PA8; the key is FM1_KEYMAP[rowbit][col]). The MASTER pot takes the slot of (odd frame,
- * column 0, PA8 = OCT-) and lands in fm1_an.master. */
+ * column 0, PA8 = OCT-) and lands in fm1_an.master; one of those slots in 64 reads the battery's divider
+ * (FM1_ADC_BATT, ~0.3 s apart) into fm1_an.batt instead (0 until the first). */
 #ifndef FM1_INPUT_ANALOG
 #define FM1_INPUT_ANALOG(col, rowbit, v, driven) ((void)0)
 #endif
@@ -173,6 +174,8 @@ static volatile struct {
     uint16_t con;                /* the conversion's clock / start delay (FM1_ADC_CON); 0 = analog off */
     uint8_t pend, col, rowbit;   /* a conversion runs for (col, rowbit); rowbit 0 = the pot */
     uint16_t master;             /* the MASTER pot, 0..1023 */
+    uint16_t batt;               /* the battery's divider, 0..1023 (0: not read yet) */
+    uint8_t batt_n;              /* the pot's slots since the battery's */
     uint16_t timeouts;           /* conversions not done after a tick (the settings too slow) */
     uint16_t us;                 /* a timed conversion: how long it took (fm1_an_time_req) */
     uint8_t time_req;            /* main loop: time the next pot conversion (spins in the tick) */
@@ -458,6 +461,8 @@ static void fm1_input_tick(void)
                 FM1_INPUT_PROBE(fm1_an.col, fm1_an.rowbit, v, (fm1_in.raw[fm1_an.col] >> fm1_an.rowbit) & 1u);
             else if (fm1_an.rowbit)
                 FM1_INPUT_ANALOG(fm1_an.col, fm1_an.rowbit, v, driven);
+            else if (fm1_an.batt_n == 0u)
+                fm1_an.batt = (uint16_t)v;
             else
                 fm1_an.master = (uint16_t)v;
         } else {
@@ -499,7 +504,8 @@ static void fm1_input_tick(void)
     if (fm1_an.con && fm1_an.phase < 2u) {         /* column n is latched now: sample it until the next tick */
         uint32_t odd = fm1_an.phase, ch, rowbit;
         if (odd && n == 0u) {
-            ch = FM1_ADC_MASTER;
+            fm1_an.batt_n = (uint8_t)((fm1_an.batt_n + 1u) & 63u);
+            ch = fm1_an.batt_n ? FM1_ADC_MASTER : FM1_ADC_BATT;
             rowbit = 0;
         } else {
             ch = odd ? FM1_ADC_ROW_PA8 : FM1_ADC_ROW_PA7;
@@ -532,6 +538,8 @@ static void fm1_input_tick(void)
                     uint32_t v = fm1_adc_take();
                     if (rowbit)
                         FM1_INPUT_ANALOG(n, rowbit, v, fm1_an.driven);
+                    else if (fm1_an.batt_n == 0u)
+                        fm1_an.batt = (uint16_t)v;
                     else
                         fm1_an.master = (uint16_t)v;
                 } else {

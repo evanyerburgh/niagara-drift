@@ -4,12 +4,12 @@
 # back at Morph 0, Scene time ~3.2 s (the Swell, Cross-mod, drone II's filter mode switching on the way). Not a test
 # of its own (no expectations).
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
-pressure w0 0
+pressure w1 0
 pressure w5 0
 notips
 phones 1
 set 71 0
-tapkey w0
+tapkey w1
 wait 1000
 tap PLAY
 wait 6000
@@ -20,6 +20,6 @@ wav scene-switch-fade.wav
 wait 2000
 tapkey w5
 wait 8000
-tapkey w0
+tapkey w1
 wait 8000
 wavstop

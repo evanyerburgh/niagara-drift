@@ -5,14 +5,14 @@ notips
 set 71 0
 set 74 1
 press SEL
-tapkey w14
+tapkey w0
 release SEL
 tap PLAY
 tapkey w5
 wait 3000
 expect par74 1
 expect par78 >0
-tapkey w0
+tapkey w1
 wait 3000
 expect par78 0
 expect par74 1

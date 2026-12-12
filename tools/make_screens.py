@@ -34,9 +34,9 @@ def main():
         dst = os.path.join(ROOT, "docs", "img", "page-%s.png" % name)
         img.save(dst, optimize=True)
         print("screens:", os.path.relpath(dst, ROOT), img.size)
-    for n, first, bank in ((1, 1, 14), (2, 9, 15)):           # the Presets' two banks on the keys (the manual's Presets)
+    for n in (1, 2):                                          # the Presets' two banks on the keys (the manual's Presets)
         dst = os.path.join(ROOT, "docs", "img", "keys-presets-%d.png" % n)
-        preset_keys(first, bank).save(dst, optimize=True)
+        preset_keys(n).save(dst, optimize=True)
         print("keys:", os.path.relpath(dst, ROOT))
     dst = os.path.join(ROOT, "docs", "img", "keys-gestures.png")   # the gesture keys (the manual's Gestures)
     gesture_keys().save(dst, optimize=True)
@@ -332,9 +332,9 @@ def black_keys(lfo, only=None, groups=None):
     return img
 
 
-def preset_keys(first, bank):
-    """The keyboard alone, as the panel draws it: white keys 1-8 named P<first>.. and the gesture key that picks their
-    bank lit, "SEL +" on it; the other keys quiet."""
+def preset_keys(bank):
+    """The keyboard alone, as the panel draws it: white keys 1-8 named <bank>.1 .. <bank>.8, the one that picks their
+    bank with SEL (F3 for bank 1, G3 for 2; 0.5) outlined, "SEL +" on it; the other keys quiet."""
     S = 2.6
     def P(v): return int(round(v * S))
     x0, y0, w, h = 0, 0, 928, 300
@@ -356,13 +356,13 @@ def preset_keys(first, bank):
     QUIET = (120, 120, 126)
     for i in range(16):
         kx = left(i) + kw / 2
-        if i < 8:
+        if i == bank - 1:
+            rect(left(i), wy, kw, wh, kw / 2, KEY_W, LILAC, 3)
+            text(kx, wy + wh - 34, "SEL +", 12, INK, "SemiBold")
+            text(kx, wy + wh - 16, "%d.%d" % (bank, i + 1), 15, INK)
+        elif i < 8:
             rect(left(i), wy, kw, wh, kw / 2, KEY_W)
-            text(kx, wy + wh - 16, "P%d" % (first + i), 15, INK)
-        elif i == bank:
-            rect(left(i), wy, kw, wh, kw / 2, PALE, LILAC, 3)
-            text(kx, wy + wh - 30, "SEL +", 12, INK, "SemiBold")
-            text(kx, wy + wh - 14, ("F5", "G5")[bank - 14], 15, INK)
+            text(kx, wy + wh - 16, "%d.%d" % (bank, i + 1), 15, INK)
         else:
             rect(left(i), wy, kw, wh, kw / 2, QUIET)
     for a in BLACK_AFTER:
@@ -371,19 +371,19 @@ def preset_keys(first, bank):
     def cap(x1, x2, s, col):
         m = (x1 + x2) / 2
         text(m, 22, s, 14, col, "SemiBold")
-    cap(left(0), left(7) + kw, "Presets P%d–P%d · tap: play" % (first, first + 7), LABEL)
-    cap(left(bank) - 40, left(bank) + kw + 40, "bank", LILAC)
+    cap(left(2), left(7) + kw, "Presets %d.1–%d.8 · tap: play" % (bank, bank), LABEL)
+    cap(left(bank - 1) - 10, left(bank - 1) + kw + 10, "bank", LILAC)
     return img
 
 
-BANKS = ("1", "2", "3", "4", "5", "6", "P1–8", "P9–16")
+BANKS = ("P1", "P2", "3", "4", "5", "6", "7", "8")     # SEL + the scene keys, from the left (0.5)
 GESTURE_NOTES = ("G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5")
 
 
 def scene_keys(banks):
     """The keyboard alone for the manual's Scenes and banks: the scene keys 1-8 lit with what a tap and a press do
-    (banks 0), or the eight gesture keys lit with the bank each picks with SEL, the scene keys quiet (banks 1): no
-    notes on them, as "A" on G4 read as two names (Evan, 2026-11-13)."""
+    (banks 0), or with the bank each picks with SEL (banks 1; 0.5: the Presets 1 and 2, yours 3-8), the gesture keys
+    quiet: no notes on them, as "A" on G4 read as two names (Evan, 2026-11-13)."""
     S = 2.6
     def P(v): return int(round(v * S))
     w, h = 928, 300
@@ -408,12 +408,12 @@ def scene_keys(banks):
         if i < 8 and not banks:
             rect(left(i), wy, kw, wh, kw / 2, KEY_W)
             text(kx, wy + wh - 16, str(i + 1), 20, INK)
-        elif i >= 8 and banks:
+        elif i < 8 and banks:
             rect(left(i), wy, kw, wh, kw / 2, PALE, LILAC, 2)
-            b = BANKS[i - 8]                                   # the bank's name only: a key's note (G4) beside
+            b = BANKS[i]                                       # the bank's number only: a key's note (G4) beside
             if b.startswith("P"):                              # a bank's letter (A) read as one more name
                 text(kx, wy + wh - 40, "Presets", 11.5, MUTED_KEY, "SemiBold")
-                text(kx, wy + wh - 16, b[1:], 15, INK)
+                text(kx, wy + wh - 16, b[1:], 22, INK)
             else:
                 text(kx, wy + wh - 40, "bank", 12, MUTED_KEY, "SemiBold")
                 text(kx, wy + wh - 16, b, 22, INK)
@@ -423,7 +423,7 @@ def scene_keys(banks):
         cx = 12 + (a + 1) * pitch
         rect(cx - kw / 2, by, kw, bh, kw / 2, (70, 70, 76))
     if banks:
-        m = (left(8) + left(15) + kw) / 2
+        m = (left(0) + left(7) + kw) / 2
         text(m, 28, "hold SEL, tap a key: its bank", 20, LILAC, "SemiBold")
     else:
         m = (left(0) + left(7) + kw) / 2

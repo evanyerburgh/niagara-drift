@@ -10,7 +10,7 @@ set 7 700
 set 74 0
 # bank 1 (a new FM-1 starts on the Presets, which are fixed)
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 pressure w0 0
 tap PLAY

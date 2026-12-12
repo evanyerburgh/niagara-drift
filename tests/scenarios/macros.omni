@@ -10,10 +10,10 @@ set 7 700
 set 28 680
 set 11 75
 set 32 61
-# a new FM-1 plays the Presets; these scenes go in bank 1 (SEL + G4)
+# a new FM-1 plays the Presets; these scenes go in bank 3 (SEL + A3; bank 1 before 0.5)
 expect bank 3
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 expect bank 0
 # scenes switch in ~4 s here (the Scene time at 46; ~15 s on a new FM-1 since 2026-10-25)

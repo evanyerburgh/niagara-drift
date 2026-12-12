@@ -110,9 +110,10 @@ int main(void)
                                                        store_n[OBJ_BANKC] == (int)sizeof(bank_v54_t));
     proj.par[DR_GP(0, GP_PITCH)] = 5000;
     check("a scene into C3", scene_put(2, 2) == 0 && scene_get(2, 2) && project_save() == 0 && store_n[OBJ_BANKC]);
-    check("no Preset can be saved over (P3, P16)", scene_put(BANK_PRESETS, 2) != 0 &&
-                                                       scene_put(BANK_PRESETS2, PRESET_LOCKED - NPLAY) != 0 &&
-                                                       scene_get(BANK_PRESETS2, PRESET_LOCKED - NPLAY)[P_II_OUT] == 1);
+    check("no Preset can be saved over (1.3, 1.1 Bare, 2.8)", scene_put(BANK_PRESETS, 2) != 0 &&
+                                                       scene_put(BANK_PRESETS, PRESET_LOCKED) != 0 &&
+                                                       scene_put(BANK_PRESETS2, NPLAY - 1) != 0 &&
+                                                       scene_get(BANK_PRESETS, PRESET_LOCKED)[P_II_OUT] == 1);
     proj.bank = 2;
     project_save();
     {   /* a P3 saved over before 2026-10-19 (OBJ_BANKP): moved to C's first empty slot (C1: C3 stored over), P3 the
@@ -1167,12 +1168,12 @@ int main(void)
          * P9-P16 on keys 1-8, fixed; a new FM-1's C and F empty (nothing copied into them) */
         memset(store_n, 0, sizeof store_n);
         project_defaults();
-        check("a new FM-1: C empty, the Presets' second bank P9-P16 on keys 1-8",
+        check("a new FM-1: C empty, the Presets' second bank 2.1-2.8 on keys 1-8, 1.1 Bare",
               !scene_has(2, 0) && scene_has(BANK_PRESETS2, 0) && scene_has(BANK_PRESETS2, 7) &&
                   !scene_has(BANK_PRESETS2, 8) &&
                   memcmp(scene_get(BANK_PRESETS2, 0), preset_get(8), sizeof(int16_t) * DR_NPARAMS) == 0 &&
                   memcmp(scene_get(BANK_PRESETS2, 7), preset_get(15), sizeof(int16_t) * DR_NPARAMS) == 0 &&
-                  scene_get(BANK_PRESETS2, 7)[P_II_OUT] == 1);
+                  scene_get(BANK_PRESETS, PRESET_LOCKED)[P_II_OUT] == 1);
         check("... fixed, as the first: none saved over", scene_put(BANK_PRESETS2, 0) != 0 && scene_put(BANK_PRESETS, 0) != 0);
         check("D, E, F start empty", !scene_has(BANK_D, 0) && !scene_has(BANK_D + 1, 0) && !scene_has(BANK_D + 2, 7));
         proj.par[DR_GP(0, GP_PITCH)] = 4100;
@@ -1194,10 +1195,11 @@ int main(void)
         project_save();
         check("a bank past the eight: A", project_load() == 0 && proj.bank == 0);
     }
-    {   /* the Presets' names (0.4, Evan, 2026-11-30 / 12-01: Vespers, Piston, Telegraph and Tape renamed) */
-        static const char *const want[] = {"NIAGARA", "EMBERS", "ETHERSHIP", "DREAMHOUSE", "ABYSS", "SEANCE", "SONAR",
+    {   /* the Presets' names, by key (0.4, Evan, 2026-11-30 / 12-01: Vespers, Piston, Telegraph and Tape renamed;
+         * 0.5, ledger 209: Bare 1.1, Niagara 1.2, Embers 2.8) */
+        static const char *const want[] = {"BARE", "NIAGARA", "ETHERSHIP", "DREAMHOUSE", "ABYSS", "SEANCE", "SONAR",
                                            "SIBYL", "HOWL", "CISTERN", "CARAVAN", "ASHRAM", "ENIGMA", "THRUM", "FALLING",
-                                           "BARE"};
+                                           "EMBERS"};
         int bad = preset_name(16) != 0;
         for (int i = 0; i < 16; i++) {
             const char *a = preset_name(i), *b = want[i];

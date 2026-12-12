@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# A recipe's steps, checked (tools/make_manual.py --renders; nothing to see or hear: the expects are the point): from P16, headphones, Pitch lock off, Scene time 0.
+# A recipe's steps, checked (tools/make_manual.py --renders; nothing to see or hear: the expects are the point): from Bare (HOME + F3, 1.1), headphones, Pitch lock off, Scene time 0.
 notips
 phones 1
 set 74 0
 set 71 0
-press SEL
-tapkey w15
-release SEL
-tapkey w7
+press HOME
+tapkey w0
+release HOME
 tap PLAY
 wait 3000
 wait 1500

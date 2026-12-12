@@ -17,9 +17,9 @@ Every combination of keys, and every hold and tap, in one place.
 |---|---|
 | [[SEL]] + [[PLAY]] | Drone II alone fades out, or back in; stopped, starts drone II alone. Drone I: [[HOME]] + [[PLAY]] |
 | [[SEL]] + [[SAVE]] | Back to the sound before your last scene tap or blend; again, forward. Keep SEL down until you've let go of SAVE |
-| [[SEL]] + a gesture key | Picks the bank the scene keys play ([Scene banks](scenes.md#pick-a-bank)) |
-| [[SEL]] + P16's key (white key 8, bank P9–P16) | P16 Bare in half a second, whatever was playing ([Presets](presets.md#p9-p16)) |
-| Tap [[SEL]] while holding a scene key | The blend stays where it is ("1.5 40% KEPT") |
+| [[SEL]] held | The map: the bank's scenes, the gestures, the battery ([Scene banks](scenes.md#map)) |
+| [[SEL]] + a scene key | Picks the bank of that number, from the left ([Scene banks](scenes.md#pick-a-bank)) |
+| Tap [[SEL]] while holding a scene key | The blend stays where it is ("3.5 40% KEPT") |
 | Tap [[SEL]] while holding a gesture | It latches at the level it has reached |
 
 ### Knobs
@@ -69,6 +69,7 @@ Every combination of keys, and every hold and tap, in one place.
 | Tap [[ARP]] on the Swell page | The Swell on or off |
 | Tap [[REC]] three times | Record your moves, loop them, stop |
 | [[HOME]] + [[PLAY]] | Drone I alone fades out, or back in; stopped, starts drone I alone |
+| [[HOME]] + [[F3]] | Bare (1.1) in half a second, whatever was playing, from any bank ([Presets](presets.md#bank-1)) |
 
 ### Black keys
 

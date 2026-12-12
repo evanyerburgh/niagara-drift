@@ -7,7 +7,7 @@ notips
 phones 1
 set 74 0
 set 71 0
-tapkey w0
+tapkey w1
 tap PLAY
 wait 2500
 page 17

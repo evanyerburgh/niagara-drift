@@ -5,7 +5,7 @@ notips
 set 71 0
 # bank 1 (a new FM-1 starts on the Presets, which are fixed)
 press SEL
-tapkey w8
+tapkey w2
 release SEL
 tap PLAY
 wait 1000
@@ -46,8 +46,8 @@ expect par117 0
 expect par118 0
 set 117 3
 press SEL
-tapkey w14
-release SEL
 tapkey w0
+release SEL
+tapkey w1
 wait 2000
 expect par117 0
