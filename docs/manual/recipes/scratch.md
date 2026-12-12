@@ -3,7 +3,7 @@ title: Build a sound from scratch
 tab: From scratch
 intro: One drone with everything off, then a control at a time
 kicker: Tutorial
-description: "A Niagara Drift tutorial: start from one plain drone (P16 Bare) and build a sound up yourself, a control at a time."
+description: "A Niagara Drift tutorial: start from one plain drone (Bare, 1.1) and build a sound up yourself, a control at a time."
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
@@ -12,13 +12,12 @@ description: "A Niagara Drift tutorial: start from one plain drone (P16 Bare) an
 
 *No preset needed: start bare, add what you like*
 
-You don't have to start from a preset. **P16 Bare** is a plain analog synth: one saw through a filter at 70, everything else off. Build up from there, a control at a time, in any order.
+You don't have to start from a preset. **Bare** (1.1) is a plain analog synth: one saw through a filter at 70, everything else off. Build up from there, a control at a time, in any order.
 
 #### Start bare
 
-1. Hold [[SEL]] and tap [[G5]] for the bank.
-2. Hold [[SEL]] and tap white key 8 (**P16 Bare**): it's there in half a second, whatever was playing.
-3. If the drones are stopped, tap [[PLAY]].
+1. Hold [[HOME]] and tap [[F3]] (**Bare**): it's there in half a second, whatever was playing.
+2. If the drones are stopped, tap [[PLAY]].
 
 #### Add what you like
 
@@ -30,7 +29,7 @@ You don't have to start from a preset. **P16 Bare** is a plain analog synth: one
 
 #### Keep it
 
-1. Hold [[SEL]] and tap [[G4]] for bank 1, then hold [[SAVE]] and tap a white key: your sound is stored there.
+1. Hold [[SEL]] and tap [[A3]] for bank 3, then hold [[SAVE]] and tap a white key: your sound is stored there.
 
 > **Where next.** Take it further with a recipe: [A singing filter](sounds.md#sing),
 > [Ticks and clicks](sounds.md#ticks), [Freeze a chord, play over it](sounds.md#freeze),

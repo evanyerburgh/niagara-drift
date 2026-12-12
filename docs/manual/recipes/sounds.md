@@ -44,7 +44,7 @@ tone and becomes clicks, about 2.6 a second. Turn drone I down and the clicks pl
 Turn a filter's resonance up and it rings on the drone's notes; let the LFO move the resonance instead of the cutoff,
 and the ring swells and fades on its own.
 
-1. Start from **Falling** (P15): hold [[SEL]], tap [[G5]], then white key 7.
+1. Start from **Falling** (2.7): hold [[SEL]], tap [[G3]], then white key 7.
 2. Tap [[HOME]] twice for **Pitch**, and turn KNOB 2 and KNOB 4, the resonances, up: the filters ring. Their last dot is
    red: there they ring on their own.
 3. Tap [[HOME]] for **Drones**, and turn the cutoffs (KNOB 2 and KNOB 4) up: the ring brighter.
@@ -306,7 +306,7 @@ it, and every echo warbles; let the Swell dip the drones, and the bending echoes
 The **Self** delay stretches its time as its echoes get louder, so loud echoes sag and wobble; **Drive** after it
 distorts the drones and their echoes together: ghost notes and crackle.
 
-1. Start from **Caravan** (P11): hold [[SEL]], tap [[G5]], then white key 3.
+1. Start from **Caravan** (2.3): hold [[SEL]], tap [[G3]], then white key 3.
 2. Tap [[FX]] for **Space**, and turn Repeat (KNOB 1) up: the echoes pile up.
 3. Tap [[FX]] twice for **Details**. Hold [[SEL]] and turn KNOB 2 to **Self** (or **Grain**, whose own echoes shake
    its time).
@@ -332,7 +332,7 @@ distorts the drones and their echoes together: ghost notes and crackle.
 At its top, the reverb's Length is **Inf**: it never dies away, a freeze of what's in it. Move the drones and they
 play over the frozen chord.
 
-1. Start from **Cistern** (P10): hold [[SEL]], tap [[G5]], then white key 2.
+1. Start from **Cistern** (2.2): hold [[SEL]], tap [[G3]], then white key 2.
 2. Tap [[FX]] for **Space**. Turn KNOB 4, the reverb's Mix, up, then KNOB 3, Length, all the way: **Inf**, "freeze"
    in blue.
 3. Tap [[HOME]] twice for **Pitch**, and turn KNOB 1 and KNOB 3 to new notes: the drones play over the frozen chord.
@@ -358,7 +358,7 @@ The **Shimmer** reverb lifts what goes into it an octave, in two voices just apa
 echo rises into a bright halo while the drones stay dry. It shines on voices in the middle and up; on a low drone the
 octave stays low.
 
-1. Start from **Falling** (P15): hold [[SEL]], tap [[G5]], then white key 7.
+1. Start from **Falling** (2.7): hold [[SEL]], tap [[G3]], then white key 7.
 2. If your drones are low, tap [[HOME]] twice for **Pitch** and turn both up an octave (KNOB 1 and KNOB 3): the halo
    sparkles above them.
 3. Tap [[FX]] for **Space**, and turn Repeat (KNOB 1) and Mix (KNOB 2) up: more echoes.
@@ -374,5 +374,5 @@ octave stays low.
 
 **Listen** (`shimmer`)
 
-- 0:00 P15 Falling with both drones an octave up (G4 and E5), its echoes up
+- 0:00 Falling (2.7) with both drones an octave up (G4 and E5), its echoes up
 - 0:01 The reverb to Shimmer, Into Echoes: over 8 seconds the echoes rise an octave into a halo

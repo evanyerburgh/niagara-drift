@@ -38,12 +38,12 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 
 ## Screen header
 
-<img class="shot" src="../media/r-header-0.png" width="240" alt="The screen's header: DRONES 1/2 and WASH 61% at the left, P6 at the right">
+<img class="shot" src="../media/r-header-0.png" width="240" alt="The screen's header: DRONES and WASH 61% at the left, 1.6 at the right">
 
 | Side | What it shows |
 |---|---|
-| **Left** | The page's name, then what's running: REC or LOOP, a gesture while it's held or moving, I OUT or II OUT |
-| **Right** | The sound: its bank and key ("3.5", "P6 SEANCE"), "changed" once you've moved it ("P6 changed": where it began, kept when the FM-1 is switched off) |
+| **Left** | The page's name, then what's running: REC or LOOP, a gesture while it's held or moving, I OUT or II OUT, and in red "batt low" or "batt empty" when the battery runs down ([the map](scenes.md#map) shows its bars) |
+| **Right** | The sound: its bank and key ("3.5", "1.6 SEANCE"), "changed" once you've moved it ("1.6 changed": where it began, kept when the FM-1 is switched off) |
 
 ## Good to know
 
@@ -52,7 +52,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 - **Hold a page button to peek:** turn a knob, let go, and you're back ("let go: DRONES").
 - **The drone pages:** Drones, Pitch, Noise, Noise setup, Osc, Sub · Drive, Partner, LFO sends: each shows drone I and drone II in
   their own colors.
-- **On the way to a scene** the header says where, in gold ("→ P3 ETHERSHIP"), a gold line filling under it.
+- **On the way to a scene** the header says where, in gold ("→ 1.3 ETHERSHIP"), a gold line filling under it.
 - **A full header** makes room in steps: a gesture's name goes a size smaller before its % goes ("STUTTER 40%" beside
   PITCH MOVES).
 - **On Swell** the header says whether the Swell is on beside its name ("SWELL on"); the right side is the sound's, as

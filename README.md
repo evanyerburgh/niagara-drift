@@ -34,14 +34,15 @@ This manual describes the newest version; its pages are in [docs/manual](docs/ma
 
 ## What it does
 
-- **16 presets** to start from, each a different side of the instrument and each moving over a minute: Niagara,
-  Embers, Ethership, Dreamhouse, Abyss, Seance, Sonar and Sibyl on keys 1–8 of the presets bank; Howl, Cistern,
-  Caravan, Ashram, Enigma, Thrum, Falling and Bare on keys 1–8 of the second.
+- **16 presets** to start from, each a different side of the instrument and each moving over a minute:
+  Bare, Niagara, Ethership, Dreamhouse, Abyss, Seance, Sonar and Sibyl in bank 1; Howl, Cistern, Caravan, Ashram,
+  Enigma, Thrum, Falling and Embers in bank 2.
 - **Eight gestures**, each several settings moving together on top of your sound: **Weight**, **Shift**, **Clean** and
   **Wash** on the top keys, in while you hold and out as slowly as you held; **Tick**, **Chord**, **Snarl** and
   **Stutter** on keys 9–12, as deep as you press. Tap any of them in to stay, or hold one and turn SELECT to latch it
   at any amount.
-- **Scenes**: 8 on the white keys in each of six banks (48 of yours), plus the presets' two, recalled slowly over the
+- **Scenes**: 8 on the white keys in each of six banks (48 of yours, banks 3–8), plus the presets' two (1 and 2),
+  picked with SEL and a scene key, with a map of the bank on the screen while SEL is held; recalled slowly over the
   Scene time, or **crossfaded into by pressing the key harder**; a **motion loop** that records your knob moves, gestures and scenes.
 - **Strings**: eight strings ringing in sympathy with the drones, tuned to a chord on drone I (Mutable Instruments
   Rings' sympathetic strings, on the FM-1's second core), on FX's third page.

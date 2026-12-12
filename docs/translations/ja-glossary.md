@@ -67,6 +67,8 @@ checked by a native speaker: corrections welcome.
 | preset | プリセット | |
 | scene | シーン | |
 | bank | バンク | |
+| the map (SEL held: the bank's scenes and the gestures) | マップ | 0.5 |
+| battery | バッテリー | its bars: 目盛り |
 | gesture | ジェスチャー | each gesture's name stays English (Weight, Wash) |
 | hold / tap / press harder | 長押し / タップ / 強く押す | |
 | knob | ノブ | Korg: ノブ; Roland: つまみ. ノブ matches "KNOB" on the panel |

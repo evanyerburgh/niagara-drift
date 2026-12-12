@@ -40,8 +40,8 @@ Press all the way and hold a moment: the scene stays when you let go.
 
 ## Scene banks
 
-Eight banks of eight scenes: banks 1 to 6 are yours, and two hold the presets. The screen names your scenes by bank
-and key, 3.5 for bank 3, key 5, and the presets by number, P5.
+Eight banks of eight scenes: banks 1 and 2 hold the presets, and banks 3 to 8 are yours. The screen names a sound by
+bank and key: 3.5 for bank 3, key 5, and 1.2 for Niagara.
 
 ### Save a scene
 
@@ -52,20 +52,33 @@ Hold [[SAVE]], tap a key.
 
 ### Pick a bank
 
-<img src="../../img/keys-banks.png" width="720" alt="The eight gesture keys picked out, each with the bank it picks while SEL is held: banks 1 to 6, then presets P1 to 8 and P9 to 16">
+<img src="../../img/keys-banks.png" width="720" alt="The eight scene keys picked out, each with the bank it picks while SEL is held: the presets 1 and 2, then banks 3 to 8">
 
-Hold [[SEL]] and tap a gesture key. The bank's scenes are then on white keys 1–8.
+Hold [[SEL]] and tap a scene key: the bank of that number, counted from the left. Its scenes are then on white keys
+1–8.
 
 | Key | Bank |
 |---|---|
-| [[G4]] | 1 |
-| [[A4]] | 2 |
-| [[B4]] | 3 |
-| [[C5]] | 4 |
-| [[D5]] | 5 |
-| [[E5]] | 6 |
-| [[F5]] | Presets P1–P8 |
-| [[G5]] | Presets P9–P16 |
+| [[F3]] | 1, presets |
+| [[G3]] | 2, presets |
+| [[A3]] | 3 |
+| [[B3]] | 4 |
+| [[C4]] | 5 |
+| [[D4]] | 6 |
+| [[E4]] | 7 |
+| [[F4]] | 8 |
+
+### The map {#map}
+
+Hold [[SEL]] a moment and the screen shows the bank you're on, its scenes beside the gestures:
+
+- **Bank and scenes**, one row for each scene key: the bank's number in a white box on its key, each saved scene's
+  name, the one playing in a gold bar. Tap another scene key while SEL is held and the map shows that bank.
+- **Gestures**, one row for each gesture key, top to bottom from [[G4]] to [[G5]].
+- **The battery** at the top right: three bars, red at one or none; gray while a computer or phone is connected over USB (its power then).
+
+The map waits a quarter of a second, so a quick SEL move doesn't show it, and a second and a half on a page where SEL
+also changes a knob's job.
 
 ## Good to know
 
@@ -83,9 +96,15 @@ Hold [[SEL]] and tap a gesture key. The bank's scenes are then on white keys 1�
 - **The keys' lights:** lit keys hold a scene; the one you're on blinks slowly until you change something.
 - **Keys 9–16** are the [gestures](gestures.md).
 
+### From 0.4
+
+- **Your banks are numbered 3 to 8** since 0.5: 0.4's bank 1 is bank 3, its 6 is 8, and SEL picks them with the scene
+  keys instead of the gesture keys. Your scenes are where they were, and 0.4 still reads them.
+- **The presets moved:** Bare is 1.1 (P16 before), Niagara 1.2 (P1), Embers 2.8 (P2); the rest kept their keys.
+
 ### From 0.2
 
-- Scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then banks 4 and 5 if needed (the screen says how many); none is written over. 0.2's presets that 0.3
-  doesn't keep (Eerie, Glass, Tanpura, Whistle, Cathedral, Metal) are in bank 6, keys 1–6 (6.1 to 6.6); Heaven is now Sibyl, Clean
+- Scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then banks 6 and 7 if needed (the screen says how many); none is written over. 0.2's presets that 0.3
+  doesn't keep (Eerie, Glass, Tanpura, Whistle, Cathedral, Metal) are in bank 8, keys 1–6 (8.1 to 8.6); Heaven is now Sibyl, Clean
   is Bare. Feedback moved to KNOB 1 on Life, Cross-mod to KNOB 4 on Mods, Tune to KNOB 2 on Setup 2; HOME opens
   Drones, FX opens Space.
