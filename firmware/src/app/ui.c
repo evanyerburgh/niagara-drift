@@ -1606,6 +1606,8 @@ enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL
 #define SM_DONE_MS 1500u               /* a save, copy or delete shown in the map before it goes (the subtitle rule) */
 #define SM_COPY_KEY 8                  /* the black keys in the map: C#5 copy, D#5 delete (LK_BKEY's order) */
 #define SM_DEL_KEY 9
+#define SM_CANCEL_KEY 10               /* F#5: cancel, nothing saved (Evan, 2026-12-12: SAVE as cancel was "the wrong
+                                        * button"; a key beside copy and delete, so you stay on your page) */
 static void sm_open(int held)
 {
     ui.sm = SM_SAVE;
@@ -1750,8 +1752,12 @@ static void sm_sel(void)                       /* SEL tapped in the map: yes to 
 static void sm_black(int i)                    /* a black key in the map: copy, delete (the tapped map only) */
 {
     ui.sm_t = plat_ms();
-    if (ui.sm_held)
+    if (ui.sm_held)                            /* (the held map: letting go is its cancel) */
         return;
+    if (i == SM_CANCEL_KEY && ui.sm != SM_DONE) {
+        sm_close();
+        return;
+    }
     ui.sm_note = 0;
     if (i == SM_COPY_KEY) {
         ui.sm = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK ? SM_SAVE : SM_COPY;
@@ -3489,6 +3495,8 @@ static void leds(void)
             k[BLACK_K[SM_COPY_KEY]] = !copy || blink(1000u) ? 255 : 0;
             k[BLACK_K[SM_DEL_KEY]] = BANK_IS_PRESETS(proj.bank) ? 0 : !del || blink(1000u) ? 255 : 0;
         }
+        if (ui.sm != SM_DONE && !ui.sm_held)
+            k[BLACK_K[SM_CANCEL_KEY]] = 255;
         for (i = 0; i < NPLAY; i++)
             k[WHITE_K[i]] = scene_has(proj.bank, (int)i) ? 255 : 0;
         if (sm_ask() && ui.sm_k >= 0) {
@@ -4243,13 +4251,13 @@ static void sp_smap(int open)
     const char *p = sm_prompt(t, &red);
     sp_start();
     if (open)
-        sp_cat(ui.sm_held ? "Save map, while held. " : "Save map. [C#5] copy, [D#5] delete. ");
+        sp_cat(ui.sm_held ? "Save map, while held. " : "Save map. [C#5] copy, [D#5] delete, [F#5] cancel. ");
     if (ui.sm == SM_DONE || sm_ask()) {        /* the result or the ask, its scene as said elsewhere ("bank 3 key 1") */
         static const char *const W[3] = {"Saved to ", "Copied to ", "Deleted "};
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 3u] : ui.sm == SM_DEL_ASK ? "Delete " : "Replace ");
         sp_scene(proj.bank, ui.sm_k);
         if (sm_ask())
-            sp_cat("? [SEL] yes, or tap another key, [SAVE] cancel");
+            sp_cat("? [SEL] yes, or tap another key, [F#5] cancel");
     } else if (*p) {
         for (n = 0; p[n] && n < 23; n++)       /* (a note's lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];

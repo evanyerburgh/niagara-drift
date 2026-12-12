@@ -76,13 +76,26 @@ tap SAVE
 wait 300
 expect savemap 0
 expect store_writes 4
-# an ask, then SAVE: cancelled, nothing
+# an ask, then F#5: cancelled, nothing; F#5 from the first screen and from copy too
 tap SAVE
 wait 300
 tapkey w3
 wait 300
 expect savemap 2
+tapkey b10
+wait 300
+expect savemap 0
 tap SAVE
+wait 300
+tapkey b10
+wait 300
+expect savemap 0
+tap SAVE
+wait 300
+tapkey b8
+wait 300
+expect savemap 3
+tapkey b10
 wait 300
 expect savemap 0
 expect store_writes 4
