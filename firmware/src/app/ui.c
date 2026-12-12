@@ -255,6 +255,8 @@ static struct {
     const char *sm_note;               /* ... a word in its prompt's place (PRESETS ARE FIXED), until sm_note_t */
     uint32_t sm_note_t;
     uint8_t sm_res;                    /* ... SM_DONE's result: 0 stored, 1 copied, 2 deleted */
+    uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
+    uint8_t sm_fail;                   /* ... the write failed: NOT SAVED in its place */
     uint8_t sm_auto;                   /* ... opened on your bank from a Preset's (sm_b0, sm_at0 back if nothing's done) */
     uint8_t sm_b0;
     int8_t sm_at0;
@@ -1553,7 +1555,9 @@ static void save_now(int n)
         ui.dirty = 0;
     if (n == SAVE_AUTO) {                              /* the autosave: no banner */
     } else if (n == SAVE_QUIET) {
-        if (!ok)
+        if (!ok && ui.sm_wr)
+            ui.sm_fail = 1;                    /* (the save map says it, in its result's place) */
+        else if (!ok)
             say("NOT SAVED", "FLASH ERROR");
     } else if (n < 0) {
         say(ok ? "SAVED" : "NOT SAVED", ok ? 0 : "FLASH ERROR");
@@ -1637,6 +1641,8 @@ static void sm_done(int n, int res)            /* the result shown on the map, S
     ui.sm = SM_DONE;
     ui.sm_k = (int8_t)n;
     ui.sm_res = (uint8_t)res;
+    ui.sm_wr = 1;
+    ui.sm_fail = 0;
     ui.sm_note = 0;
     ui.sm_t = plat_ms();
 }
@@ -1673,9 +1679,11 @@ static void sm_key(int n)                      /* a scene key in the map */
     ui.sm_note = 0;                            /* (a note lasts until the next pick) */
     switch (ui.sm) {
     case SM_SAVE: case SM_ASK:
-        if (fixed) {
+        if (ui.sm == SM_ASK && ui.sm_k == n) {
+            sm_back();                         /* the asked key again: no (Evan, 2026-12-12: "there's no no") */
+        } else if (fixed) {
             sm_say("PRESETS\nCAN'T\nCHANGE");
-        } else if (has && !(ui.sm == SM_ASK && ui.sm_k == n)) {
+        } else if (has) {
             ui.sm = SM_ASK;
             ui.sm_k = (int8_t)n;
         } else if (!has) {
@@ -1692,10 +1700,13 @@ static void sm_key(int n)                      /* a scene key in the map */
         }
         break;
     case SM_COPY_TO: case SM_COPY_ASK:
-        if (fixed)
+        if (ui.sm == SM_COPY_ASK && ui.sm_k == n)
+            sm_back();                         /* the asked key again: no */
+        else if (proj.bank == ui.sm_sb && n == ui.sm_sk) {
+            ui.sm = SM_COPY;                   /* the scene picked, again: put down, pick another */
+            ui.sm_k = -1;
+        } else if (fixed)
             sm_say("PRESETS\nCAN'T\nCHANGE");
-        else if (proj.bank == ui.sm_sb && n == ui.sm_sk)
-            sm_say("SAME KEY:\nPICK\nANOTHER");
         else if (has) {
             ui.sm = SM_COPY_ASK;
             ui.sm_k = (int8_t)n;
@@ -1703,7 +1714,9 @@ static void sm_key(int n)                      /* a scene key in the map */
             sm_copied(n);
         break;
     case SM_DEL: case SM_DEL_ASK:
-        if (fixed) {
+        if (ui.sm == SM_DEL_ASK && ui.sm_k == n) {
+            sm_back();                         /* the asked key again: no */
+        } else if (fixed) {
             sm_say("PRESETS\nCAN'T\nCHANGE");
         } else if (!has) {
             sm_say("THAT KEY\nIS EMPTY");
@@ -1758,6 +1771,12 @@ static const char *sm_prompt(char *t, int *red)   /* red: the delete's ask */
     *red = 0;
     if (ui.sm_note && plat_ms() - ui.sm_note_t < SM_NOTE_MS)
         return ui.sm_note;
+    if (ui.sm == SM_DONE && ui.sm_wr)
+        return "";                             /* (the write: a moment) */
+    if (ui.sm == SM_DONE && ui.sm_fail) {
+        *red = 1;
+        return "NOT SAVED\nFLASH\nERROR";
+    }
     if (ui.sm == SM_DONE)
         p = R[ui.sm_res % 3u];
     else if (sm_ask())
@@ -1781,13 +1800,13 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
     const int fixed = BANK_IS_PRESETS(proj.bank);
     int i;
     switch (ui.sm) {
-    case SM_SAVE: return fixed ? "can't save\non Presets" : "which key?";
-    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "which key?";
-    case SM_COPY: return "which scene?";
+    case SM_SAVE: return fixed ? "can't save\non Presets" : "to which\nkey?";
+    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "to which\nkey?";
+    case SM_COPY: return "which one\nto copy?";
     case SM_DEL:
         for (i = 0; i < NPLAY && !scene_has(proj.bank, i); i++)
             ;
-        return i < NPLAY ? "which scene?" : "nothing to\ndelete";
+        return i < NPLAY ? "which one\nto delete?" : "nothing to\ndelete";
     default: (void)t; return "";
     }
 }
@@ -1801,6 +1820,12 @@ static int sm_keys(uint32_t ch, uint32_t keys)
     if (!ui.sm)
         return 0;
     if (ui.sm == SM_DONE) {                    /* the result shown: a while, or until the next key */
+        if (ui.sm_wr) {                        /* (only once the write is done: never a save that didn't happen) */
+            if (ui.save_q != -2)
+                return 1;
+            ui.sm_wr = 0;
+            ui.sm_t = plat_ms();
+        }
         if (plat_ms() - ui.sm_t < SM_DONE_MS && !(ch & keys))
             return 1;
         if (ui.sm_res != 2 || ui.sm_held) {
@@ -4224,7 +4249,7 @@ static void sp_smap(int open)
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 3u] : ui.sm == SM_DEL_ASK ? "Delete " : "Replace ");
         sp_scene(proj.bank, ui.sm_k);
         if (sm_ask())
-            sp_cat("? [SEL] yes");
+            sp_cat("? [SEL] yes, tap it again for no");
     } else if (*p) {
         for (n = 0; p[n] && n < 23; n++)       /* (a note's lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];
@@ -4233,10 +4258,14 @@ static void sp_smap(int open)
     } else if (ui.sm == SM_COPY_TO) {
         sp_cat("Copy from ");
         sp_scene(ui.sm_sb, ui.sm_sk);
-        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, other bank: [SEL] + key" : ", which key?");
+        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, other bank: [SEL] + key" : ", to which key?");
     } else {
         sp_cat(ui.sm == SM_COPY ? "Copy, " : ui.sm == SM_DEL ? "Delete, " : "Save, ");
-        sp_cat(sm_hint(t));
+        p = sm_hint(t);
+        for (n = 0; p[n] && n < 23; n++)       /* (its two lines read as one) */
+            t[n] = p[n] == '\n' ? ' ' : p[n];
+        t[n] = 0;
+        sp_cat(t);
     }
     sp_cat(". Bank ");
     t[0] = BANK_L[proj.bank], t[1] = 0;

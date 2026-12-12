@@ -5,7 +5,8 @@
 # the sound there at once, a filled one asks "REPLACE 3.1? [SEL]"; SEL + a scene key changes the bank inside it;
 # [C#5] copies a scene exactly (any bank, the Presets too) to a key, [D#5] deletes one, each over a filled key asking
 # SEL first; SAVE again, a knob, a page or 8 s without a touch: nothing saved. SAVE held + a key stays the shortcut
-# (the same ask), let go with no key: nothing. The Presets are fixed
+# (the same ask), let go with no key: nothing. The Presets are fixed. The asked key tapped again: no; a copy's
+# scene tapped again: put down
 notips
 set 71 0
 tap PLAY
@@ -42,6 +43,13 @@ wait 300
 expect savemap 2
 shot 02-replace-ask.png
 expect store_writes 2
+# the asked key again: no, back to picking; asked again
+tapkey w0
+wait 300
+expect savemap 1
+tapkey w0
+wait 300
+expect savemap 2
 tap SEL
 wait 300
 expect savemap 8
@@ -108,6 +116,13 @@ tapkey w1
 wait 300
 expect savemap 4
 shot 04-copy-to.png
+# the scene picked, again: put down; picked again
+tapkey w1
+wait 300
+expect savemap 3
+tapkey w1
+wait 300
+expect savemap 4
 press SEL
 tapkey w2
 release SEL
@@ -151,6 +166,12 @@ tapkey b9
 wait 300
 expect savemap 6
 tapkey w1
+wait 300
+expect savemap 6
+tapkey w5
+wait 300
+expect savemap 7
+tapkey w5
 wait 300
 expect savemap 6
 tapkey w5
