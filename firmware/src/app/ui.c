@@ -1685,7 +1685,7 @@ static void sm_key(int n)                      /* a scene key in the map */
         if (ui.sm == SM_ASK && ui.sm_k == n) {
             sm_back();                         /* the asked key again: no (Evan, 2026-12-12: "there's no no") */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T\nCHANGE");
+            sm_say("PRESETS\nCAN'T BE\nSAVED OVER");
         } else if (has) {
             ui.sm = SM_ASK;
             ui.sm_k = (int8_t)n;
