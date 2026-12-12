@@ -254,6 +254,7 @@ static struct {
     uint32_t sm_t;                     /* ... the last touch in it (a wait closes it) */
     const char *sm_note;               /* ... a warning under what to do (PRESETS CAN'T ...), until sm_note_t */
     int8_t sm_nk;                      /* ... the key it's about (outlined gray) */
+    uint8_t sm_acted;                  /* ... a save, copy or delete done since it opened (else its close: NOT SAVED) */
     uint32_t sm_note_t;
     uint8_t sm_res;                    /* ... SM_DONE's result: 0 stored, 1 copied, 2 deleted */
     uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
@@ -1602,7 +1603,7 @@ static void save_run(void)                             /* each look at the input
  * shortcut: the same map while held, the same ask; let go with no key, nothing. A knob turned or a page asked for
  * closes it (the hand went back to playing) */
 enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL_ASK, SM_DONE };
-#define SM_IDLE_MS 8000u
+#define SM_IDLE_MS 4000u               /* (Evan, 2026-12-12: 8 s "stays up too long") */
 #define SM_NOTE_MS 1500u
 #define SM_DONE_MS 1500u               /* a save, copy or delete shown in the map before it goes (the subtitle rule) */
 #define SM_COPY_KEY 8                  /* the black keys in the map: C#5 copy, D#5 delete (LK_BKEY's order) */
@@ -1618,6 +1619,7 @@ static void sm_open(int held)
     ui.sm_note = 0;
     ui.sm_t = plat_ms();
     ui.sm_auto = 0;
+    ui.sm_acted = 0;
     if (BANK_IS_PRESETS(proj.bank)) {          /* a Preset can't be saved over: your bank at once (one step fewer) */
         ui.sm_auto = 1;
         ui.sm_b0 = proj.bank;
@@ -1628,6 +1630,10 @@ static void sm_open(int held)
 }
 static void sm_close(void)
 {
+    if (!ui.sm)
+        return;
+    if (!ui.sm_acted)                          /* closed with nothing done: say so (the reviews, 2026-12-12) */
+        say("NOT SAVED", 0);
     if (ui.sm_auto) {                          /* nothing done: back on the Presets' bank */
         proj.bank = ui.sm_b0;
         ui.scene_at = ui.sm_at0;
@@ -1643,6 +1649,7 @@ static void sm_done(int n, int res)            /* the result shown on the map, S
         mark_dirty();                          /* (the bank stays: the sound is in it now) */
     }
     ui.sm = SM_DONE;
+    ui.sm_acted = 1;
     ui.sm_k = (int8_t)n;
     ui.sm_res = (uint8_t)res;
     ui.sm_wr = 1;
@@ -1685,9 +1692,9 @@ static void sm_key(int n)                      /* a scene key in the map */
     switch (ui.sm) {
     case SM_SAVE: case SM_ASK:
         if (ui.sm == SM_ASK && ui.sm_k == n) {
-            sm_back();                         /* the asked key again: no (Evan, 2026-12-12: "there's no no") */
+            ;                                  /* the asked scene again: nothing (a second tap isn't a yes or a no) */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T BE\nSAVED OVER", n);
+            sm_say("Presets can't\nbe saved over", n);
         } else if (has) {
             ui.sm = SM_ASK;
             ui.sm_k = (int8_t)n;
@@ -1697,7 +1704,7 @@ static void sm_key(int n)                      /* a scene key in the map */
         break;
     case SM_COPY:
         if (!has) {
-            sm_say("THAT SCENE\nIS EMPTY", n);
+            sm_say("That scene\nis empty", n);
         } else {
             ui.sm_sb = proj.bank;
             ui.sm_sk = (int8_t)n;
@@ -1706,12 +1713,12 @@ static void sm_key(int n)                      /* a scene key in the map */
         break;
     case SM_COPY_TO: case SM_COPY_ASK:
         if (ui.sm == SM_COPY_ASK && ui.sm_k == n)
-            sm_back();                         /* the asked key again: no */
+            ;                                  /* the asked scene again: nothing */
         else if (proj.bank == ui.sm_sb && n == ui.sm_sk) {
             ui.sm = SM_COPY;                   /* the scene picked, again: put down, pick another */
             ui.sm_k = -1;
         } else if (fixed)
-            sm_say("PRESETS\nCAN'T BE\nCOPIED OVER", n);
+            sm_say("Presets can't\nbe copied over", n);
         else if (has) {
             ui.sm = SM_COPY_ASK;
             ui.sm_k = (int8_t)n;
@@ -1720,11 +1727,11 @@ static void sm_key(int n)                      /* a scene key in the map */
         break;
     case SM_DEL: case SM_DEL_ASK:
         if (ui.sm == SM_DEL_ASK && ui.sm_k == n) {
-            sm_back();                         /* the asked key again: no */
+            ;                                  /* the asked scene again: nothing */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T BE\nDELETED", n);      /* (Evan, 2026-12-12: delete's own words) */
+            sm_say("Presets can't\nbe deleted", n);      /* (Evan, 2026-12-12: delete's own words) */
         } else if (!has) {
-            sm_say("THAT SCENE\nIS EMPTY", n);
+            sm_say("That scene\nis empty", n);
         } else {
             ui.sm = SM_DEL_ASK;
             ui.sm_k = (int8_t)n;
@@ -1843,7 +1850,7 @@ static int sm_keys(uint32_t ch, uint32_t keys)
             sm_close();
             return 0;                          /* (a key tapped then plays as it would) */
         }
-        ui.sm = SM_SAVE;                       /* a delete: the map stays */
+        ui.sm = SM_DEL;                        /* a delete: the map stays, still deleting (Evan, 2026-12-12) */
         ui.sm_k = -1;
         ui.sm_t = plat_ms();
     }
@@ -4265,7 +4272,7 @@ static void sp_smap(int open)
         scene_name(t, proj.bank, ui.sm_k);
         sp_cat(t);
         if (sm_ask())
-            sp_cat("? [SEL] yes, [F#5] cancel");
+            sp_cat(ui.sm == SM_DEL_ASK ? "? [SEL] delete, [F#5] cancel" : "? [SEL] replace, [F#5] cancel");
     } else if (note) {                         /* a warning (its lines read as one) */
         for (n = 0; p[n] && n < 23; n++)
             t[n] = p[n] == '\n' ? ' ' : p[n];

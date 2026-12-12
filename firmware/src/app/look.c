@@ -4001,7 +4001,8 @@ static void lk_sm_draw(int32_t oy)
         cv_text(4, y, &FONT_B, ln, red ? LK_RED : LK_GOLD);
         y += 24;
         if (sm_ask()) {                        /* its two answers; cancel goes back to choosing a key */
-            const int32_t x = lk_ktext(4, y, &LK_F_SMALL, "[SEL] yes", LK_WHITE) + 16;
+            const int32_t x = lk_ktext(4, y, &LK_F_SMALL, ui.sm == SM_DEL_ASK ? "[SEL] delete" : "[SEL] replace",
+                                       LK_WHITE) + 16;   /* (the button names its action: the reviews) */
             lk_ktext(x, y, &LK_F_SMALL, "[F#5] cancel", LK_WHITE);
         }
     } else {
@@ -4029,7 +4030,8 @@ static void lk_sm_draw(int32_t oy)
         if (note) {
             lk_sm_join(ln, p);
             cv_text(4, y, &LK_F_SMALL, ln, LK_GOLD);
-        }
+        } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
+            lk_ktext(4, y, &LK_F_SMALL, copy ? "[C#5] back" : "[D#5] back", LK_LABEL);
         (void)x;
     }
     if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */

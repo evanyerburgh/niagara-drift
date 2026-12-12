@@ -4,9 +4,9 @@
 # it stays); from a Preset it opens on your last bank, back if nothing's done; a free key saves
 # the sound there at once, a filled one asks "REPLACE 3.1? [SEL]"; SEL + a scene key changes the bank inside it;
 # [C#5] copies a scene exactly (any bank, the Presets too) to a key, [D#5] deletes one, each over a filled key asking
-# SEL first; SAVE again, a knob, a page or 8 s without a touch: nothing saved. SAVE held + a key stays the shortcut
-# (the same ask), let go with no key: nothing. The Presets are fixed. The asked key tapped again: no; a copy's
-# scene tapped again: put down
+# SEL first; SAVE again, a knob, a page or 4 s without a touch: nothing saved. SAVE held + a key stays the shortcut
+# (the same ask), let go with no key: nothing. The Presets are fixed. The asked scene tapped again: nothing; a copy's
+# scene tapped again: put down; after a delete, still deleting
 notips
 set 71 0
 tap PLAY
@@ -43,8 +43,11 @@ wait 300
 expect savemap 2
 shot 02-replace-ask.png
 expect store_writes 2
-# the asked key again: no, back to picking; asked again
+# the asked scene again: nothing (still asking); F#5: back to picking; asked again
 tapkey w0
+wait 300
+expect savemap 2
+tapkey b10
 wait 300
 expect savemap 1
 tapkey w0
@@ -106,9 +109,9 @@ release SEL
 wait 300
 expect savemap 0
 expect store_writes 4
-# the wait: 8 s untouched closes it
+# the wait: 4 s untouched closes it
 tap SAVE
-wait 7500
+wait 3500
 expect savemap 1
 wait 1000
 expect savemap 0
@@ -198,9 +201,6 @@ wait 300
 expect savemap 7
 tapkey w5
 wait 300
-expect savemap 6
-tapkey w5
-wait 300
 expect savemap 7
 shot 09-delete-ask.png
 tap SEL
@@ -211,11 +211,9 @@ expect scene_at -1
 expect store_writes 6
 shot 10-deleted.png
 wait 1500
-expect savemap 1
-# delete, then the Presets' bank: still delete; a Preset tapped says it can't be deleted; D#5 there leaves delete
-tapkey b9
-wait 300
 expect savemap 6
+# still deleting after a delete; then the Presets' bank: still delete; a Preset tapped says it can't be deleted;
+# D#5 there leaves delete
 press SEL
 tapkey w0
 release SEL
