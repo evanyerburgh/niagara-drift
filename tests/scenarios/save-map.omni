@@ -143,6 +143,11 @@ expect savemap 3
 tapkey w1
 wait 300
 expect savemap 4
+# a Preset tapped as the place to copy to: the warning then, the copy still waiting for a scene
+tapkey w4
+wait 300
+expect savemap 4
+shot 04b-copy-onto-preset.png
 press SEL
 tapkey w2
 release SEL
