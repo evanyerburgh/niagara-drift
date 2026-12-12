@@ -4066,20 +4066,22 @@ static void lk_sm_draw(int32_t oy)
             if (!fixed)
                 lk_sm_act(rx - 4, top + 7 * pitch + 2 + b18, "D#5", "delete", 0);
         }
-        if (sm_ask()) {                        /* the no: the asked key again (or another key) */
-            cv_text(rx + 2, top + 4 * pitch + 4, &LK_F_SMALL, "tap it again", LK_LABEL);
-            cv_text(rx + 2, top + 4 * pitch + 26, &LK_F_SMALL, "for no", LK_LABEL);
-        }
-        if (ui.sm != SM_SAVE && !done && !ui.sm_held) /* the way out, past SAVE's first screen */
-        {                                      /* (as the bank's: what, then the key) */
-            cv_text(rx + 2, top + 6 * pitch + 4, &LK_F_SMALL, "cancel:", LK_LABEL);
-            lk_ktext(rx + 2, top + 6 * pitch + 26, &LK_F_SMALL, "[SAVE]", LK_LABEL);
+        /* every small line the same way: the key, then what it does (Evan, 2026-12-12) */
+        if (sm_ask()) {                        /* the ask's yes and no, under it */
+            lk_ktext(rx + 2, top + 2 * pitch + 2, &LK_F_SMALL, "[SEL] yes", LK_WHITE);
+            lk_ktext(rx + 2, top + 2 * pitch + 26, &LK_F_SMALL, "[SAVE] no", LK_WHITE);
+        } else if (ui.sm != SM_SAVE && !done && !ui.sm_held) { /* the way out, past SAVE's first screen */
+            cv_track = -1;                     /* (a pixel a letter: it fits the column) */
+            lk_ktext(rx + 2, top + 7 * pitch + 2, &LK_F_SMALL, "[SAVE] cancel", LK_LABEL);
+            cv_track = 0;
         }
         if (pick) {
             const uint16_t c = fixed && to ? LK_WHITE : LK_LABEL;
             const int32_t y = top + 4 * pitch + 4;    /* (above copy and delete: Evan, 2026-12-12) */
-            cv_text(rx + 2, y, &LK_F_SMALL, "other bank:", c);
-            lk_ktext(rx + 2, y + 22, &LK_F_SMALL, "[SEL] + key", c);
+            lk_ktext(rx + 2, y, &LK_F_SMALL, "[SEL] + key", c);
+            cv_track = -1;
+            cv_text(rx + 2, y + 22, &LK_F_SMALL, "switch banks", c);
+            cv_track = 0;
         }
     }
 }

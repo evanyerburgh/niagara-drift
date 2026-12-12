@@ -76,12 +76,15 @@ tap SAVE
 wait 300
 expect savemap 0
 expect store_writes 4
-# an ask, then SAVE: nothing
+# an ask, then SAVE: no, back to picking; SAVE again: closed, nothing
 tap SAVE
 wait 300
 tapkey w3
 wait 300
 expect savemap 2
+tap SAVE
+wait 300
+expect savemap 1
 tap SAVE
 wait 300
 expect savemap 0

@@ -1790,7 +1790,7 @@ static const char *sm_prompt(char *t, int *red)   /* red: the delete's ask */
     while (t[i])
         i++;
     if (sm_ask())
-        for (p = "?\n[SEL] yes"; *p; )
+        for (p = "?"; *p; )
             t[i++] = *p++;
     t[i] = 0;
     return t;
@@ -1800,13 +1800,13 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
     const int fixed = BANK_IS_PRESETS(proj.bank);
     int i;
     switch (ui.sm) {
-    case SM_SAVE: return fixed ? "can't save\non Presets" : "to which\nkey?";
-    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "to which\nkey?";
-    case SM_COPY: return "which one\nto copy?";
+    case SM_SAVE: return fixed ? "can't save\non Presets" : "tap a key\nto save to";
+    case SM_COPY_TO: return fixed ? "can't copy\non Presets" : "tap a key\nto copy to";
+    case SM_COPY: return "tap a scene\nto copy";
     case SM_DEL:
         for (i = 0; i < NPLAY && !scene_has(proj.bank, i); i++)
             ;
-        return i < NPLAY ? "which one\nto delete?" : "nothing to\ndelete";
+        return i < NPLAY ? "tap a scene\nto delete" : "nothing to\ndelete";
     default: (void)t; return "";
     }
 }
@@ -2345,6 +2345,9 @@ static void button(int b)                              /* the other buttons, on 
             ui.btn_used |= 1u << B_SEL;
             sm_close();
             scene_undo();
+        } else if (sm_ask()) {                         /* the ask's no: back to picking */
+            ui.sm_t = plat_ms();
+            sm_back();
         } else if (ui.sm) {                            /* SAVE again, or the shortcut let go with no key: nothing */
             sm_close();
         } else {
@@ -4249,7 +4252,7 @@ static void sp_smap(int open)
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 3u] : ui.sm == SM_DEL_ASK ? "Delete " : "Replace ");
         sp_scene(proj.bank, ui.sm_k);
         if (sm_ask())
-            sp_cat("? [SEL] yes, tap it again for no");
+            sp_cat("? [SEL] yes, [SAVE] no");
     } else if (*p) {
         for (n = 0; p[n] && n < 23; n++)       /* (a note's lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];
@@ -4258,7 +4261,7 @@ static void sp_smap(int open)
     } else if (ui.sm == SM_COPY_TO) {
         sp_cat("Copy from ");
         sp_scene(ui.sm_sb, ui.sm_sk);
-        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, other bank: [SEL] + key" : ", to which key?");
+        sp_cat(BANK_IS_PRESETS(proj.bank) ? ", can't copy on Presets, [SEL] + key switches banks" : ", tap a key to copy to");
     } else {
         sp_cat(ui.sm == SM_COPY ? "Copy, " : ui.sm == SM_DEL ? "Delete, " : "Save, ");
         p = sm_hint(t);
