@@ -4067,10 +4067,13 @@ static void lk_sm_draw(int32_t oy)
                 lk_sm_act(rx - 4, top + 7 * pitch + 2 + b18, "D#5", "delete", 0);
         }
         /* every small line the same way: the key, then what it does (Evan, 2026-12-12) */
-        if (sm_ask()) {                        /* the ask's yes and no, under it */
+        if (sm_ask()) {                        /* the ask's yes; its no is another key (Evan: SAVE as no "a little
+                                                * weird": SAVE only ever leaves) */
             lk_ktext(rx + 2, top + 2 * pitch + 2, &LK_F_SMALL, "[SEL] yes", LK_WHITE);
-            lk_ktext(rx + 2, top + 2 * pitch + 26, &LK_F_SMALL, "[SAVE] no", LK_WHITE);
-        } else if (ui.sm != SM_SAVE && !done && !ui.sm_held) { /* the way out, past SAVE's first screen */
+            cv_text(rx + 2, top + 3 * pitch + 2, &LK_F_SMALL, "or tap", LK_LABEL);
+            cv_text(rx + 2, top + 3 * pitch + 24, &LK_F_SMALL, "another key", LK_LABEL);
+        }
+        if (ui.sm != SM_SAVE && !done && !ui.sm_held) { /* the way out, past SAVE's first screen */
             cv_track = -1;                     /* (a pixel a letter: it fits the column) */
             lk_ktext(rx + 2, top + 7 * pitch + 2, &LK_F_SMALL, "[SAVE] cancel", LK_LABEL);
             cv_track = 0;

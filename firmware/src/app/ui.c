@@ -2345,9 +2345,6 @@ static void button(int b)                              /* the other buttons, on 
             ui.btn_used |= 1u << B_SEL;
             sm_close();
             scene_undo();
-        } else if (sm_ask()) {                         /* the ask's no: back to picking */
-            ui.sm_t = plat_ms();
-            sm_back();
         } else if (ui.sm) {                            /* SAVE again, or the shortcut let go with no key: nothing */
             sm_close();
         } else {
@@ -4252,7 +4249,7 @@ static void sp_smap(int open)
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 3u] : ui.sm == SM_DEL_ASK ? "Delete " : "Replace ");
         sp_scene(proj.bank, ui.sm_k);
         if (sm_ask())
-            sp_cat("? [SEL] yes, [SAVE] no");
+            sp_cat("? [SEL] yes, or tap another key, [SAVE] cancel");
     } else if (*p) {
         for (n = 0; p[n] && n < 23; n++)       /* (a note's lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];
