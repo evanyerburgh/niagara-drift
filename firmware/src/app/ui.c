@@ -252,7 +252,8 @@ static struct {
     uint8_t sm_sb;                     /* ... a copy's scene: its bank and key */
     int8_t sm_sk;
     uint32_t sm_t;                     /* ... the last touch in it (a wait closes it) */
-    const char *sm_note;               /* ... a word in its prompt's place (PRESETS ARE FIXED), until sm_note_t */
+    const char *sm_note;               /* ... a warning under what to do (PRESETS CAN'T ...), until sm_note_t */
+    int8_t sm_nk;                      /* ... the key it's about (outlined gray) */
     uint32_t sm_note_t;
     uint8_t sm_res;                    /* ... SM_DONE's result: 0 stored, 1 copied, 2 deleted */
     uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
@@ -1657,9 +1658,10 @@ static void sm_store(int n)
     sm_done(n, 0);
     save_ask(SAVE_QUIET);                      /* (the map says it: no banner) */
 }
-static void sm_say(const char *t)
+static void sm_say(const char *t, int n)
 {
     ui.sm_note = t;
+    ui.sm_nk = (int8_t)n;
     ui.sm_note_t = plat_ms();
 }
 static int sm_ask(void) { return ui.sm == SM_ASK || ui.sm == SM_COPY_ASK || ui.sm == SM_DEL_ASK; }
@@ -1685,7 +1687,7 @@ static void sm_key(int n)                      /* a scene key in the map */
         if (ui.sm == SM_ASK && ui.sm_k == n) {
             sm_back();                         /* the asked key again: no (Evan, 2026-12-12: "there's no no") */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T BE\nSAVED OVER");
+            sm_say("PRESETS\nCAN'T BE\nSAVED OVER", n);
         } else if (has) {
             ui.sm = SM_ASK;
             ui.sm_k = (int8_t)n;
@@ -1695,7 +1697,7 @@ static void sm_key(int n)                      /* a scene key in the map */
         break;
     case SM_COPY:
         if (!has) {
-            sm_say("THAT KEY\nIS EMPTY");
+            sm_say("THAT SCENE\nIS EMPTY", n);
         } else {
             ui.sm_sb = proj.bank;
             ui.sm_sk = (int8_t)n;
@@ -1709,7 +1711,7 @@ static void sm_key(int n)                      /* a scene key in the map */
             ui.sm = SM_COPY;                   /* the scene picked, again: put down, pick another */
             ui.sm_k = -1;
         } else if (fixed)
-            sm_say("PRESETS\nCAN'T BE\nCOPIED OVER");
+            sm_say("PRESETS\nCAN'T BE\nCOPIED OVER", n);
         else if (has) {
             ui.sm = SM_COPY_ASK;
             ui.sm_k = (int8_t)n;
@@ -1720,9 +1722,9 @@ static void sm_key(int n)                      /* a scene key in the map */
         if (ui.sm == SM_DEL_ASK && ui.sm_k == n) {
             sm_back();                         /* the asked key again: no */
         } else if (fixed) {
-            sm_say("PRESETS\nCAN'T BE\nDELETED");      /* (Evan, 2026-12-12: delete's own words) */
+            sm_say("PRESETS\nCAN'T BE\nDELETED", n);      /* (Evan, 2026-12-12: delete's own words) */
         } else if (!has) {
-            sm_say("THAT KEY\nIS EMPTY");
+            sm_say("THAT SCENE\nIS EMPTY", n);
         } else {
             ui.sm = SM_DEL_ASK;
             ui.sm_k = (int8_t)n;
@@ -4245,48 +4247,55 @@ static void sp_map(int open)
     sp_cat(".");
 }
 
-/* the save map as said: what to tap or the ask, then the bank's keys ("Save to: tap a key. Bank 3: key 1 3.1, key 2
- * free, ..."); a pick inside it says only the new line */
+/* the save map as said, as the screen says it (the reviews, 2026-12-12): what to tap or the ask ("Save, tap a scene
+ * to save to", "Replace 3.1? [SEL] yes, [F#5] cancel"), then on SAVE's first screen copy and delete, then the bank's
+ * scenes ("Bank 3: scene 1, 3.1; scene 2, empty; ..."); a pick inside it says the new line */
 static void sp_smap(int open)
 {
     char t[24];
     int red, n;
     const char *p = sm_prompt(t, &red);
+    const int note = ui.sm_note && plat_ms() - ui.sm_note_t < SM_NOTE_MS;
     sp_start();
     if (open)
-        sp_cat(ui.sm_held ? "Save map, while held. " : "Save map. [C#5] copy, [D#5] delete. ");
-    if (ui.sm == SM_DONE || sm_ask()) {        /* the result or the ask, its scene as said elsewhere ("bank 3 key 1") */
+        sp_cat(ui.sm_held ? "Save map, while held. " : "Save map. ");
+    if (ui.sm == SM_DONE || sm_ask()) {        /* the result or the ask, the scene by its name ("3.1") */
         static const char *const W[3] = {"Saved to ", "Copied to ", "Deleted "};
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 3u] : ui.sm == SM_DEL_ASK ? "Delete " : "Replace ");
-        sp_scene(proj.bank, ui.sm_k);
+        scene_name(t, proj.bank, ui.sm_k);
+        sp_cat(t);
         if (sm_ask())
             sp_cat("? [SEL] yes, [F#5] cancel");
-    } else if (*p) {
-        for (n = 0; p[n] && n < 23; n++)       /* (a note's lines read as one) */
+    } else if (note) {                         /* a warning (its lines read as one) */
+        for (n = 0; p[n] && n < 23; n++)
             t[n] = p[n] == '\n' ? ' ' : p[n];
         t[n] = 0;
         sp_cat(t);
-    } else if (ui.sm == SM_COPY_TO) {
-        sp_cat("Copy from ");
-        sp_scene(ui.sm_sb, ui.sm_sk);
-        sp_cat(", tap a scene to copy to");
     } else {
-        sp_cat(ui.sm == SM_COPY ? "Copy, " : ui.sm == SM_DEL ? "Delete, " : "Save, ");
+        if (ui.sm == SM_COPY_TO) {
+            sp_cat("Copy ");
+            scene_name(t, ui.sm_sb, ui.sm_sk);
+            sp_cat(t);
+            sp_cat(", ");
+        } else
+            sp_cat(ui.sm == SM_COPY ? "Copy, " : ui.sm == SM_DEL ? "Delete, " : "Save, ");
         p = sm_hint(t);
         for (n = 0; p[n] && n < 23; n++)       /* (its two lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];
         t[n] = 0;
         sp_cat(t);
+        if (ui.sm == SM_SAVE && !ui.sm_held)
+            sp_cat(BANK_IS_PRESETS(proj.bank) ? ". [C#5] copy" : ". [C#5] copy, [D#5] delete");
     }
     sp_cat(". Bank ");
     t[0] = BANK_L[proj.bank], t[1] = 0;
     sp_cat(t);
     sp_cat(":");
     for (n = 0; n < NPLAY; n++) {
-        sp_cat(n ? ", key " : " key ");
+        sp_cat(n ? "; scene " : " scene ");
         itoa_u((uint32_t)n + 1u, t);
         sp_cat(t);
-        sp_cat(" ");
+        sp_cat(", ");
         if (BANK_IS_PRESETS(proj.bank))
             sp_cat(preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0)));
         else if (scene_has(proj.bank, n)) {

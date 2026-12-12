@@ -3915,6 +3915,8 @@ static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (
                 cv_round(34, y + 2, lw - 34, bh - 4, 2, LK_GOLD);
             if (t)
                 cv_text(38, ty, f, t, cur ? LK_BG : LK_GOLD);
+            else                               /* (as the save map: Evan, 2026-12-12) */
+                cv_text(38, ty, f, "empty", LK_LABEL);
             nm[0] = (char)('1' + n), nm[1] = 0;
             w = text_w(f, nm);
             if (gold)
@@ -4012,8 +4014,9 @@ static void lk_sm_draw(int32_t oy)
             w = a;
         }
         x = cv_text(4, y, &FONT_B, w, LK_GOLD);
-        lk_sm_join(ln, note ? p : sm_hint(nm));
-        if (!note) {                           /* "SAVE - tap a scene to save to", on the title's baseline */
+        lk_sm_join(ln, sm_hint(nm));           /* "SAVE - tap a scene to save to", on the title's baseline; a warning
+                                                * keeps it, under it (the reviews, 2026-12-12) */
+        {
             const int32_t yy = y + FONT_B_BASE - LK_B(LK_F_SMALL);
             x = cv_text(x + 6, yy, &LK_F_SMALL, "-", LK_LABEL);
             cv_track = 0;
@@ -4022,10 +4025,10 @@ static void lk_sm_draw(int32_t oy)
             cv_text(x + 6, yy, &LK_F_SMALL, ln, LK_WHITE);
             cv_track = 0;
             y += 24;
-        } else {
-            y += 24;
-            cv_text(4, y, &LK_F_SMALL, ln, note ? LK_GOLD : LK_WHITE);
-            y += 22;
+        }
+        if (note) {
+            lk_sm_join(ln, p);
+            cv_text(4, y, &LK_F_SMALL, ln, LK_GOLD);
         }
         (void)x;
     }
@@ -4048,7 +4051,7 @@ static void lk_sm_draw(int32_t oy)
         const int c = i / 4, r = i % 4;            /* two columns of four (Evan's pick, 2026-12-12) */
         const int32_t x = 2 + c * (cw + 2), yy = top + r * pitch, ty = yy + (bh - (int32_t)f->h) / 2;
         const int has = scene_has(proj.bank, i), cur = ui.scene_at == i,
-                  marked = (sm_ask() || done) && ui.sm_k == i,
+                  marked = (sm_ask() || done) && ui.sm_k == i, warned = note && ui.sm_nk == i,
                   src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
         const char *s = 0;
         int32_t nx = x + 30;
@@ -4059,8 +4062,8 @@ static void lk_sm_draw(int32_t oy)
             s = nm;
         }
         lk_box(x, yy, cw, bh, KM_EDGE);
-        if (marked || src) {
-            const uint16_t cc = src || done ? LK_WHITE : red ? LK_RED : LK_GOLD;
+        if (marked || src || warned) {         /* (warned: the key a warning is about, gray while it shows) */
+            const uint16_t cc = src || done ? LK_WHITE : warned && !marked ? LK_LABEL : red ? LK_RED : LK_GOLD;
             lk_box(x, yy, cw, bh, cc);
             lk_box(x + 1, yy + 1, cw - 2, bh - 2, cc);
         }
