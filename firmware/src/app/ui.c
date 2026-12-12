@@ -1709,7 +1709,7 @@ static void sm_key(int n)                      /* a scene key in the map */
             ui.sm = SM_COPY;                   /* the scene picked, again: put down, pick another */
             ui.sm_k = -1;
         } else if (fixed)
-            sm_say("PRESETS\nCAN'T\nCHANGE");
+            sm_say("PRESETS\nCAN'T BE\nCOPIED OVER");
         else if (has) {
             ui.sm = SM_COPY_ASK;
             ui.sm_k = (int8_t)n;
