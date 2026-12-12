@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# THE SAVE MAP (0.5, ledger 211, 185, 214, 215; Evan 2026-12-12): SAVE tapped opens the bank's scenes; a free key saves
+# THE SAVE MAP (0.5, ledger 211, 185, 214, 215; Evan 2026-12-12): SAVE tapped opens the bank's scenes beside a menu
+# (SAVE, [C#5] COPY, [D#5] DELETE); a save, copy or delete is shown 1.5 s (savemap 8) before the map goes (a delete:
+# it stays); from a Preset it opens on your last bank, back if nothing's done; a free key saves
 # the sound there at once, a filled one asks "REPLACE 3.1? [SEL]"; SEL + a scene key changes the bank inside it;
 # [C#5] copies a scene exactly (any bank, the Presets too) to a key, [D#5] deletes one, each over a filled key asking
 # SEL first; SAVE again, a knob, a page or 8 s without a touch: nothing saved. SAVE held + a key stays the shortcut
@@ -19,10 +21,11 @@ wait 300
 tapkey w3
 wait 300
 release SAVE
-expect savemap 0
+expect savemap 8
 expect scenes 9
 expect store_writes 2
 wait 2000
+expect savemap 0
 # a tap opens the map; nothing is written
 tap SAVE
 wait 400
@@ -41,14 +44,19 @@ shot 02-replace-ask.png
 expect store_writes 2
 tap SEL
 wait 300
+expect savemap 8
+shot 03-stored.png
+wait 1500
 expect savemap 0
 expect store_writes 3
 expect scene_at 0
-# a free key: saved at once, the map gone
+# a free key: saved at once, shown, then the map goes
 tap SAVE
 wait 300
 tapkey w5
 wait 300
+expect savemap 8
+wait 1500
 expect savemap 0
 expect scenes 41
 expect store_writes 4
@@ -99,7 +107,7 @@ expect savemap 3
 tapkey w1
 wait 300
 expect savemap 4
-shot 03-copy-to.png
+shot 04-copy-to.png
 press SEL
 tapkey w2
 release SEL
@@ -109,23 +117,28 @@ expect savemap 4
 tapkey w3
 wait 300
 expect savemap 5
-shot 04-copy-ask.png
+shot 05-copy-ask.png
 tap SEL
-wait 500
+wait 300
+expect savemap 8
+shot 06-copied.png
+wait 1500
 expect savemap 0
 expect ssig4 1898313908
 expect store_writes 5
-# the Presets are fixed: a save or a copy into bank 1 says so and stays
+# the Presets are fixed: a save into bank 1 says so and stays
 tap SAVE
 wait 300
 press SEL
 tapkey w0
 release SEL
+wait 300
+shot 07-presets.png
 tapkey w2
 wait 300
 expect savemap 1
 expect bank 3
-shot 05-presets-fixed.png
+shot 08-presets-fixed.png
 press SEL
 tapkey w2
 release SEL
@@ -143,14 +156,16 @@ expect savemap 6
 tapkey w5
 wait 300
 expect savemap 7
-shot 06-delete-ask.png
+shot 09-delete-ask.png
 tap SEL
-wait 500
-expect savemap 6
+wait 300
+expect savemap 8
 expect scenes 9
 expect scene_at -1
 expect store_writes 6
-shot 07-deleted.png
+shot 10-deleted.png
+wait 1500
+expect savemap 1
 # a page asked for: the map gives way
 tap ENV
 wait 300
@@ -161,7 +176,7 @@ wait 300
 press SAVE
 wait 700
 expect savemap 1
-shot 08-held.png
+shot 11-held.png
 release SAVE
 wait 300
 expect savemap 0
@@ -174,6 +189,8 @@ release SAVE
 expect savemap 2
 tap SEL
 wait 300
+expect savemap 8
+wait 1500
 expect savemap 0
 expect store_writes 7
 # no copy or delete in the held map
@@ -184,9 +201,36 @@ wait 100
 expect savemap 1
 release SAVE
 expect savemap 0
+# from a Preset: SAVE opens on your last bank (3); nothing done, back on the Presets; a save, the bank stays
+press SEL
+tapkey w0
+release SEL
+tapkey w1
+wait 300
+expect bank 3
+expect scene_at 1
+tap SAVE
+wait 300
+expect bank 0
+expect savemap 1
+shot 12-from-preset.png
+tap SAVE
+wait 300
+expect bank 3
+expect scene_at 1
+tap SAVE
+wait 300
+tapkey w6
+wait 300
+expect savemap 8
+wait 1500
+expect bank 0
+expect scene_at 6
+expect scenes 73
+expect store_writes 8
 # everything stays after a restart
 reboot
 wait 300
-expect scenes 9
+expect scenes 73
 expect bank 0
 expect ssig4 1898313908

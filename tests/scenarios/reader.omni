@@ -70,4 +70,4 @@ press SAVE
 tapkey w0
 release SAVE
 wait 100
-said SCENE_bank_3_key_1_STORED
+said Stored_bank_3_key_1

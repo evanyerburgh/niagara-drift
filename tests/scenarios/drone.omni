@@ -726,7 +726,7 @@ expect scenes 33
 tapkey w12
 expect bank 1
 # the Presets: eight on keys 1-8 (v0.3: 9-12 are gestures), fixed: none can be saved over (and picking the bank
-# doesn't play G5's gesture)
+# doesn't play G5's gesture); SAVE there opens on your last bank (0.5), so SAVE held + key 8 stores 4.8
 press SEL
 tapkey w0
 release SEL
@@ -736,7 +736,12 @@ expect bscenes 255
 press SAVE
 tapkey w7
 release SAVE
-wait 300
+wait 2000
+expect bank 1
+expect bscenes 132
+press SEL
+tapkey w0
+release SEL
 expect bscenes 255
 # P16 (Bare): one oscillator, drone II out on its own; SEL + PLAY brings it in, and out again (playing). P9-P16 are
 # the Presets' second bank (SEL + G3), keys 1-8 (Bare 1.1 since 0.5)
@@ -812,7 +817,7 @@ wait 300
 press SEL
 tapkey w3
 release SEL
-expect bscenes 4
+expect bscenes 132
 # a black key during a scene change is the hand's: the scene leaves it alone (2026-10-25: the Sub key showed its next
 # step but held until the scene landed)
 set 71 45
