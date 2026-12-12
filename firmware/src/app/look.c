@@ -3963,134 +3963,6 @@ static uint32_t lk_sm_sig(void)
         h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
     return h;
 }
-static void lk_sm_act(int32_t x, int32_t base, const char *key, const char *word, int st)
-{                                              /* an action: st 0 gray, 1 picked (gold, a bar), 2 can't (dark) */
-    const uint16_t c = st == 1 ? LK_GOLD : st == 2 ? KM_EDGE : LK_LABEL;
-    int32_t tx = x + 6;
-    if (st == 1)
-        cv_rect(x, base - LK_B(LK_F_SMALL), 3, (int32_t)LK_F_SMALL.h, LK_GOLD);
-    if (key) {
-        const int32_t w = text_w(&LK_F_SEL, key) + 6, th = (int32_t)LK_F_SEL.h + 1, ty = base - LK_B(LK_F_SEL) - 1;
-        if (st == 2) {
-            lk_box(tx, ty, w, th, KM_EDGE);
-            cv_text(tx + 3, ty + 1, &LK_F_SEL, key, KM_EDGE);
-            tx += w;
-        } else {
-            tx = lk_key(tx, base, key);
-        }
-        tx += 4;
-    }
-    cv_text(tx, base - LK_B(LK_F_SMALL), &LK_F_SMALL, word, c);
-}
-static int32_t lk_sm_lines(int32_t x, int32_t y, const felucca_font_t *f, const char *p, uint16_t c, int32_t step)
-{                                              /* '\n'-split lines from y (their tops); returns where they end */
-    char ln[24];
-    int n;
-    while (*p) {
-        for (n = 0; *p && *p != '\n' && n < 23; )
-            ln[n++] = *p++;
-        ln[n] = 0;
-        if (*p == '\n')
-            p++;
-        lk_ktext(x, y, f, ln, c);
-        y += step;
-    }
-    return y;
-}
-static void lk_sm_draw_side(int32_t oy)      /* (the right-column version, kept for the comparison) */
-{
-    const felucca_font_t *f = &FONT_B;
-    const int32_t top = 28 - oy, pitch = 26, bh = 24, lw = 146, rx = 150;
-    const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
-              del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK, fixed = BANK_IS_PRESETS(proj.bank),
-              done = ui.sm == SM_DONE,
-              to = ui.sm == SM_SAVE || ui.sm == SM_ASK || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
-              cp = copy || (done && ui.sm_res == 1),
-              dl = del || (done && ui.sm_res == 2);
-    char t[24], nm[16];
-    int red, i;
-    const char *p = sm_prompt(t, &red);
-    const int32_t b18 = LK_B(LK_F_SMALL);
-    /* the bank, named */
-    nm[0] = 'B', nm[1] = 'A', nm[2] = 'N', nm[3] = 'K', nm[4] = ' ', nm[5] = BANK_L[proj.bank], nm[6] = 0;
-    cv_text(4, 4 - oy, &LK_F_SMALL, nm, LK_WHITE);
-    for (i = 0; i < NPLAY; i++) {
-        const int32_t yy = top + i * pitch, ty = yy + (bh - (int32_t)f->h) / 2;
-        const int has = scene_has(proj.bank, i), cur = ui.scene_at == i, gold = proj.bank == KEY_BANK[i],
-                  marked = (sm_ask() || done) && ui.sm_k == i,
-                  src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
-        const char *s = 0;
-        int32_t w;
-        if (fixed)
-            s = preset_name(i + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
-        else if (has) {
-            scene_name(nm, proj.bank, i);
-            s = nm;
-        }
-        lk_box(2, yy, lw, bh, KM_EDGE);
-        if (marked || src) {
-            const uint16_t c = src || done ? LK_WHITE : red ? LK_RED : LK_GOLD;
-            lk_box(2, yy, lw, bh, c);
-            lk_box(3, yy + 1, lw - 2, bh - 2, c);
-        }
-        if (s && cur)
-            cv_round(34, yy + 2, lw - 36, bh - 4, 2, fixed && to ? LK_LABEL : LK_GOLD);
-        if (s)
-            cv_text(38, ty, f, s, cur ? LK_BG : src ? LK_WHITE : fixed && to ? LK_LABEL : LK_GOLD);
-        else
-            cv_text(38, ty, f, "empty", LK_LABEL);
-        nm[0] = (char)('1' + i), nm[1] = 0;
-        w = text_w(f, nm);
-        if (gold)
-            cv_round(5, yy + 2, 26, bh - 4, 2, LK_WHITE);
-        cv_text(18 - w / 2, ty, f, nm, gold ? LK_BG : LK_WHITE);
-    }
-    /* the step you're in, alone (Evan, 2026-12-12: "if I'm saving, why do I need the options for delete and copy?
-     * I think the flows should be dynamic"): the action's name, what to tap under it, or in its place the ask or the
-     * result; the way into copy and delete only on SAVE's first screen; the bank's move while picking */
-    {
-        static const char *const ACT[3] = {"SAVE", "COPY", "DELETE"};
-        const int act = cp ? 1 : dl ? 2 : 0, pick = !done && !sm_ask();
-        if (pick && ui.sm == SM_COPY_TO) {     /* "COPY 1.2": what's carried, across banks */
-            char c[12] = "COPY ";
-            scene_name(c + 5, ui.sm_sb, ui.sm_sk);
-            cv_text(rx + 2, top + 1, f, c, LK_GOLD);
-        } else if (pick)
-            cv_text(rx + 2, top + 1, f, ACT[act], LK_GOLD);
-        if (*p)                                /* (an ask or a result alone, in the name's place) */
-            lk_sm_lines(rx + 2, pick ? top + 32 : top + 2, &LK_F_MSG, p, red ? LK_RED : LK_GOLD, 22);
-        else
-            lk_sm_lines(rx + 2, top + 32, &LK_F_SMALL, sm_hint(nm), LK_WHITE, 22);
-        if (ui.sm == SM_SAVE && !ui.sm_held && !(ui.sm_note && plat_ms() - ui.sm_note_t < SM_NOTE_MS)) {
-            lk_sm_act(rx - 4, top + 6 * pitch + 6 + b18, "C#5", "copy", 0);
-            if (!fixed)
-                lk_sm_act(rx - 4, top + 7 * pitch + 2 + b18, "D#5", "delete", 0);
-        }
-        /* every small line the same way: the key, then what it does (Evan, 2026-12-12) */
-        if (sm_ask()) {                        /* the ask's yes; its no is another key (Evan: SAVE as no "a little
-                                                * weird": SAVE only ever leaves) */
-            lk_ktext(rx + 2, top + 2 * pitch + 2, &LK_F_SMALL, "[SEL] yes", LK_WHITE);
-            cv_text(rx + 2, top + 3 * pitch + 2, &LK_F_SMALL, "or tap", LK_LABEL);
-            cv_text(rx + 2, top + 3 * pitch + 24, &LK_F_SMALL, "another key", LK_LABEL);
-        }
-        if (ui.sm != SM_SAVE && !done && !ui.sm_held) { /* the way out, past SAVE's first screen */
-            cv_track = -1;                     /* (a pixel a letter: it fits the column) */
-            lk_ktext(rx + 2, top + 7 * pitch + 2, &LK_F_SMALL, "[SAVE] cancel", LK_LABEL);
-            cv_track = 0;
-        }
-        if (pick) {
-            const uint16_t c = fixed && to ? LK_WHITE : LK_LABEL;
-            const int32_t y = top + 4 * pitch + 4;    /* (above copy and delete: Evan, 2026-12-12) */
-            lk_ktext(rx + 2, y, &LK_F_SMALL, "[SEL] + key", c);
-            cv_track = -1;
-            cv_text(rx + 2, y + 22, &LK_F_SMALL, "switch banks", c);
-            cv_track = 0;
-        }
-    }
-}
-#ifndef LK_SM_LAYOUT
-#define LK_SM_LAYOUT 2                         /* 1: one column of eight, 2: two columns of four (the try's renders) */
-#endif
 static void lk_sm_join(char *d, const char *p) /* lines as one ("REPLACE 3.1?") */
 {
     int n;
@@ -4100,15 +3972,10 @@ static void lk_sm_join(char *d, const char *p) /* lines as one ("REPLACE 3.1?") 
 }
 static void lk_sm_draw(int32_t oy)
 {
-#if LK_SM_LAYOUT == 0
-    lk_sm_draw_side(oy);
-#else
-    /* the step on top, full width (Evan, 2026-12-12: "the instructions on the right get lost"); the scenes under it
-     * (LK_SM_LAYOUT 1: one column of eight as the SEL map's, 2: two of four); the bank and the keys at the bottom */
-    const int cols = LK_SM_LAYOUT == 2 ? 2 : 1;
-    const felucca_font_t *f = cols == 2 ? &FONT_B : &LK_F_SMALL;
-    const int32_t top = 96 - oy, pitch = cols == 2 ? 36 : 18, bh = cols == 2 ? 34 : 17,
-                  cw = cols == 2 ? 117 : 236;
+    /* the words on top, full width (Evan, 2026-12-12: "the instructions on the right get lost"); the bank over its
+     * scenes, two columns of four */
+    const felucca_font_t *f = &FONT_B;
+    const int32_t top = 96 - oy, pitch = 36, bh = 34, cw = 117;
     const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
               del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK, fixed = BANK_IS_PRESETS(proj.bank),
               done = ui.sm == SM_DONE,
@@ -4157,7 +4024,7 @@ static void lk_sm_draw(int32_t oy)
     }
     /* the scenes */
     for (i = 0; i < NPLAY; i++) {
-        const int c = cols == 2 ? i / 4 : 0, r = cols == 2 ? i % 4 : i;
+        const int c = i / 4, r = i % 4;            /* two columns of four (Evan's pick, 2026-12-12) */
         const int32_t x = 2 + c * (cw + 2), yy = top + r * pitch, ty = yy + (bh - (int32_t)f->h) / 2;
         const int has = scene_has(proj.bank, i), cur = ui.scene_at == i,
                   marked = (sm_ask() || done) && ui.sm_k == i,
@@ -4189,7 +4056,6 @@ static void lk_sm_draw(int32_t oy)
         ln[0] = (char)('1' + i), ln[1] = 0;
         cv_text(x + 14 - text_w(f, ln) / 2, ty, f, ln, LK_WHITE);
     }
-#endif
 }
 static void lk_smap(void)
 {

@@ -98,6 +98,14 @@ expect savemap 3
 tapkey b10
 wait 300
 expect savemap 0
+# SEL + SAVE with the map up: closes it, nothing undone (the sound stays the scene's)
+tap SAVE
+wait 300
+press SEL
+tap SAVE
+release SEL
+wait 300
+expect savemap 0
 expect store_writes 4
 # the wait: 8 s untouched closes it
 tap SAVE

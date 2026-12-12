@@ -2347,10 +2347,12 @@ static void button(int b)                              /* the other buttons, on 
 {
     switch (b) {
     case B_SAVE:
-        if (ui.btn >> B_SEL & 1u) {                    /* SEL + SAVE: undo (v0.3) */
+        if (ui.btn >> B_SEL & 1u) {                    /* SEL + SAVE: undo (v0.3); with the save map up, only closes it */
             ui.btn_used |= 1u << B_SEL;
-            sm_close();
-            scene_undo();
+            if (ui.sm)
+                sm_close();
+            else
+                scene_undo();
         } else if (ui.sm) {                            /* SAVE again, or the shortcut let go with no key: nothing */
             sm_close();
         } else {
