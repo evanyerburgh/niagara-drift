@@ -60,6 +60,13 @@ static void room_sig(const int16_t *v, uint8_t *s)
     }
 }
 
+static void room_name_clear(int bank, int n)
+{
+    const int r = room_bank(bank);
+    if (r >= 0 && n >= 0 && n < NPLAY)
+        memset(room.name[r][n], 0, ROOM_NAME);
+}
+
 static void room_blank(void)
 {
     memset(&room, 0, sizeof room);
@@ -417,27 +424,67 @@ const int16_t *scene_get(int bank, int n)      /* a Preset's stays as given unti
     }
 }
 
-int scene_put(int bank, int n)
+/* scene n of a bank of yours: its values, marked used and to be written (0: a Preset's, or no such key) */
+static int16_t *scene_slot(int bank, int n)
 {
-    int16_t *d;
-    int k;
     if (n < 0 || n >= NPLAY || bank < 0 || bank >= NBANKS || BANK_IS_PRESETS(bank))   /* the Presets are fixed; keys 1-8 */
-        return -1;
+        return 0;
     if (BANK_X(bank)) {
-        d = bank_x[BX(bank)].scene[n];
         bank_x[BX(bank)].used |= (uint16_t)(1u << n);
         bank_dirty |= (uint8_t)(1u << (bank - BANK_D + 4));
-    } else if (bank == 0) {
-        d = proj.scene[n];
-        proj.scene_used |= (uint16_t)(1u << n);
-    } else {
-        d = bank_bc[bank - 1].scene[n];
-        bank_bc[bank - 1].used |= (uint16_t)(1u << n);
-        bank_dirty |= (uint8_t)(1u << bank);
+        return bank_x[BX(bank)].scene[n];
     }
+    if (bank == 0) {
+        proj.scene_used |= (uint16_t)(1u << n);
+        return proj.scene[n];
+    }
+    bank_bc[bank - 1].used |= (uint16_t)(1u << n);
+    bank_dirty |= (uint8_t)(1u << bank);
+    return bank_bc[bank - 1].scene[n];
+}
+
+static int scene_write(int bank, int n, const int16_t *v)
+{
+    int16_t *d = scene_slot(bank, n);
+    int k;
+    if (!d || !v)
+        return -1;
     for (k = 0; k < DR_NPARAMS; k++)
-        d[k] = proj.par[k];
+        d[k] = v[k];
     room_sig(d, room.sig[room_bank(bank)][n]);   /* (its name stays: what saving over a named scene does is PR 5's) */
+    return 0;
+}
+
+int scene_put(int bank, int n) { return scene_write(bank, n, proj.par); }
+
+/* the save map's copy (0.5, ledger 214; Evan, 2026-12-12: "A copy is a copy"): the stored values exactly, a Preset's
+ * too; no name comes with it (the copy goes by its number) */
+int scene_copy(int sb, int sn, int db, int dn)
+{
+    int16_t v[DR_NPARAMS];
+    const int16_t *s = scene_get(sb, sn);
+    if (!s || (sb == db && sn == dn) || dn < 0 || dn >= NPLAY || db < 0 || db >= NBANKS || BANK_IS_PRESETS(db))
+        return -1;
+    memcpy(v, s, sizeof v);
+    if (scene_write(db, dn, v))
+        return -1;
+    room_name_clear(db, dn);
+    return 0;
+}
+
+/* ... and its delete (ledger 215): the key free again, its name and signature gone */
+int scene_del(int bank, int n)
+{
+    if (!scene_has(bank, n) || !scene_slot(bank, n))
+        return -1;
+    if (BANK_X(bank))
+        bank_x[BX(bank)].used &= (uint16_t)~(1u << n);
+    else if (bank == 0)
+        proj.scene_used &= (uint16_t)~(1u << n);
+    else
+        bank_bc[bank - 1].used &= (uint16_t)~(1u << n);
+    memset(room.sig[room_bank(bank)][n], 0, ROOM_NSIG);
+    room_name_clear(bank, n);
     return 0;
 }
 

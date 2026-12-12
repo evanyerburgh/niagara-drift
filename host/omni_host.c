@@ -26,6 +26,7 @@
  *   where                        the reader asks for everything on the screen
  *   said TEXT                    some SAY since the last "said" (or "listen") has TEXT in it (_ for a space): else a
  *                                failure
+ *   (expect savemap: the save map's state, 0 not up; expect ssigN: scene N of the bank, as a hash)
  *   speakdump                    every page, knob value and message as the reader gets them (fm1-reader's audit)
  * OMNI_SAID_LOG=FILE: a reader listens from boot, quietly, and every SAY is appended to FILE (the audit).
  * (The screen reader's hookup is FoMni's host's, Charles Vestal.)
@@ -470,6 +471,18 @@ static int expect(const char *what, const char *val)
         got = proj.bank;
     else if (!strcmp(what, "keymap"))              /* the SEL map up (1) */
         got = keymap_on();
+    else if (!strcmp(what, "savemap"))             /* the save map: 0 not up, else SM_* (1 save, 2 its ask, 3 copy,
+                                                    * 4 copy to, 5 its ask, 6 delete, 7 its ask) */
+        got = ui.sm;
+    else if (!strncmp(what, "ssig", 4)) {          /* ssigN: the current bank's scene N (1-8), every stored value as a
+                                                    * hash (a copy is exact: the same), -1 empty */
+        const int16_t *v = scene_get(proj.bank, atoi(what + 4) - 1);
+        uint32_t h = 2166136261u;
+        int k;
+        for (k = 0; v && k < DR_NPARAMS; k++)
+            h = (h ^ (uint16_t)v[k]) * 16777619u;
+        got = v ? (int)(h & 0x7fffffff) : -1;
+    }
     else if (!strcmp(what, "bscenes")) {           /* the current bank's slots in use, as a bit mask */
         int n;
         got = 0;

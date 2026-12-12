@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# THE SAVE MAP (0.5, ledger 211, 185, 214, 215; Evan 2026-12-12): SAVE tapped opens the bank's scenes; a free key saves
+# the sound there at once, a filled one asks "REPLACE 3.1? [SEL]"; SEL + a scene key changes the bank inside it;
+# [C#5] copies a scene exactly (any bank, the Presets too) to a key, [D#5] deletes one, each over a filled key asking
+# SEL first; SAVE again, a knob, a page or 8 s without a touch: nothing saved. SAVE held + a key stays the shortcut
+# (the same ask), let go with no key: nothing. The Presets are fixed
+notips
+set 71 0
+tap PLAY
+wait 1500
+# into bank 3 (SEL + key 3), two scenes by the shortcut
+press SEL
+tapkey w2
+release SEL
+expect bank 0
+press SAVE
+tapkey w0
+wait 300
+tapkey w3
+wait 300
+release SAVE
+expect savemap 0
+expect scenes 9
+expect store_writes 2
+wait 2000
+# a tap opens the map; nothing is written
+tap SAVE
+wait 400
+expect savemap 1
+expect keymap 0
+shot 01-open.png
+# a filled key asks; SEL answers it: stored over (the sound is 3.1 now)
+spin K1 5
+expect savemap 0
+tap SAVE
+wait 300
+tapkey w0
+wait 300
+expect savemap 2
+shot 02-replace-ask.png
+expect store_writes 2
+tap SEL
+wait 300
+expect savemap 0
+expect store_writes 3
+expect scene_at 0
+# a free key: saved at once, the map gone
+tap SAVE
+wait 300
+tapkey w5
+wait 300
+expect savemap 0
+expect scenes 41
+expect store_writes 4
+expect scene_at 5
+# SAVE again: nothing saved
+tap SAVE
+wait 300
+tap SAVE
+wait 300
+expect savemap 0
+expect store_writes 4
+# an ask, then SAVE: nothing
+tap SAVE
+wait 300
+tapkey w3
+wait 300
+expect savemap 2
+tap SAVE
+wait 300
+expect savemap 0
+expect store_writes 4
+# the wait: 8 s untouched closes it
+tap SAVE
+wait 7500
+expect savemap 1
+wait 1000
+expect savemap 0
+# copy a Preset (1.2 NIAGARA) to 3.4, over a filled key: exactly its values (the same hash), the sound playing unchanged
+expect scene_at 5
+press SEL
+tapkey w0
+release SEL
+expect ssig2 1898313908
+press SEL
+tapkey w2
+release SEL
+tap SAVE
+wait 300
+tapkey b8
+wait 300
+expect savemap 3
+press SEL
+tapkey w0
+release SEL
+wait 300
+expect bank 3
+expect savemap 3
+tapkey w1
+wait 300
+expect savemap 4
+shot 03-copy-to.png
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect bank 0
+expect savemap 4
+tapkey w3
+wait 300
+expect savemap 5
+shot 04-copy-ask.png
+tap SEL
+wait 500
+expect savemap 0
+expect ssig4 1898313908
+expect store_writes 5
+# the Presets are fixed: a save or a copy into bank 1 says so and stays
+tap SAVE
+wait 300
+press SEL
+tapkey w0
+release SEL
+tapkey w2
+wait 300
+expect savemap 1
+expect bank 3
+shot 05-presets-fixed.png
+press SEL
+tapkey w2
+release SEL
+tap SAVE
+wait 300
+# delete 3.6 (the sound came from it: the sound plays on, no longer a scene's); the map stays, the key free
+tap SAVE
+wait 300
+tapkey b9
+wait 300
+expect savemap 6
+tapkey w1
+wait 300
+expect savemap 6
+tapkey w5
+wait 300
+expect savemap 7
+shot 06-delete-ask.png
+tap SEL
+wait 500
+expect savemap 6
+expect scenes 9
+expect scene_at -1
+expect store_writes 6
+shot 07-deleted.png
+# a page asked for: the map gives way
+tap ENV
+wait 300
+expect savemap 0
+tap HOME
+wait 300
+# the shortcut: held, the map; let go with no key: nothing; held + a filled key asks, the ask stays after the let-go
+press SAVE
+wait 700
+expect savemap 1
+shot 08-held.png
+release SAVE
+wait 300
+expect savemap 0
+expect store_writes 6
+press SAVE
+wait 600
+tapkey w0
+wait 300
+release SAVE
+expect savemap 2
+tap SEL
+wait 300
+expect savemap 0
+expect store_writes 7
+# no copy or delete in the held map
+press SAVE
+wait 600
+tapkey b8
+wait 100
+expect savemap 1
+release SAVE
+expect savemap 0
+# everything stays after a restart
+reboot
+wait 300
+expect scenes 9
+expect bank 0
+expect ssig4 1898313908

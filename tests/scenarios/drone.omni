@@ -594,8 +594,11 @@ set 138 2
 midi 91 3C 64
 wait 20
 expect par21 6000
-# SAVE while playing: the output dips out (20 ms), the write, back (30 ms); one write: the project
-tap SAVE
+# a save while playing (0.5: into a scene, SAVE held + key 6, a free one; a plain SAVE opens the save map): the output
+# dips out (20 ms), the write, back (30 ms); one write: the project
+press SAVE
+tapkey w5
+release SAVE
 wait 150
 expect store_writes 1
 expect dirty 0
@@ -621,9 +624,10 @@ expect dirty 1
 expect store_writes 1
 wait 9000
 expect dirty 0
-# the knob came back where it was: the flash has this sound already, nothing written (FX's first tip was seen before
-# the save above since the black keys answer in the popup, 0.4: a tip waits only for a banner)
-expect store_writes 1
+# the knob came back where it was, but the sound is no longer scene 3.6 as the store left it: "3.6 changed" is
+# written once (0.5; before, the plain SAVE had no scene to leave). (FX's first tip was seen before the save above
+# since the black keys answer in the popup, 0.4: a tip waits only for a banner)
+expect store_writes 2
 wavstop
 # everything comes back after a reboot
 reboot
@@ -636,12 +640,12 @@ expect par6 2
 expect playing 0
 # stopped, the screen still shows where the pitches are set (MIDI put drone II on C4)
 expect pitch1 6000
-# scenes: SAVE held + white key 1 stores (into the flash at once); the key lights
+# scenes: SAVE held + white key 1 stores (into the flash at once); the key lights (key 6 stored above)
 press SAVE
 tapkey w0
 release SAVE
-expect scenes 1
-expect store_writes 2
+expect scenes 33
+expect store_writes 3
 expect view 0
 # the sound is scene 1 (its key blinks), until a knob is turned
 expect scene_at 0
@@ -674,7 +678,7 @@ expect par0 5017
 expect scene_at 0
 # an empty slot: nothing changes
 tapkey w1
-expect scenes 1
+expect scenes 33
 expect par7 650
 # a knob turned during a morph stops it where it is
 spin K2 20
@@ -688,7 +692,7 @@ shot scenes.png
 # the scene survives a reboot (the SAVE above wrote it)
 reboot
 wait 300
-expect scenes 1
+expect scenes 33
 shot rebooted.png
 # hold a white key: a visit. The cutoff moved off the scene (850), key 1 held: there (650) over the Scene
 # time; let go: back (850), the same way. A tap stays
@@ -717,7 +721,7 @@ tapkey w2
 release SAVE
 wait 300
 expect bscenes 4
-expect scenes 1
+expect scenes 33
 # a top key alone: a gesture (to come); the bank stays
 tapkey w12
 expect bank 1
@@ -800,7 +804,7 @@ press SEL
 tapkey w2
 release SEL
 expect bank 0
-expect scenes 1
+expect scenes 33
 # (the autosave first: it waits for the tails to fade, and comes at most every 30 s)
 wait 32000
 reboot

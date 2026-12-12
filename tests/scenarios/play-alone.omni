@@ -288,8 +288,9 @@ expect par72 2
 tap PLAY
 wait 9000
 expect playing 0
-tap SAVE
-wait 500
+# (the autosave: 0.5's SAVE opens the save map; it waits for the tails, up to 2 min after the drones went quiet)
+wait 125000
+expect dirty 0
 reboot
 wait 500
 expect par72 0
@@ -339,8 +340,8 @@ tapkey w0
 release HOME
 wait 500
 expect par72 1
-tap SAVE
-wait 500
+wait 125000
+expect dirty 0
 reboot
 wait 500
 expect par72 1

@@ -3940,6 +3940,99 @@ static void lk_keymap(void)
     cv_blit(0, 124);
 }
 
+/* ------------------------------------------------- SAVE tapped: the map --- */
+/* (0.5, ledger 211; ui.c's sm_*) the bank's eight scenes full width (room for PR 5's names; no gestures, Evan
+ * 2026-12-12: "SEL map only"), the bank numbers at the left as the SEL map's (SEL + a key changes the bank); the ask
+ * or what to tap on the top line; [C#5] copy and [D#5] delete at the bottom (the tapped map only). A free key reads
+ * "free" in gray; the scene the sound came from a filled gold bar; the key asked about outlined in the ask's color */
+static uint32_t lk_sm_sig(void)
+{
+    char t[24];
+    int red, i;
+    uint32_t h = hash(2166136261u, 0x534Du | (uint32_t)proj.bank << 16 | (uint32_t)ui.sm << 20 | (uint32_t)ui.sm_held << 24);
+    const char *p = sm_prompt(t, &red);
+    h = hash(h, (uint32_t)(uint8_t)ui.sm_k | (uint32_t)ui.sm_sb << 8 | (uint32_t)(uint8_t)ui.sm_sk << 16);
+    while (*p)
+        h = hash(h, (uint8_t)*p++);
+    for (i = 0; i < NPLAY; i++)
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
+    return h;
+}
+static void lk_sm_draw(int32_t oy)
+{
+    const felucca_font_t *f = &FONT_B;
+    const int32_t top = 28 - oy, pitch = 24, bh = 22, lw = 236;
+    const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
+              del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK;
+    char t[24], nm[24];
+    int red, i;
+    const char *p = sm_prompt(t, &red);
+    cv_text(17 - text_w(&FONT_XS, "BANK") / 2, 7 - oy, &FONT_XS, "BANK", LK_LABEL);
+    lk_ktext(38, 4 - oy, &LK_F_MSG, p, red ? LK_RED : LK_GOLD);
+    for (i = 0; i < NPLAY; i++) {
+        const int32_t y = top + i * pitch, ty = y + (bh - (int32_t)f->h) / 2;
+        const int has = scene_has(proj.bank, i), cur = ui.scene_at == i, gold = proj.bank == KEY_BANK[i],
+                  asked = sm_ask() && ui.sm_k == i,
+                  src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
+        const char *s = 0;
+        int32_t w;
+        if (BANK_IS_PRESETS(proj.bank))
+            s = preset_name(i + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
+        else if (has) {
+            int n = 0;
+            scene_name(nm, proj.bank, i);
+            while (nm[n])
+                n++;
+            nm[n] = ' ';
+            if (!scene_title(proj.bank, i, nm + n + 1))
+                nm[n] = 0;
+            s = nm;
+        }
+        lk_box(2, y, lw, bh, KM_EDGE);
+        if (asked || src) {
+            const uint16_t c = src ? LK_WHITE : red ? LK_RED : LK_GOLD;
+            lk_box(2, y, lw, bh, c);
+            lk_box(3, y + 1, lw - 2, bh - 2, c);
+        }
+        if (s && cur)
+            cv_round(34, y + 2, lw - 34, bh - 4, 2, LK_GOLD);
+        if (s)
+            cv_text(38, ty, f, s, cur ? LK_BG : LK_GOLD);
+        else
+            cv_text(38, ty, f, "free", LK_LABEL);
+        if (src)
+            cv_text(lw - 2 - text_w(&LK_F_SMALL, "copying"), y + (bh - (int32_t)LK_F_SMALL.h) / 2, &LK_F_SMALL,
+                    "copying", LK_WHITE);
+        nm[0] = (char)('1' + i), nm[1] = 0;
+        w = text_w(f, nm);
+        if (gold)
+            cv_round(5, y + 2, 26, bh - 4, 2, LK_WHITE);
+        cv_text(18 - w / 2, ty, f, nm, gold ? LK_BG : LK_WHITE);
+    }
+    if (!ui.sm_held) {
+        const int32_t by = 220 - oy;
+        lk_ktext(4, by, &LK_F_SMALL, "[C#5] copy", copy ? LK_WHITE : LK_LABEL);
+        lk_ktext(236 - lk_ktext_w(&LK_F_SMALL, "[D#5] delete"), by, &LK_F_SMALL, "[D#5] delete",
+                 del ? LK_WHITE : LK_LABEL);
+    }
+}
+static void lk_smap(void)
+{
+    uint32_t h;
+    lk_sound_at();                             /* (the header's memory of the sound kept while the map is up: a bank
+                                                * picked in it isn't a change) */
+    h = lk_sm_sig();
+    if (h == ui.sig[1])
+        return;
+    ui.sig[0] = ui.sig[1] = ui.sig[2] = h;
+    cv_begin(240, 124, LK_BG);
+    lk_sm_draw(0);
+    cv_blit(0, 0);
+    cv_begin(240, 116, LK_BG);
+    lk_sm_draw(124);
+    cv_blit(0, 124);
+}
+
 /* a frame of the new look (every page since 0.3's PR H), the key map while SEL is held */
 /* between the bands: the knobs and keys read again, so a turn waits for one band's drawing, not three (on the FM-1
  * the audio nests in the drawing: at a 66 % load the picture alone took ~7 ms of wall time, the knobs 12-18 ms behind,
@@ -3947,19 +4040,23 @@ static void lk_keymap(void)
  * draws them afresh */
 static int lk_between(void)
 {
-    const int v = ui.view, km = keymap_on();
+    const int v = ui.view, km = keymap_on() | (ui.sm ? 2 : 0);
     input();
-    return ui.view != v || keymap_on() != km;
+    return ui.view != v || (keymap_on() | (ui.sm ? 2 : 0)) != km;
 }
 static void lk_frame(void)
 {
-    static int was = -1;                       /* into or out of the key map: every band afresh */
-    const int km = keymap_on();
+    static int was = -1;                       /* into or out of the key map (or the save map): every band afresh */
+    const int km = keymap_on() | (ui.sm ? 2 : 0);
     lk_osc_keep();
     if (km != was) {
         was = km;
         ui.sig[0] = ui.sig[1] = ui.sig[2] = 0;
         lcd_fill(0, 0, 240, 240, LK_BG);
+    }
+    if (km & 2) {
+        lk_smap();
+        return;
     }
     if (km) {
         lk_keymap();
