@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # naming a scene on the FM-1 (PR 5, ledger 144; Evan, 2026-12-13): in the save map, [G#4] then a scene, or [G#4]
-# while a save is shown; KNOB 1 the place, KNOB 2 the letter, [D#5] erases, SEL + [D#5] clears, [F#5] cancels, SEL
-# or SAVE done (written once). Saving over a named scene keeps its name; a copy whose name is taken gets the next
+# while a save is shown; KNOB 1 the letter, KNOB 2 the place (swapped after test build 1), [D#5] erases, SEL + [D#5] clears, [F#5] cancels, SEL
+# or SAVE done (written once); SEL + SAVE undoes the typing, again redoes it, the map staying. Saving over a named scene keeps its name; a copy whose name is taken gets the next
 # free number, the Presets counting (NIAGARA2)
 notips
 bank 3
@@ -17,16 +17,16 @@ expect stitle1 -1
 tapkey b6
 wait 200
 expect savemap 10
-spin K2 4
+spin K1 4
 wait 100
-spin K1 1
-spin K2 21
+spin K2 1
+spin K1 21
 wait 100
-spin K1 1
-spin K2 19
+spin K2 1
+spin K1 19
 wait 100
-spin K1 1
-spin K2 11
+spin K2 1
+spin K1 11
 wait 100
 shot name-typing.png
 tap SEL
@@ -67,6 +67,42 @@ wait 100
 tapkey w2
 wait 3500
 expect stitle3_NIAGARA2 1
+# SEL + SAVE: the name back as it was, the map staying; again, the typing back; done: the typing kept
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 1
+wait 100
+press SEL
+wait 50
+tap SAVE
+wait 50
+release SEL
+wait 100
+expect savemap 10
+shot name-undo.png
+press SEL
+wait 50
+tap SAVE
+wait 50
+release SEL
+wait 100
+expect savemap 10
+tap SEL
+wait 3500
+expect stitle1_DUSKA 1
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+tapkey b9
+wait 100
+tap SEL
+wait 3500
+expect stitle1_DUSK 1
 # erase, clear, cancel: the old name stays
 tap SAVE
 wait 300

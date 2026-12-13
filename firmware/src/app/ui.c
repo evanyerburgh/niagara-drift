@@ -261,6 +261,9 @@ static struct {
     uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
     uint8_t sm_fail;                   /* ... the write failed: NOT SAVED in its place */
     char sm_nm[SCENE_NAME_LEN + 1];    /* ... the name being typed (SM_NAME, PR 5) */
+    char sm_nm0[SCENE_NAME_LEN + 1];   /* ... the name as it was when naming began (SEL + SAVE's undo) */
+    char sm_nm1[SCENE_NAME_LEN + 1];   /* ... the typing undone (SEL + SAVE again: redo) */
+    uint8_t sm_cur1, sm_undone;        /* ... its cursor; the last SEL + SAVE went back (1) */
     uint8_t sm_cur;                    /* ... its cursor, 0 .. its length (one past the end adds a letter) */
     uint8_t sm_offer;                  /* ... the result shown came from the tapped map (not SAVE held): "name it" */
     uint8_t jack;                      /* the headphone jack as last read (1: in), and since when */
@@ -1758,6 +1761,8 @@ static void sm_name_open(int n)
 {
     int l;
     scene_title(proj.bank, n, ui.sm_nm);
+    memcpy(ui.sm_nm0, ui.sm_nm, sizeof ui.sm_nm0);
+    ui.sm_undone = 0;
     l = nm_len();
     ui.sm = SM_NAME;
     ui.sm_k = (int8_t)n;
@@ -1765,11 +1770,34 @@ static void sm_name_open(int n)
     ui.sm_t = plat_ms();
     ui.sm_note = 0;
 }
+/* SEL + SAVE while naming (Evan, 2026-12-13, test build 1: it closed the map; "I expected to still be on the save
+ * page"): undo, the name back as it was when naming began; again, the typing back (redo), as undo does for the sound */
+static void sm_name_undo(void)
+{
+    if (!ui.sm_undone) {
+        memcpy(ui.sm_nm1, ui.sm_nm, sizeof ui.sm_nm1);
+        ui.sm_cur1 = ui.sm_cur;
+        memcpy(ui.sm_nm, ui.sm_nm0, sizeof ui.sm_nm);
+        ui.sm_cur = (uint8_t)(nm_len() < SCENE_NAME_LEN ? nm_len() : SCENE_NAME_LEN - 1);
+    } else {
+        memcpy(ui.sm_nm, ui.sm_nm1, sizeof ui.sm_nm);
+        ui.sm_cur = ui.sm_cur1;
+    }
+    ui.sm_undone ^= 1u;
+    ui.sm_t = plat_ms();
+}
 static void sm_name_turn(int knob, int32_t e)
 {
     int l = nm_len(), c = ui.sm_cur;
     ui.sm_t = plat_ms();
-    if (knob == 0) {                           /* the cursor: 0 .. one past the end (or the last of ten) */
+    if (knob == 0) {                           /* (KNOB 1 the letter, KNOB 2 the place: Evan, 2026-12-13, test build 1:
+                                                * a letter chosen, the hand reached right to move on) */
+        knob = 1;
+    } else if (knob == 1)
+        knob = 0;
+    if (knob == 1)
+        ui.sm_undone = 0;                      /* (typed: the next SEL + SAVE undoes from here) */
+    if (knob == 0) {                           /* the place: 0 .. one past the end (or the last of ten) */
         c += e > 0 ? 1 : -1;
         if (c > l)
             c = l;
@@ -1783,7 +1811,7 @@ static void sm_name_turn(int knob, int32_t e)
                 ;
         if (k >= NM_N)
             k = 0;
-        v = (int)(((k + accel(EN_K1 + 1, e, NM_N)) % NM_N + NM_N) % NM_N);
+        v = (int)(((k + accel(EN_K1, e, NM_N)) % NM_N + NM_N) % NM_N);
         if (c >= l && NM_CH[v] == ' ')
             return;                            /* (a space past the end: nothing yet) */
         ui.sm_nm[c] = NM_CH[v];
@@ -1795,6 +1823,7 @@ static void sm_name_erase(void)                /* the letter under the cursor, o
 {
     int l = nm_len(), c = ui.sm_cur, i;
     ui.sm_t = plat_ms();
+    ui.sm_undone = 0;
     if (!l)
         return;
     if (c >= l)
@@ -1807,6 +1836,7 @@ static void sm_name_clear(void)
 {
     ui.sm_nm[0] = 0;
     ui.sm_cur = 0;
+    ui.sm_undone = 0;
     ui.sm_t = plat_ms();
 }
 static void sm_name_done(void)
@@ -2572,7 +2602,9 @@ static void button(int b)                              /* the other buttons, on 
     case B_SAVE:
         if (ui.btn >> B_SEL & 1u) {                    /* SEL + SAVE: undo (v0.3); with the save map up, only closes it */
             ui.btn_used |= 1u << B_SEL;
-            if (ui.sm)
+            if (ui.sm == SM_NAME)
+                sm_name_undo();                        /* naming: the name's undo, the map stays */
+            else if (ui.sm)
                 sm_close();
             else
                 scene_undo();
@@ -3317,7 +3349,7 @@ static void input(void)
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
             const int kp = knob_param((int)i);
-            if (ui.sm == SM_NAME) {                    /* naming: KNOB 1 the cursor, KNOB 2 the letter, not the sound */
+            if (ui.sm == SM_NAME) {                    /* naming: KNOB 1 the letter, KNOB 2 the place, not the sound */
                 sm_name_turn((int)i, e);
                 continue;
             }

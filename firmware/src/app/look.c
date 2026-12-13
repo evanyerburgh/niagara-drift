@@ -4108,8 +4108,6 @@ static uint32_t lk_sm_sig(void)
     for (p = sm_hint(t); *p; )
         h = hash(h, (uint8_t)*p++);
     if (ui.sm == SM_NAME)
-        h = hash(h, ui.btn >> B_SEL & 1u);
-    if (ui.sm == SM_NAME)
         for (i = 0; i <= SCENE_NAME_LEN; i++)
             h = hash(h, (uint8_t)ui.sm_nm[i] | (uint32_t)ui.sm_cur << 8);
     h = hash(h, (uint32_t)sm_can_name());
@@ -4182,18 +4180,15 @@ static void lk_sm_draw(int32_t oy)
         char a[16] = "NAME ";
         scene_name(a + 5, proj.bank, ui.sm_k);
         x = cv_text(4, y, &FONT_B, a, LK_GOLD);
-        {
-            const int32_t yy = y + FONT_B_BASE - LK_B(LK_F_SMALL);
-            x = cv_text(x + 6, yy, &LK_F_SMALL, "-", LK_LABEL);
-            lk_ktext(x + 6, yy, &LK_F_SMALL, "[SEL] done", LK_WHITE);
+        {                                      /* how it ends, beside the title (Evan, 2026-12-13, test build 1:
+                                                * clear all wasn't findable, shown only while SEL was held) */
+            static const char *const E[2] = {"[SEL] done", "[F#5] cancel"};
+            lk_sm_keys(x + 10, y + FONT_B_BASE - LK_B(FONT_T20), E, 2, 10, LK_WHITE);
         }
-        {
-            static const char *const W[2] = {"[D#5] erase", "[F#5] cancel"}, *const WS[1] = {"[SEL]+[D#5] clear all"};
+        {                                      /* ("erase" alone read as erase all: one letter, said) */
+            static const char *const W[2] = {"[D#5] erase letter", "[SEL]+[D#5] all"};
             y += SM_LINE;
-            if (ui.btn >> B_SEL & 1u)          /* SEL held: what it does with D#5 (the clear) */
-                lk_sm_keys(4, y, WS, 1, 16, LK_WHITE);
-            else
-                lk_sm_keys(4, y, W, 2, 16, LK_WHITE);
+            lk_sm_keys(4, y, W, 2, 14, LK_WHITE);
         }
     } else if (*p && !note) {                  /* the ask or the result */
         lk_sm_join(ln, p);
@@ -4260,7 +4255,7 @@ static void lk_sm_draw(int32_t oy)
         if (ui.sm == SM_SAVE && !note && !ui.sm_held && !fixed) {
             ;                                  /* (the actions' second line in its place) */
         } else if (ui.sm == SM_NAME) {         /* (no bank change while naming: its line says the knobs) */
-            static const char *const W[2] = {"KNOB 1 place", "KNOB 2 letter"};
+            static const char *const W[2] = {"KNOB 1 letter", "KNOB 2 place"};
             lk_sm_keys(4, yb, W, 2, 14, LK_LABEL);
             x = 0;
         } else
