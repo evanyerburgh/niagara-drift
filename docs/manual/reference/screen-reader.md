@@ -34,6 +34,7 @@ resonance 25."
 | **A key is tapped** | What it set | "Drone 1 band-pass filter" |
 | **A key of several choices, first press** | Its setting, nothing changed yet; and why it isn't heard, if it isn't | "Sub I -1 oct"; "Sub I -1 oct, turn up sub, EDIT page 2" |
 | **PLAY, a scene, a gesture** | What started or is on its way | "Play"; "to Preset 2 embers"; "wash" |
+| **The save map** | What to do, then the bank's scenes; then the question or the result | "Save map. Save, tap a scene to save to. A#4 copy, C#5 move, D#5 delete. Bank 3: scene 1, 3.1, playing; scene 2, empty; …"; "Replace 3.1? SEL replace, F#5 cancel" |
 | **You ask** | Everything on the screen: the page, whether it's playing, the sound | The page as it opens, then "Playing, on its way to Preset 3 ethership. Swell on." |
 
 The examples are the words as the Screen Reader says them; your own screen reader may pronounce them its own way.

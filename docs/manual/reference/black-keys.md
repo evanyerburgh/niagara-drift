@@ -86,3 +86,5 @@ The others:
 - **Hard sync, with drone II on an engine:** the popup adds "needs Wave, on drone II" (sync bends only the Wave
   oscillator).
 - **A key or button the screen names in a box** ("needs [F#3]", "[EDIT] page 2") blinks while the message shows.
+- **While the save map is up** ([[SAVE]] tapped), [[A#4]] copies a scene, [[C#5]] moves one, [[D#5]] deletes one and
+  [[F#5]] cancels a question ([Save a scene](scenes.md#save-a-scene)).

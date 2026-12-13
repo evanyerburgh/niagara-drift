@@ -68,6 +68,12 @@ checked by a native speaker: corrections welcome.
 | scene | シーン | |
 | bank | バンク | |
 | the map (SEL held: the bank's scenes and the gestures) | マップ | 0.5 |
+| the save map (SAVE tapped) | 保存マップ | 0.5 |
+| copy (a scene) | コピーする | 0.5 |
+| delete (a scene) | 削除する | 0.5 |
+| move (a scene) | 移動する | 0.5 |
+| swap (two scenes) | 入れ替える | 0.5 |
+| asterisk (the header's changed mark) | アスタリスク | 0.5 |
 | battery | バッテリー | its bars: 目盛り |
 | gesture | ジェスチャー | each gesture's name stays English (Weight, Wash) |
 | hold / tap / press harder | 長押し / タップ / 強く押す | |

@@ -17,7 +17,7 @@ Every combination of keys, and every hold and tap, in one place.
 |---|---|
 | [[SEL]] + [[PLAY]] | Drone II alone fades out, or back in; stopped, starts drone II alone. Drone I: [[HOME]] + [[PLAY]] |
 | [[SEL]] + [[SAVE]] | Back to the sound before your last scene tap or blend; again, forward. Keep SEL down until you've let go of SAVE |
-| [[SEL]] held | The map: the bank's scenes, the gestures, the battery ([Scene banks](scenes.md#map)) |
+| [[SEL]] held | After a second, the map: the bank's scenes, the gestures, the battery ([Scene banks](scenes.md#map)) |
 | [[SEL]] + a scene key | Picks the bank of that number, from the left ([Scene banks](scenes.md#pick-a-bank)) |
 | Tap [[SEL]] while holding a scene key | The blend stays where it is ("3.5 40% KEPT") |
 | Tap [[SEL]] while holding a gesture | It latches at the level it has reached |
@@ -49,7 +49,7 @@ Every combination of keys, and every hold and tap, in one place.
 
 | Do | What it does |
 |---|---|
-| Hold [[SAVE]], tap a white key | Save the sound on that key (not into the presets) |
+| Hold [[SAVE]], tap a white key | Save the sound on that key (not into the presets); over a scene, [[SEL]] replaces it |
 | Press a white key harder | A crossfade into its scene, as far as you press |
 | Press a white key all the way, a moment | The scene is taken: letting go keeps it |
 
