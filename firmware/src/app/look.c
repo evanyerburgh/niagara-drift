@@ -4107,6 +4107,10 @@ static uint32_t lk_sm_sig(void)
         h = hash(h, (uint8_t)*p++);
     for (p = sm_hint(t); *p; )
         h = hash(h, (uint8_t)*p++);
+    if (ui.sm == SM_NAME)
+        for (i = 0; i <= SCENE_NAME_LEN; i++)
+            h = hash(h, (uint8_t)ui.sm_nm[i] | (uint32_t)ui.sm_cur << 8);
+    h = hash(h, (uint32_t)sm_can_name());
     for (i = 0; i < NPLAY; i++)
         h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
     return h;
@@ -4125,6 +4129,31 @@ static void lk_sm_join(char *d, const char *p) /* lines as one ("REPLACE 3.1?") 
     for (n = 0; p[n] && n < 31; n++)
         d[n] = p[n] == '\n' ? ' ' : p[n];
     d[n] = 0;
+}
+/* a line of boxed keys and words from x, at SM_F if it fits in the screen, else the small size, squeezed a pixel a
+ * letter (up to 2) if it still doesn't; y is SM_F's line top (the small words sit on its baseline) */
+static void lk_sm_keys(int32_t x, int32_t y, const char *const *w, int n, int32_t gap, uint16_t c)
+{
+    const felucca_font_t *f = &SM_F;
+    int32_t tw = 0;
+    int i;
+    for (i = 0; i < n; i++)
+        tw += lk_ktext_w(f, w[i]) + (i ? gap : 0);
+    if (x + tw > 236) {
+        f = &LK_F_SMALL;
+        y += LK_B(FONT_T20) - LK_B(LK_F_SMALL);
+        cv_track = 0;
+        do {
+            tw = 0;
+            for (i = 0; i < n; i++)
+                tw += lk_ktext_w(f, w[i]) + (i ? gap : 0);
+        } while (x + tw > 236 && --cv_track >= -2);
+        if (cv_track < -2)
+            cv_track = -2;
+    }
+    for (i = 0; i < n; i++)
+        x = lk_ktext(x, y, f, w[i], c) + gap;
+    cv_track = 0;
 }
 static void lk_sm_draw(int32_t oy)
 {
@@ -4146,7 +4175,22 @@ static void lk_sm_draw(int32_t oy)
     const int note = *p && !sm_ask() && !done;
     const int32_t yb = SM_TOP_BANK - oy;       /* the bank's line */
     int32_t y = 2 - oy;                        /* the next line */
-    if (*p && !note) {                         /* the ask or the result */
+    if (ui.sm == SM_NAME) {                    /* naming (PR 5): what it names, how it ends, then its keys */
+        int32_t x;
+        char a[16] = "NAME ";
+        scene_name(a + 5, proj.bank, ui.sm_k);
+        x = cv_text(4, y, &FONT_B, a, LK_GOLD);
+        {                                      /* how it ends, beside the title (Evan, 2026-12-13, test build 1:
+                                                * clear all wasn't findable, shown only while SEL was held) */
+            static const char *const E[2] = {"[SEL] done", "[F#5] cancel"};
+            lk_sm_keys(x + 10, y + FONT_B_BASE - LK_B(FONT_T20), E, 2, 10, LK_WHITE);
+        }
+        {                                      /* ("erase" alone read as erase all: one letter, said) */
+            static const char *const W[2] = {"[D#5] erase letter", "[SEL]+[D#5] clear"};
+            y += SM_LINE;
+            lk_sm_keys(4, y, W, 2, 14, LK_WHITE);
+        }
+    } else if (*p && !note) {                  /* the ask or the result */
         lk_sm_join(ln, p);
         cv_text(4, y, &FONT_B, ln, red ? LK_RED : LK_GOLD);
         y += SM_LINE;
@@ -4154,11 +4198,15 @@ static void lk_sm_draw(int32_t oy)
             const int32_t x = lk_ktext(4, y, &SM_F, ui.sm == SM_DEL_ASK ? "[SEL] delete" : mv ? "[SEL] swap"
                                        : "[SEL] replace", LK_WHITE) + 16;   /* (the button names its action: the reviews) */
             lk_ktext(x, y, &SM_F, "[F#5] cancel", LK_WHITE);
-        }
+        } else if (sm_can_name())              /* a save just shown: name it now, if wanted */
+            lk_ktext(4, y, &SM_F, "[G#4] name it", LK_WHITE);
+        else if (ui.sm == SM_DONE && ui.sm_res == 5 && !ui.sm_fail && !room_kept())
+            lk_ktext(4, y, &SM_F, "kept until power-off", LK_WHITE);   /* (the rare FM-1 whose names can't be
+                                                                     * stored: Evan, 2026-12-13, "say it") */
     } else {
-        static const char *const ACT[4] = {"SAVE", "COPY", "DELETE", "MOVE"};
+        static const char *const ACT[5] = {"SAVE", "COPY", "DELETE", "MOVE", "NAME"};
         char a[12] = "COPY ";
-        const char *w = ACT[mv ? 3 : copy ? 1 : del ? 2 : 0];
+        const char *w = ACT[ui.sm == SM_NAME_PICK ? 4 : mv ? 3 : copy ? 1 : del ? 2 : 0];
         int32_t x;
         if (ui.sm == SM_COPY_TO) {
             if (mv)
@@ -4182,8 +4230,9 @@ static void lk_sm_draw(int32_t oy)
         if (note) {
             lk_sm_join(ln, p);
             cv_text(4, y, &SM_F, ln, LK_GOLD);
-        } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
-            lk_ktext(4, y, &SM_F, mv ? "[C#5] back" : copy ? "[A#4] back" : "[D#5] back", LK_LABEL);
+        } else if ((copy || del || ui.sm == SM_NAME_PICK) && !ui.sm_held) /* the way back to save */
+            lk_ktext(4, y, &SM_F, ui.sm == SM_NAME_PICK ? "[G#4] back to save" : mv ? "[C#5] back" : copy ? "[A#4] back"
+                     : "[D#5] back", LK_LABEL);
         (void)x;
     }
     if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */
@@ -4191,19 +4240,30 @@ static void lk_sm_draw(int32_t oy)
                                                 * 2026-12-13: the line fits at 20 px, 6 px apart) */
         const felucca_font_t *f = &SM_F;
         const int32_t gap = fixed ? 12 : 6;
-        const char *dl = "[D#5] del";
-        x = lk_ktext(x, y, f, "[A#4] copy", LK_LABEL) + gap;
-        if (!fixed)
-            x = lk_ktext(x, y, f, "[C#5] move", LK_LABEL) + gap;
-        if (!fixed)
-            lk_ktext(x, y, f, dl, LK_LABEL);
+        static const char *const A1[2] = {"[G#4] name", "[A#4] copy"}, *const A2[2] = {"[C#5] move", "[D#5] del"};
+        static const char *const PRE[1] = {"[A#4] copy"};
+        (void)f;
+        if (fixed)
+            lk_sm_keys(x, y, PRE, 1, gap, LK_LABEL);
+        else {                                 /* (PR 5's test build: four don't fit one line; two lines, the bank's
+                                                * line given up on this first screen) */
+            lk_sm_keys(x, y, A1, 2, 16, LK_LABEL);
+            lk_sm_keys(x, SM_TOP_BANK - oy, A2, 2, 16, LK_LABEL);
+        }
         cv_track = 0;
     }
     {
         int32_t x;
         ln[0] = 'B', ln[1] = 'A', ln[2] = 'N', ln[3] = 'K', ln[4] = ' ', ln[5] = BANK_L[proj.bank], ln[6] = 0;
-        x = cv_text(4, yb, &SM_F, ln, LK_WHITE);
-        if (pick) {
+        if (ui.sm == SM_SAVE && !note && !ui.sm_held && !fixed) {
+            ;                                  /* (the actions' second line in its place) */
+        } else if (ui.sm == SM_NAME) {         /* (no bank change while naming: its line says the knobs) */
+            static const char *const W[2] = {"KNOB 1 letter", "KNOB 2 cursor"};
+            lk_sm_keys(4, yb, W, 2, 14, LK_LABEL);
+            x = 0;
+        } else
+            x = cv_text(4, yb, &SM_F, ln, LK_WHITE);
+        if (pick && ui.sm != SM_NAME && !(ui.sm == SM_SAVE && !note && !ui.sm_held && !fixed)) {
             x = cv_text(x + 6, yb, &SM_F, "-", LK_LABEL);
             lk_ktext(x + 6, yb, &SM_F, "[SEL] + key to switch", fixed && (to || del || mv) ? LK_WHITE : LK_LABEL);
         }
@@ -4221,6 +4281,30 @@ static void lk_sm_draw(int32_t oy)
         if (!s && has) {
             scene_name(nm, proj.bank, i);
             s = nm;
+        }
+        if (ui.sm == SM_NAME && ui.sm_k == i) { /* the name being typed, white, a cursor under its place */
+            int l = 0, c = ui.sm_cur;
+            int32_t cx, cwid;
+            char pre[SCENE_NAME_LEN + 2], ch1[2] = {0, 0};
+            while (l < SCENE_NAME_LEN && ui.sm_nm[l])
+                l++;
+            lk_box(x, yy, cw, bh, LK_WHITE);
+            lk_box(x + 1, yy + 1, cw - 2, bh - 2, LK_WHITE);
+            ln[0] = (char)('1' + i), ln[1] = 0;
+            cv_text(x + 14 - text_w(f, ln) / 2, ty, f, ln, LK_WHITE);
+            cv_track = 0;
+            while (cv_track > -2 && text_w(f, ui.sm_nm) + (c >= l ? text_w(f, "M") : 0) > cw - (nx - x) - 3)
+                cv_track--;
+            cv_text(nx, ty, f, ui.sm_nm, LK_WHITE);
+            for (l = 0; l < c && ui.sm_nm[l]; l++)
+                pre[l] = ui.sm_nm[l];
+            pre[l] = 0;
+            ch1[0] = ui.sm_nm[c] && ui.sm_nm[c] != ' ' ? ui.sm_nm[c] : 'M';
+            cx = nx + text_w(f, pre);
+            cwid = text_w(f, ch1);
+            cv_rect(cx, ty + (int32_t)f->h, cwid > 2 ? cwid - 1 : 2, 2, LK_GOLD);
+            cv_track = 0;
+            continue;
         }
         lk_box(x, yy, cw, bh, KM_EDGE);
         if (marked || src || warned) {         /* (warned: the key a warning is about, gray while it shows) */

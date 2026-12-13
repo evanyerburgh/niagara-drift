@@ -470,12 +470,16 @@ static int scene_write(int bank, int n, const int16_t *v)
     return 0;
 }
 
-int scene_put(int bank, int n)                 /* saving over a scene clears its name (ledger 202, Evan 2026-12-12: "a
-                                                * new sound saved over it would become 3.1") */
+int scene_put(int bank, int n)                 /* a new scene goes by its number ("3.1": nobody has to name a sound
+                                                * to save it, Evan 2026-12-12); saving over a named one keeps its name
+                                                * (PR 5, Evan 2026-12-13: the name says what the key is for; the
+                                                * header's gold "*" says what's changed since) */
 {
+    const int had = scene_has(bank, n);
     if (scene_write(bank, n, proj.par))
         return -1;
-    room_name_clear(bank, n);
+    if (!had)
+        room_name_clear(bank, n);
     return 0;
 }
 
@@ -502,7 +506,7 @@ int scene_copy(int sb, int sn, int db, int dn)
         return -1;
     room_name_clear(db, dn);
     if (name[0])
-        scene_title_set(db, dn, name);
+        scene_title_unique(db, dn, name);
     return 0;
 }
 
@@ -575,6 +579,75 @@ int scene_title_set(int bank, int n, const char *s)   /* "" or 0 clears it; 0 ok
     for (i = 0; i < ROOM_NAME; i++)
         room.name[r][n][i] = s && (i == 0 || room.name[r][n][i - 1]) ? s[i] : 0;
     return 0;
+}
+
+/* names stay apart (PR 5, Evan 2026-12-13): a copy whose name is already taken, by a scene of yours or a Preset, gets
+ * the next free number, "NIAGARA" -> "NIAGARA2", "DUSK2" -> "DUSK3", "TAPE 9" -> "TAPE 10", the name cut to fit
+ * ("DREAMHOUS2"); digits after a '.' are a number's ("WAS 1.1"), not a count: "WAS 1.1 2" */
+static int name_same(const char *p, const char *s)   /* p: a stored name (up to ROOM_NAME, maybe no terminator) */
+{
+    int i;
+    for (i = 0; i < ROOM_NAME && p[i] == s[i]; i++)
+        if (!s[i])
+            return 1;
+    return i == ROOM_NAME && !s[i];
+}
+static int name_taken(const char *s, int xb, int xn)
+{
+    const int xr = room_bank(xb);
+    int r, n, k;
+    for (k = 0; k < 2 * NPLAY; k++) {
+        const char *p = preset_name(k);
+        if (p && name_same(p, s))
+            return 1;
+    }
+    for (r = 0; r < ROOM_NB; r++)
+        for (n = 0; n < NPLAY; n++)
+            if (!(r == xr && n == xn) && room.name[r][n][0] && name_same(room.name[r][n], s))
+                return 1;
+    return 0;
+}
+/* the names are kept through a power-off: the room is written (keys 9-12 empty). 0 on the rare FM-1 whose key 10 holds
+ * a sound from a first 0.3 start cut short: names live until it's off (Evan, 2026-12-13: say so when naming) */
+int room_kept(void)
+{
+    return !(proj.scene_used >> NPLAY);
+}
+int scene_title_unique(int bank, int n, const char *s)
+{
+    char t[ROOM_NAME + 1], d[8];
+    int len, b, num = 0, nd, i, k, sep = 0, cut;
+    for (len = 0; len < ROOM_NAME && s[len]; len++)
+        t[len] = s[len];
+    t[len] = 0;
+    if (!name_taken(t, bank, n))
+        return scene_title_set(bank, n, t);
+    for (b = len; b > 0 && t[b - 1] >= '0' && t[b - 1] <= '9'; b--)
+        ;
+    if (b < len && b > 0 && t[b - 1] != '.' && len - b <= 4) {   /* a count already: on from it */
+        for (i = b; i < len; i++)
+            num = num * 10 + (t[i] - '0');
+    } else {
+        b = len;
+        num = 1;
+        sep = b > 0 && t[b - 1] >= '0' && t[b - 1] <= '9';   /* "WAS 1.1" -> "WAS 1.1 2": its number isn't a count */
+    }
+    for (k = 0; k < 999; k++) {
+        int v = ++num;
+        nd = 0;
+        do d[nd++] = (char)('0' + v % 10); while ((v /= 10) && nd < 7);
+        cut = b + sep + nd > ROOM_NAME ? ROOM_NAME - sep - nd : b;   /* the stem cut to fit, its space kept
+                                                                     * ("FROM 3.7 10" -> "FROM 3. 10" never "FROM 3.710") */
+        i = cut;
+        if (sep)
+            t[i++] = ' ';
+        for (v = 0; v < nd; v++)
+            t[i + v] = d[nd - 1 - v];
+        t[i + nd] = 0;
+        if (!name_taken(t, bank, n))
+            break;
+    }
+    return scene_title_set(bank, n, t);
 }
 
 static int room_check(void);

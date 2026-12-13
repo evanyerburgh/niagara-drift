@@ -1364,7 +1364,28 @@ int main(void)
                   ((const room_t *)(store[OBJ_PROJ] + sizeof proj))->magic == ROOM_MAGIC);
         check("... kept after a restart, and not named again", project_load() == 0 && scene_title(0, 0, nm) &&
                                                               strcmp(nm, "WAS 1.1") == 0 && proj_h != 0u);
-        check("saving over a scene clears its name (\"3.1\")", scene_put(0, 0) == 0 && !scene_title(0, 0, nm));
+        check("saving over a scene keeps its name (PR 5)", scene_put(0, 0) == 0 && scene_title(0, 0, nm) &&
+                                                         strcmp(nm, "WAS 1.1") == 0);
+        check("saving to a free key: no name (\"3.4\")", !scene_has(0, 3) && scene_put(0, 3) == 0 &&
+                                                         !scene_title(0, 3, nm));
+        {
+            static const char *const T[][2] = {{"NIAGARA", "NIAGARA2"}, {"DREAMHOUSE", "DREAMHOUS2"},
+                                               {"TAPE 9", "TAPE 10"}, {"WAS 1.1", "WAS 1.1 2"}, {"ABCDEFG1.5", "ABCDEFG1 2"},
+                                               {"DUSK", "DUSK"}};
+            int k, ok = 1;
+            scene_title_set(0, 3, "TAPE 9");
+            scene_put(0, 5);
+            scene_title_set(0, 5, "ABCDEFG1.5");
+            for (k = 0; k < 6; k++) {
+                if (k == 5)
+                    scene_title_set(0, 3, "");
+                scene_put(1, 1);
+                ok &= scene_title_unique(1, 1, T[k][0]) == 0 && scene_title(1, 1, nm) && strcmp(nm, T[k][1]) == 0;
+                if (!ok)
+                    printf("      (%s -> %s)\n", T[k][0], nm);
+            }
+            check("a taken name gets the next free number (NIAGARA2, DREAMHOUS2, TAPE 10, WAS 1.1 2, ABCDEFG1 2: its space kept), a free one kept", ok);
+        }
         scene_title_set(BANK_D, 2, "DREAMHOUSE");
         check("a move to a free key: values, name and signature go with it, the old key free",
               !scene_has(2, 7) && scene_move(BANK_D, 2, 2, 7) == 0 && scene_has(2, 7) && !scene_has(BANK_D, 2) &&
@@ -1373,7 +1394,8 @@ int main(void)
             const int16_t a0 = scene_get(2, 7)[0], b0 = scene_get(0, 0)[0];
             check("a move onto a scene swaps the two, names too",
                   scene_move(2, 7, 0, 0) == 1 && scene_get(0, 0)[0] == a0 && scene_get(2, 7)[0] == b0 &&
-                      scene_title(0, 0, nm) && strcmp(nm, "DREAMHOUSE") == 0 && !scene_title(2, 7, nm));
+                      scene_title(0, 0, nm) && strcmp(nm, "DREAMHOUSE") == 0 && scene_title(2, 7, nm) &&
+                      strcmp(nm, "WAS 1.1") == 0);
         }
         check("no move from or onto the Presets", scene_move(BANK_PRESETS, 0, 2, 6) < 0 && scene_move(0, 0, BANK_PRESETS, 1) < 0);
 

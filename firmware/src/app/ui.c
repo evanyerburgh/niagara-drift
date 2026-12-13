@@ -260,6 +260,13 @@ static struct {
     uint8_t sm_res;                    /* ... SM_DONE's result: 0 stored, 1 copied, 2 deleted */
     uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
     uint8_t sm_fail;                   /* ... the write failed: NOT SAVED in its place */
+    char sm_nm[SCENE_NAME_LEN + 1];    /* ... the name being typed (SM_NAME, PR 5) */
+    char sm_nm0[SCENE_NAME_LEN + 1];   /* ... the name as it was when naming began (SEL + SAVE's undo) */
+    char sm_nm1[SCENE_NAME_LEN + 1];   /* ... the typing undone (SEL + SAVE again: redo) */
+    uint8_t sm_cur1, sm_undone;        /* ... its cursor; the last SEL + SAVE went back (1) */
+    uint8_t sm_cur;                    /* ... its cursor, 0 .. its length (one past the end adds a letter) */
+    uint8_t sm_offer;                  /* ... the result shown came from the tapped map (not SAVE held): "name it" */
+    uint8_t sm_tap;                    /* ... the map was opened by a tap (not SAVE held), kept if SAVE is let go */
     uint8_t jack;                      /* the headphone jack as last read (1: in), and since when */
     uint32_t jack_t;
     uint32_t rst_t;                    /* when the LFO reset key went down (a hold locks the LFO to the pulse) */
@@ -1643,10 +1650,12 @@ static void save_run(void)                             /* each look at the input
  * first over a filled key. SAVE again, or SM_IDLE_MS without a touch: nothing saved. SAVE held + a key is the
  * shortcut: the same map while held, the same ask; let go with no key, nothing. A knob turned or a page asked for
  * closes it (the hand went back to playing) */
-enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL_ASK, SM_DONE };
+enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL_ASK, SM_DONE, SM_NAME_PICK, SM_NAME };
 #define SM_IDLE_MS 5000u               /* (Evan: 8 s "stays up too long", 2026-12-12; 4 s "a little too short", 2026-12-13) */
 #define SM_NOTE_MS 1500u
 #define SM_DONE_MS 1500u               /* a save, copy or delete shown in the map before it goes (the subtitle rule) */
+#define SM_NAME_KEY 6                  /* G#4: name a scene (PR 5, Evan 2026-12-13: least change first, left of copy) */
+#define SM_NAME_DONE_MS 3000u          /* a save shown with "[G#4] name it": long enough to reach for it */
 #define SM_COPY_KEY 7                  /* the black keys in the map, left to right as on the screen: A#4 copy, C#5 move,
                                         * D#5 delete (Evan, 2026-12-13: least change to most; LK_BKEY's order) */
 #define SM_MOVE_KEY 8
@@ -1658,6 +1667,7 @@ static void sm_open(int held)
 {
     ui.sm = SM_SAVE;
     ui.sm_held = (uint8_t)held;
+    ui.sm_tap = (uint8_t)!held;
     ui.sm_k = -1;
     ui.sm_note = 0;
     ui.sm_t = plat_ms();
@@ -1685,6 +1695,7 @@ static void sm_done(int n, int res)            /* the result shown on the map, S
     ui.sm_fail = 0;
     ui.sm_note = 0;
     ui.sm_t = plat_ms();
+    ui.sm_offer = ui.sm_tap;                   /* (the review: SAVE held, let go during its ask, had it too) */
 }
 static void sm_store(int n)
 {
@@ -1714,7 +1725,7 @@ static void sm_copied(int n)
     if (!scene_title(proj.bank, n, t)) {       /* a scene of yours with no name: "FROM 4.1" (Evan, 2026-12-13) */
         t[0] = 'F', t[1] = 'R', t[2] = 'O', t[3] = 'M', t[4] = ' ';
         scene_name(t + 5, ui.sm_sb, ui.sm_sk);
-        scene_title_set(proj.bank, n, t);
+        scene_title_unique(proj.bank, n, t);
     }
     sm_done(n, 1);
     save_ask(SAVE_QUIET);
@@ -1728,6 +1739,127 @@ static void sm_moved(int n)                    /* moved onto a free key, or swap
     ui.dirty = 1;
     sm_done(n, r ? 4 : 3);
     save_ask(SAVE_QUIET);
+}
+/* NAMING (PR 5, ledger 144; Evan, 2026-12-13): a scene of yours named on the FM-1, as a search typed with a TV's remote:
+ * [G#4] then a scene (or [G#4] while a save is shown), its name in its box with a cursor; KNOB 1 the letter (round both
+ * ways, at once), KNOB 2 the cursor (one past the end adds a letter); [D#5] erases a letter, SEL + [D#5] clears, [F#5]
+ * cancels, SEL + SAVE undoes the typing (again: redoes); SEL or SAVE: done, written once (one dip while sound plays).
+ * While naming the map holds still: no wait, page button or left encoder closes it, the knobs don't touch the sound,
+ * and SEL held with anything else never finishes it on its release */
+static const char NM_CH[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.'&#+";
+#define NM_N ((int)sizeof NM_CH - 1)
+static int nm_len(void)
+{
+    int n = 0;
+    while (n < SCENE_NAME_LEN && ui.sm_nm[n])
+        n++;
+    return n;
+}
+static int sm_can_name(void)                   /* the result shown names a scene of yours: "[G#4] name it" */
+{
+    return ui.sm == SM_DONE && ui.sm_offer && !ui.sm_held && !ui.sm_fail && ui.sm_res != 2 && ui.sm_res != 5 && ui.sm_k >= 0 && !BANK_IS_PRESETS(proj.bank) &&
+           scene_has(proj.bank, ui.sm_k);
+}
+static void sm_name_open(int n)
+{
+    int l;
+    scene_title(proj.bank, n, ui.sm_nm);
+    memcpy(ui.sm_nm0, ui.sm_nm, sizeof ui.sm_nm0);
+    ui.sm_undone = 0;
+    l = nm_len();
+    ui.sm = SM_NAME;
+    ui.sm_k = (int8_t)n;
+    ui.sm_cur = (uint8_t)(l < SCENE_NAME_LEN ? l : SCENE_NAME_LEN - 1);
+    ui.sm_t = plat_ms();
+    ui.sm_note = 0;
+}
+/* SEL + SAVE while naming (Evan, 2026-12-13, test build 1: it closed the map; "I expected to still be on the save
+ * page"): undo, the name back as it was when naming began; again, the typing back (redo), as undo does for the sound */
+static void sm_name_undo(void)
+{
+    if (!ui.sm_undone) {
+        memcpy(ui.sm_nm1, ui.sm_nm, sizeof ui.sm_nm1);
+        ui.sm_cur1 = ui.sm_cur;
+        memcpy(ui.sm_nm, ui.sm_nm0, sizeof ui.sm_nm);
+        ui.sm_cur = (uint8_t)(nm_len() < SCENE_NAME_LEN ? nm_len() : SCENE_NAME_LEN - 1);
+    } else {
+        memcpy(ui.sm_nm, ui.sm_nm1, sizeof ui.sm_nm);
+        ui.sm_cur = ui.sm_cur1;
+    }
+    ui.sm_undone ^= 1u;
+    ui.sm_t = plat_ms();
+}
+static void sm_name_turn(int knob, int32_t e)
+{
+    int l = nm_len(), c = ui.sm_cur;
+    ui.sm_t = plat_ms();
+    if (knob == 0) {                           /* (KNOB 1 the letter, KNOB 2 the place: Evan, 2026-12-13, test build 1:
+                                                * a letter chosen, the hand reached right to move on) */
+        knob = 1;
+    } else if (knob == 1)
+        knob = 0;
+    if (knob == 1)
+        ui.sm_undone = 0;                      /* (typed: the next SEL + SAVE undoes from here) */
+    if (knob == 0) {                           /* the place: 0 .. one past the end (or the last of ten) */
+        c += e > 0 ? 1 : -1;
+        if (c > l)
+            c = l;
+        if (c > SCENE_NAME_LEN - 1)
+            c = SCENE_NAME_LEN - 1;
+        ui.sm_cur = (uint8_t)(c < 0 ? 0 : c);
+    } else if (knob == 1) {                    /* the letter, round both ways */
+        int k = 0, v;
+        if (c < l)
+            for (k = 0; k < NM_N && NM_CH[k] != ui.sm_nm[c]; k++)
+                ;
+        if (k >= NM_N)
+            k = 0;
+        v = (int)(((k + accel(EN_K1, e, NM_N)) % NM_N + NM_N) % NM_N);
+        /* (a space past the end is typed too: "TAPE 9", the review 2026-12-13; spaces left at the end go at done) */
+        ui.sm_nm[c] = NM_CH[v];
+        if (c >= l)
+            ui.sm_nm[c + 1 < SCENE_NAME_LEN + 1 ? c + 1 : SCENE_NAME_LEN] = 0;
+    }
+}
+static void sm_name_erase(void)                /* the letter under the cursor, or the last one past the end */
+{
+    int l = nm_len(), c = ui.sm_cur, i;
+    ui.sm_t = plat_ms();
+    ui.sm_undone = 0;
+    if (!l)
+        return;
+    if (c >= l)
+        c = l - 1;
+    for (i = c; i < l; i++)
+        ui.sm_nm[i] = ui.sm_nm[i + 1];
+    ui.sm_cur = (uint8_t)c;
+}
+static void sm_name_clear(void)
+{
+    ui.sm_nm[0] = 0;
+    ui.sm_cur = 0;
+    ui.sm_undone = 0;
+    ui.sm_t = plat_ms();
+}
+static void sm_name_done(void)
+{
+    char old[SCENE_NAME_LEN + 1];
+    int l = nm_len(), i;
+    const int n = ui.sm_k;
+    while (l > 0 && ui.sm_nm[l - 1] == ' ')
+        ui.sm_nm[--l] = 0;                     /* (spaces at the end go) */
+    scene_title(proj.bank, n, old);
+    for (i = 0; i <= SCENE_NAME_LEN && old[i] == ui.sm_nm[i] && old[i]; i++)
+        ;
+    if (old[i] == ui.sm_nm[i]) {               /* the same name: no write */
+        sm_done(n, 5);
+        ui.sm_wr = 0;
+        return;
+    }
+    scene_title_set(proj.bank, n, ui.sm_nm);
+    ui.dirty = 1;
+    sm_done(n, 5);
+    save_ask(SAVE_QUIET);                      /* once, here (a dip while sound plays) */
 }
 static void sm_key(int n)                      /* a scene key in the map */
 {
@@ -1774,6 +1906,14 @@ static void sm_key(int n)                      /* a scene key in the map */
         else
             sm_copied(n);
         break;
+    case SM_NAME_PICK:
+        if (fixed)
+            sm_say("Presets: copy\nto name", n);
+        else if (!has)
+            sm_say("Empty: save\nhere first", n);
+        else
+            sm_name_open(n);
+        break;
     case SM_DEL: case SM_DEL_ASK:
         if (ui.sm == SM_DEL_ASK && ui.sm_k == n) {
             ;                                  /* the asked scene again: nothing */
@@ -1796,7 +1936,9 @@ static void sm_sel(void)                       /* SEL tapped in the map: yes to 
     ui.sm_note = 0;
     if (n < 0)
         return;
-    if (ui.sm == SM_ASK) {
+    if (ui.sm == SM_NAME) {
+        sm_name_done();
+    } else if (ui.sm == SM_ASK) {
         sm_store(n);
     } else if (ui.sm == SM_COPY_ASK) {
         if (ui.sm_mv)
@@ -1816,6 +1958,23 @@ static void sm_black(int i)                    /* a black key in the map: move, 
     ui.sm_t = plat_ms();
     if (ui.sm_held)                            /* (the held map: letting go is its cancel) */
         return;
+    if (ui.sm == SM_NAME) {                    /* naming: erase, cancel (SEL + D#5, the clear: sm_keys) */
+        if (i == SM_DEL_KEY)
+            sm_name_erase();
+        else if (i == SM_CANCEL_KEY) {
+            ui.sm = SM_SAVE;                   /* the old name kept, back to the map */
+            ui.sm_k = -1;
+        }
+        return;
+    }
+    if (i == SM_NAME_KEY && BANK_IS_PRESETS(proj.bank) && ui.sm != SM_NAME_PICK)
+        return;                                /* (as move and delete: not on the Presets' banks, where it isn't shown) */
+    if (i == SM_NAME_KEY) {                    /* name: a scene to tap; tapped again, back to save */
+        ui.sm = ui.sm == SM_NAME_PICK ? SM_SAVE : SM_NAME_PICK;
+        ui.sm_k = -1;
+        ui.sm_note = 0;
+        return;
+    }
     if (i == SM_CANCEL_KEY) {
         if (sm_ask())
             sm_back();
@@ -1838,7 +1997,7 @@ static void sm_black(int i)                    /* a black key in the map: move, 
  * lines; "" while picking (sm_hint says what to tap, small) */
 static const char *sm_prompt(char *t, int *red)   /* red: the delete's ask */
 {
-    static const char *const R[5] = {"SAVED TO\n", "COPIED\nTO ", "DELETED\n", "MOVED\nTO ", ""};
+    static const char *const R[6] = {"SAVED TO\n", "COPIED\nTO ", "DELETED\n", "MOVED\nTO ", "", "NAMED\n"};
     const char *p;
     int i = 0;
     *red = 0;
@@ -1850,8 +2009,25 @@ static const char *sm_prompt(char *t, int *red)   /* red: the delete's ask */
         *red = 1;
         return "NOT SAVED\nFLASH\nERROR";
     }
+    if (ui.sm == SM_DONE && ui.sm_res == 5) {  /* "NAMED DUSK" (the review: "NAMED 3.1" read as the name not taken);
+                                                * emptied, "CLEARED 3.1" */
+        char w[SCENE_NAME_LEN + 1];
+        const char *nm = scene_word(proj.bank, ui.sm_k, w);
+        for (p = nm ? "NAMED\n" : "CLEARED\n"; *p; )
+            t[i++] = *p++;
+        if (nm)
+            for (p = nm; *p; )
+                t[i++] = *p++;
+        else {
+            scene_name(t + i, proj.bank, ui.sm_k);
+            while (t[i])
+                i++;
+        }
+        t[i] = 0;
+        return t;
+    }
     if (ui.sm == SM_DONE)
-        p = R[ui.sm_res % 5u];
+        p = R[ui.sm_res % 6u];
     else if (sm_ask())
         p = ui.sm == SM_DEL_ASK ? "DELETE\n" : "REPLACE\n";
     else
@@ -1884,6 +2060,7 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
     /* on a Presets bank too: what to tap, the warning only once a Preset is tapped (Evan, 2026-12-12: "not give the
      * warning till after I tap a preset") */
     case SM_SAVE: return "tap a scene\nto save to";
+    case SM_NAME_PICK: return "tap a scene\nto name";
     case SM_COPY_TO: return ui.sm_mv ? "tap a scene\nto move to" : "tap a scene\nto copy to";
     case SM_COPY: return ui.sm_mv ? "tap a scene\nto move" : "tap a scene\nto copy";
     case SM_DEL:                               /* (a Presets bank: what to tap, the warning on a tap) */
@@ -1907,7 +2084,11 @@ static int sm_keys(uint32_t ch, uint32_t keys)
             ui.sm_wr = 0;
             ui.sm_t = plat_ms();
         }
-        if (plat_ms() - ui.sm_t < SM_DONE_MS && !(ch & keys))
+        if (sm_can_name() && ((ch & keys) >> BLACK_K[SM_NAME_KEY] & 1u)) {
+            sm_name_open(ui.sm_k);             /* "[G#4] name it": the scene just saved */
+            return 1;
+        }
+        if (plat_ms() - ui.sm_t < (sm_can_name() ? SM_NAME_DONE_MS : SM_DONE_MS) && !(ch & keys))
             return 1;
         if (ui.sm_res != 2 || ui.sm_held) {
             sm_close();
@@ -1916,6 +2097,20 @@ static int sm_keys(uint32_t ch, uint32_t keys)
         ui.sm = SM_DEL;                        /* a delete: the map stays, still deleting (Evan, 2026-12-12) */
         ui.sm_k = -1;
         ui.sm_t = plat_ms();
+    }
+    if (ui.sm == SM_NAME) {                    /* naming: the keys type, nothing else; no wait closes it */
+        if ((ch & keys) && (ui.btn >> B_SEL & 1u))
+            ui.btn_used |= 1u << B_SEL;        /* (SEL + a key: not "done" on SEL's release) */
+        if ((ch & keys) >> BLACK_K[SM_DEL_KEY] & 1u) {
+            if (ui.btn >> B_SEL & 1u) {
+                ui.btn_used |= 1u << B_SEL;
+                sm_name_clear();
+            } else
+                sm_name_erase();
+        }
+        if ((ch & keys) >> BLACK_K[SM_CANCEL_KEY] & 1u)
+            sm_black(SM_CANCEL_KEY);
+        return 1;
     }
     if (!ui.sm_held && plat_ms() - ui.sm_t >= SM_IDLE_MS && !ui.btn) {
         sm_close();                            /* a wait: nothing saved */
@@ -2430,10 +2625,14 @@ static void button(int b)                              /* the other buttons, on 
     case B_SAVE:
         if (ui.btn >> B_SEL & 1u) {                    /* SEL + SAVE: undo (v0.3); with the save map up, only closes it */
             ui.btn_used |= 1u << B_SEL;
-            if (ui.sm)
+            if (ui.sm == SM_NAME)
+                ;                                      /* (naming: undone on SAVE's press, above) */
+            else if (ui.sm)
                 sm_close();
             else
                 scene_undo();
+        } else if (ui.sm == SM_NAME) {                 /* naming: SAVE is done, as SEL */
+            sm_name_done();
         } else if (ui.sm) {                            /* SAVE again, or the shortcut let go with no key: nothing */
             sm_close();
         } else {
@@ -2955,8 +3154,25 @@ static void input(void)
     }
     for (i = 0; i < NB; i++) {
         uint32_t m = 1u << i;
+        static uint32_t nm_swallow;                    /* page buttons pressed while naming: their release too */
         if (!(ch & m))
             continue;
+        if (ui.sm == SM_NAME && (btn & m) && i != B_SEL && (btn >> B_SEL & 1u)) {
+            ui.btn_used |= 1u << B_SEL;                /* SEL + anything while naming: SEL's release isn't "done" */
+            if (i == B_SAVE) {                         /* SEL + SAVE: the name's undo, on SAVE's press, so the order
+                                                        * they're let go in doesn't matter (the review, 2026-12-13) */
+                ui.btn_used |= m;
+                sm_name_undo();
+                continue;
+            }
+        }
+        if (page_btn((int)i) >= 0 && ((ui.sm == SM_NAME && (btn & m)) || (nm_swallow & m))) {
+            if (btn & m)                               /* naming: a page button does nothing (Evan, 2026-12-13: */
+                nm_swallow |= m;                       /* "ignored while naming"; the typing kept) */
+            else
+                nm_swallow &= ~m;
+            continue;
+        }
         if (page_btn((int)i) >= 0) {                   /* page buttons: on the press and the release */
             if ((btn & m) && ui.sm)
                 sm_close();                            /* (a page asked for: the save map gives way, nothing saved) */
@@ -3072,8 +3288,10 @@ static void input(void)
                 save_dn = plat_ms() | 1u;
             if ((int32_t)(plat_ms() - save_dn) >= (int32_t)HOLD_MS && !(ui.btn_used >> B_SAVE & 1u)) {   /* (signed:
                                                         * save_dn is the press's time | 1, a ms ahead on an even one) */
-                if (btn >> B_SEL & 1u)
-                    say_c("LET GO: UNDO", 0, K_GOLD);
+                if (btn >> B_SEL & 1u) {
+                    if (ui.sm != SM_NAME)              /* (naming: SEL + SAVE undid the typing already) */
+                        say_c("LET GO: UNDO", 0, K_GOLD);
+                }
                 else if (!ui.sm)
                     sm_open(1);                        /* the shortcut: the save map while it's held (0.5) */
             }
@@ -3158,6 +3376,11 @@ static void input(void)
         int32_t ek[3];
         for (i = 0; i < 3; i++)
             ek[i] = plat_enc(KN[i]);
+        if (ui.sm == SM_NAME) {                        /* naming: the left encoders do nothing (the typing kept) */
+            if ((ek[0] || ek[1] || ek[2]) && (ui.btn >> B_SEL & 1u))
+                ui.btn_used |= 1u << B_SEL;
+            ek[0] = ek[1] = ek[2] = 0;
+        }
         if (ui.sm && (ek[0] || ek[1] || ek[2]))
             sm_close();
         e = ek[0];
@@ -3171,6 +3394,12 @@ static void input(void)
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
             const int kp = knob_param((int)i);
+            if (ui.sm == SM_NAME) {                    /* naming: KNOB 1 the letter, KNOB 2 the cursor, not the sound */
+                if (ui.btn >> B_SEL & 1u)
+                    ui.btn_used |= 1u << B_SEL;
+                sm_name_turn((int)i, e);
+                continue;
+            }
             sm_close();
             knob_turn((int)i, e);
             if (ui.btn >> B_SEL & 1u)
@@ -3589,6 +3818,14 @@ static void leds(void)
             k[BLACK_K[SM_COPY_KEY]] = !copy || blink(1000u) ? 255 : 0;
             k[BLACK_K[SM_DEL_KEY]] = BANK_IS_PRESETS(proj.bank) && !del ? 0 : !del || blink(1000u) ? 255 : 0;
         }
+        if (!ui.sm_held && ui.sm != SM_NAME)          /* name: lit, winking while picking or offered after a save */
+            k[BLACK_K[SM_NAME_KEY]] = ui.sm == SM_NAME_PICK || sm_can_name() ? (blink(1000u) ? 255 : 0)
+                                      : ui.sm == SM_DONE || BANK_IS_PRESETS(proj.bank) ? 0 : 255;
+        if (ui.sm == SM_NAME) {                        /* naming: erase and cancel lit, the rest dark */
+            k[BLACK_K[SM_MOVE_KEY]] = k[BLACK_K[SM_COPY_KEY]] = 0;
+            k[BLACK_K[SM_DEL_KEY]] = k[BLACK_K[SM_CANCEL_KEY]] = 255;
+            b[B_SEL] = 255;
+        }
         if (sm_ask())
             k[BLACK_K[SM_CANCEL_KEY]] = 255;
         for (i = 0; i < NPLAY; i++)
@@ -3773,6 +4010,8 @@ static struct {
     uint8_t started, said;
     uint32_t km;                               /* the SEL map said last (its bank, + 1; 0: not up) */
     uint32_t sm;                               /* the save map said last (lk_sm_sig; 0: not up) */
+    char nm[SCENE_NAME_LEN + 1];               /* naming: the name and cursor said last (only what changed is said) */
+    int8_t nm_cur, nm_on;
     uint32_t hint[3];                          /* each drone's key hints and the page's, hashed: a key press is said */
     char glab[2][16];
 } sp;
@@ -4346,6 +4585,89 @@ static void sp_map(int open)
 /* the save map as said, as the screen says it (the reviews, 2026-12-12): what to tap or the ask ("Save, tap a scene
  * to save to", "Replace 3.1? [SEL] yes, [F#5] cancel"), then on SAVE's first screen copy and delete, then the bank's
  * scenes ("Bank 3: scene 1, 3.1; scene 2, empty; ..."); a pick inside it says the new line */
+/* naming, for the reader (the review, 2026-12-13: a blind player couldn't name a scene): on opening, the scene, the
+ * name spelled and the controls; then only what changed, once the hand rests: the letter turned to, the cursor's
+ * letter and place, or the whole name after an erase or a clear */
+static void sp_letter(char c, int past)
+{
+    char t[2];
+    if (past)
+        sp_cat("end");
+    else if (c == ' ')
+        sp_cat("space");
+    else if (c == '-')
+        sp_cat("dash");
+    else if (c == '.')
+        sp_cat("dot");
+    else if (c == '\'')
+        sp_cat("apostrophe");
+    else if (c == '&')
+        sp_cat("and sign");
+    else if (c == '#')
+        sp_cat("number sign");
+    else if (c == '+')
+        sp_cat("plus");
+    else {
+        t[0] = c, t[1] = 0;
+        sp_cat(t);
+    }
+}
+static void sp_spell(void)
+{
+    int i, l = nm_len();
+    if (!l) {
+        sp_cat("no name");
+        return;
+    }
+    for (i = 0; i < l; i++) {
+        if (i)
+            sp_cat(" ");
+        sp_letter(ui.sm_nm[i], 0);
+    }
+}
+static void sp_place(void)
+{
+    char t[6];
+    const int c = ui.sm_cur, l = nm_len();
+    sp_letter(c < l ? ui.sm_nm[c] : ' ', c >= l);
+    sp_cat(", place ");
+    itoa_u((uint32_t)c + 1u, t);
+    sp_cat(t);
+}
+static int sp_naming(void)                       /* 1: something said (sp_buf), 0 nothing changed */
+{
+    char t[8];
+    const int l = nm_len(), first = !sp.nm_on;
+    int i, ol;
+    for (ol = 0; ol < SCENE_NAME_LEN && sp.nm[ol]; ol++)
+        ;
+    sp_start();
+    if (first) {
+        sp_cat("Naming ");
+        scene_name(t, proj.bank, ui.sm_k);
+        sp_cat(t);
+        sp_cat(": ");
+        sp_spell();
+        sp_cat(". KNOB 1 letter, KNOB 2 cursor, [D#5] erase letter, [SEL] + [D#5] clear, [SEL] done, [F#5] cancel");
+    } else if (l < ol || l > ol + 1) {
+        sp_spell();                            /* erased, cleared or undone: the whole name */
+        sp_cat(". ");
+        sp_place();
+    } else if (ui.sm_cur != sp.nm_cur) {
+        sp_place();                            /* the cursor moved: its letter and place */
+    } else {
+        for (i = 0; i <= SCENE_NAME_LEN && sp.nm[i] == ui.sm_nm[i] && sp.nm[i]; i++)
+            ;
+        if (sp.nm[i] == ui.sm_nm[i])
+            return 0;
+        sp_letter(ui.sm_nm[ui.sm_cur], 0);     /* a letter turned: it alone */
+    }
+    for (i = 0; i <= SCENE_NAME_LEN; i++)
+        sp.nm[i] = ui.sm_nm[i];
+    sp.nm_cur = (int8_t)ui.sm_cur;
+    sp.nm_on = 1;
+    return 1;
+}
 static void sp_smap(int open)
 {
     char t[24];
@@ -4358,6 +4680,17 @@ static void sp_smap(int open)
     if (ui.sm == SM_DONE || sm_ask()) {        /* the result or the ask, the scene by its name ("3.1") */
         static const char *const W[5] = {"Saved to ", "Copied to ", "Deleted ", "Moved to ", "Swapped "};
         const int swap = ui.sm_mv && (ui.sm == SM_COPY_ASK || (ui.sm == SM_DONE && ui.sm_res == 4));
+        if (ui.sm == SM_DONE && ui.sm_res == 5) {   /* "Named DUSK" (or "Cleared 3.1"), as the others: "Saved to" */
+            char w[SCENE_NAME_LEN + 1];
+            const char *nm = scene_word(proj.bank, ui.sm_k, w);
+            sp_cat(nm ? "Named " : "Cleared ");
+            if (!nm)
+                scene_name(t, proj.bank, ui.sm_k);
+            sp_cat(nm ? nm : t);
+            if (!ui.sm_fail && !room_kept())
+                sp_cat(", kept until power-off");
+            goto bank;
+        }
         sp_cat(ui.sm == SM_DONE ? W[ui.sm_res % 5u] : ui.sm == SM_DEL_ASK ? "Delete " : swap ? "Swap " : "Replace ");
         if (swap) {
             scene_name(t, ui.sm_sb, ui.sm_sk);
@@ -4369,6 +4702,8 @@ static void sp_smap(int open)
         if (sm_ask())
             sp_cat(ui.sm == SM_DEL_ASK ? "? [SEL] delete, [F#5] cancel"
                    : swap ? "? [SEL] swap, [F#5] cancel" : "? [SEL] replace, [F#5] cancel");
+        else if (sm_can_name())
+            sp_cat(". [G#4] name it");
     } else if (note) {                         /* a warning (its lines read as one) */
         for (n = 0; p[n] && n < 23; n++)
             t[n] = p[n] == '\n' ? ' ' : p[n];
@@ -4381,15 +4716,19 @@ static void sp_smap(int open)
             sp_cat(t);
             sp_cat(", ");
         } else
-            sp_cat(ui.sm == SM_COPY ? (ui.sm_mv ? "Move, " : "Copy, ") : ui.sm == SM_DEL ? "Delete, " : "Save, ");
+            sp_cat(ui.sm == SM_COPY ? (ui.sm_mv ? "Move, " : "Copy, ") : ui.sm == SM_DEL ? "Delete, "
+                   : ui.sm == SM_NAME_PICK ? "Name, " : "Save, ");
         p = sm_hint(t);
         for (n = 0; p[n] && n < 23; n++)       /* (its two lines read as one) */
             t[n] = p[n] == '\n' ? ' ' : p[n];
         t[n] = 0;
         sp_cat(t);
         if (ui.sm == SM_SAVE && !ui.sm_held)
-            sp_cat(BANK_IS_PRESETS(proj.bank) ? ". [A#4] copy" : ". [A#4] copy, [C#5] move, [D#5] delete");
+            sp_cat(BANK_IS_PRESETS(proj.bank) ? ". [A#4] copy" : ". [G#4] name, [A#4] copy, [C#5] move, [D#5] delete");
+        else if (ui.sm == SM_NAME_PICK)
+            sp_cat(". [G#4] back to save");
     }
+bank:
     sp_cat(". Bank ");
     t[0] = BANK_L[proj.bank], t[1] = 0;
     sp_cat(t);
@@ -4450,6 +4789,12 @@ static void speak(void)
         if (sm != sp.sm) {                            /* the save map up, or something picked in it */
             const int open = !sp.sm;
             sp.sm = sm;
+            if (sm && ui.sm == SM_NAME) {
+                if (sp_naming())               /* naming: what changed, once the hand rests */
+                    ann_later(sp_buf, ANN_NOW, 200u, now);
+                return;
+            }
+            sp.nm_on = 0;
             if (sm) {
                 sp_smap(open);
                 sp_send(0);

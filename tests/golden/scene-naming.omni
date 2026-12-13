@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the same-samples check (tools/same_samples.py): naming a scene on the FM-1 (PR 5): a save, [G#4] name it, letters
+# typed, the cursor moved, a letter erased, SEL + SAVE's undo and redo, done (one write while sound plays), a copy's
+# next free number, a page button ignored while naming. The sound must not move while naming. Rendered by this branch
+# and by main; not a test of its own (no expectations).
+plainstart
+notips
+bank 3
+set 71 0
+tap PLAY
+wait 1500
+wav scene-naming.wav
+tap SAVE
+wait 300
+tapkey w0
+wait 400
+tapkey b6
+wait 200
+shot naming-open.png
+spin K1 4
+wait 100
+spin K2 1
+spin K1 21
+wait 100
+spin K2 1
+spin K1 19
+wait 100
+spin K2 1
+spin K1 11
+wait 100
+tap FX
+wait 100
+spin K3 5
+wait 100
+shot naming-typed.png
+tapkey b9
+wait 100
+press SEL
+wait 50
+press SAVE
+wait 50
+release SAVE
+release SEL
+wait 100
+press SEL
+wait 50
+press SAVE
+wait 50
+release SEL
+release SAVE
+wait 100
+tap SEL
+wait 600
+shot naming-done.png
+wait 3500
+tap SAVE
+wait 300
+tapkey b7
+wait 100
+tapkey w0
+wait 100
+tapkey w1
+wait 3500
+shot naming-copied.png
+wavstop

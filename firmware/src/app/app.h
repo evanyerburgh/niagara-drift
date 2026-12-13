@@ -136,6 +136,8 @@ int scene_move(int sb, int sn, int db, int dn); /* a scene of yours moved to dn 
                                                  * with the scene there, -1 not done */
 int scene_title(int bank, int n, char *out);   /* a scene of yours: its name into out (SCENE_NAME_LEN + 1); 1 = named */
 int scene_title_set(int bank, int n, const char *s);   /* ... named (0 or "": none); 0 ok, -1 not a scene of yours */
+int scene_title_unique(int bank, int n, const char *s);
+int room_kept(void);                           /* the names survive a power-off (0: until off) */   /* ... a taken name gets the next free number (NIAGARA2) */
 void project_apply(void);                /* every value to the engine (boot, load) */
 
 void ui_init(void);

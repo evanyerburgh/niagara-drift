@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# naming a scene on the FM-1 (PR 5, ledger 144; Evan, 2026-12-13): in the save map, [G#4] then a scene, or [G#4]
+# while a save is shown; KNOB 1 the letter, KNOB 2 the place (swapped after test build 1), [D#5] erases, SEL + [D#5] clears, [F#5] cancels, SEL
+# or SAVE done (written once); SEL + SAVE undoes the typing, again redoes it, the map staying. Saving over a named scene keeps its name; a copy whose name is taken gets the next
+# free number, the Presets counting (NIAGARA2)
+notips
+listen
+bank 3
+tap PLAY
+wait 1500
+tap SAVE
+wait 300
+shot name-map.png
+tapkey w0
+wait 600
+shot name-offer.png
+expect stitle1 -1
+tapkey b6
+wait 200
+expect savemap 10
+spin K1 4
+wait 100
+spin K2 1
+spin K1 21
+wait 100
+spin K2 1
+spin K1 19
+wait 100
+spin K2 1
+spin K1 11
+wait 100
+shot name-typing.png
+tap SEL
+wait 3500
+expect stitle1_DUSK 1
+shot name-done-header.png
+# saving over keeps the name
+tap SAVE
+wait 300
+tapkey w0
+wait 300
+tap SEL
+wait 3500
+expect stitle1_DUSK 1
+# a copy: DUSK2
+tap SAVE
+wait 300
+tapkey b7
+wait 100
+tapkey w0
+wait 100
+tapkey w1
+wait 3500
+expect stitle2_DUSK2 1
+# a Preset's copy: NIAGARA is taken by 1.2, so NIAGARA2
+tap SAVE
+wait 300
+tapkey b7
+press SEL
+tapkey w0
+release SEL
+wait 100
+tapkey w1
+press SEL
+tapkey w2
+release SEL
+wait 100
+tapkey w2
+wait 3500
+expect stitle3_NIAGARA2 1
+# SEL + SAVE: the name back as it was, the map staying; again, the typing back; done: the typing kept
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 1
+wait 100
+press SEL
+wait 50
+tap SAVE
+wait 50
+release SEL
+wait 100
+expect savemap 10
+shot name-undo.png
+press SEL
+wait 50
+tap SAVE
+wait 50
+release SEL
+wait 100
+expect savemap 10
+tap SEL
+wait 3500
+expect stitle1_DUSKA 1
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+tapkey b9
+wait 100
+tap SEL
+wait 3500
+expect stitle1_DUSK 1
+# erase, clear, cancel: the old name stays
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+tapkey b9
+wait 100
+shot name-erase.png
+press SEL
+wait 50
+shot name-sel.png
+tapkey b9
+wait 50
+release SEL
+wait 100
+shot name-clear.png
+expect savemap 10
+tapkey b10
+wait 100
+expect savemap 1
+tap SAVE
+wait 300
+expect stitle1_DUSK 1
+tap SAVE
+wait 300
+tapkey b6
+shot name-pick.png
+reboot
+wait 300
+expect stitle1_DUSK 1
+expect stitle2_DUSK2 1
+expect stitle3_NIAGARA2 1
+# the review's cases (2026-12-13): SEL + SAVE with SEL let go first still undoes, nothing written; SEL + a white key
+# or a knob never finishes on SEL's release; a page button does nothing while naming
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 1
+wait 100
+press SEL
+wait 50
+press SAVE
+wait 50
+release SEL
+wait 50
+release SAVE
+wait 100
+expect savemap 10
+expect stitle1_DUSK 1
+press SEL
+tapkey w3
+spin K1 1
+release SEL
+wait 100
+expect savemap 10
+expect stitle1_DUSK 1
+tap FX
+wait 100
+tap HOME
+wait 100
+expect savemap 10
+tapkey b10
+wait 100
+tap SAVE
+wait 300
+expect savemap 0
+# a space typed past the end: "DUSK 9"
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 43
+spin K2 1
+spin K1 36
+wait 300
+said 9,_place_6
+tap SEL
+wait 3500
+expect stitle1_DUSK_9 1
+# the reader: naming said on opening, a letter as it's turned, the result by its name
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 400
+said Naming_3.1:_D_U_S_K_space_9
+spin K1 1
+wait 400
+said A
+tapkey b9
+wait 400
+said D_U_S_K_space_9
+tap SEL
+wait 600
+said Named_DUSK_9
+wait 3500
+# the Presets' bank: G#4 dark and does nothing
+bank 1
+tap SAVE
+wait 300
+tapkey b6
+wait 100
+expect savemap 1
+tap SAVE
+wait 300
+
