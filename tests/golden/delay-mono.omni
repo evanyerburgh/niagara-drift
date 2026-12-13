@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the delay from a stereo type to a mono one (0.5, the QA's tick in Sibyl -> Dreamhouse): Wide to Tape, the right's
+# echoes glide over to the left's in 50 ms before it settles (it had jumped to them at once, a tick on the right).
+# Delay mix 60, repeats 70; the sound, for same-samples
+notips
+phones 1
+tap PLAY
+wait 2000
+set 62 60
+set 61 70
+set 94 1
+wait 15000
+wav delay-mono.wav
+wait 1000
+set 94 3
+wait 3000
+wavstop
