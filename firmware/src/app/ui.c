@@ -293,6 +293,10 @@ static struct {
     int16_t visit_back[DR_NPARAMS];    /* ... and the sound before it: where letting go morphs back to */
     int8_t scene_at;                   /* the scene the sound is (stored or recalled, no hand on it since), or -1:
                                         * its white key blinks (Evan, on the FM-1, 2026-10-14) */
+    int16_t away;                      /* ... the sound's scene on a bank not up (bank << 4 | key; -1 none): kept when
+                                        * the player picks another bank, so a glide arriving there, a hand on the sound
+                                        * and coming back are all followed (Evan, 2026-12-13: a fade from 4.2 to 3.5
+                                        * as one within a bank) */
     int8_t visit_from;                 /* ... before a visit: where letting go comes back to */
     uint8_t loop;                      /* the motion loop: L_IDLE, L_REC, L_PLAY */
     uint32_t loop_t0, loop_len;        /* recording: its start; playing: this pass's start, the length */
@@ -850,6 +854,7 @@ static int pl_shown(int g) { (void)g; return 0; }
 #endif
 
 static void hands_on(int p);
+static void touched(void);
 /* the choice a list shows: one waiting, else the sound's (an engine: Osc's, pl_shown) */
 static int list_shown(int p)
 {
@@ -1021,7 +1026,7 @@ static void list_commit(int now)
 #endif
     if (p == P_LFO_W1 || p == P_LFO_W2 || key_list(p)) {
         hands_on(p);                           /* a scene on its way leaves it alone */
-        ui.scene_at = -1;
+        touched();
     }
     param_set(p, v);
     loop_note(p, v, 0);
@@ -1296,6 +1301,22 @@ static void hands_on(int p)
 }
 static int hands_has(int p) { return (int)(ui.hands[p / 64] >> (p % 64) & 1u); }
 static void hands_clear(void) { memset(ui.hands, 0, sizeof ui.hands); }
+static void touched(void)                      /* a hand on the sound: no longer a scene's, on any bank */
+{
+    ui.scene_at = -1;
+    ui.away = -1;
+}
+static void bank_go(uint8_t bk)                /* another bank up: the sound's scene kept as away, or found again */
+{
+    if (ui.scene_at >= 0)
+        ui.away = (int16_t)(proj.bank << 4 | ui.scene_at);
+    proj.bank = bk;
+    ui.scene_at = -1;
+    if (ui.away >= 0 && ui.away >> 4 == bk) {
+        ui.scene_at = (int8_t)(ui.away & 15);
+        ui.away = -1;
+    }
+}
 
 static void wave_step(int w, int dir)          /* a tap: the list's next wave, started once the taps rest (0.4) */
 {
@@ -1917,8 +1938,7 @@ static int sm_keys(uint32_t ch, uint32_t keys)
             ui.sm_t = plat_ms();
             ui.sm_note = 0;
             if (proj.bank != KEY_BANK[i]) {
-                proj.bank = KEY_BANK[i];
-                ui.scene_at = -1;
+                bank_go(KEY_BANK[i]);
                 mark_dirty();
                 sm_back();                     /* (delete stays delete on the Presets: a tap says why not) */
             }
@@ -2102,7 +2122,7 @@ static void scene_play(int bank, int n)
     hands_clear();
     ui.morph = (int8_t)n;
     ui.morph_lin = 0;
-    ui.scene_at = -1;
+    touched();
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
     blend_fast = 0.0f;
@@ -2355,7 +2375,7 @@ static void press_keep(int n)
 {
     char t[16];
     ui.press = -1;
-    ui.scene_at = -1;
+    touched();
     press_undo();
     say_c(press_label(t, n), "KEPT", K_GOLD);
     loop_note(LP_BLEND_X, (int)(ui.press_x * 1000.0f + 0.5f), 0);   /* the loop: where it was kept, and let go */
@@ -2828,7 +2848,7 @@ static void global_turn(int role, int p, const char *name, int32_t e)
 {
     char t[12];
     const dr_param_t *in = dr_param_info(p);
-    ui.scene_at = -1;                          /* a hand on the sound */
+    touched();                                 /* a hand on the sound */
     hands_on(p);                               /* a scene on its way leaves it alone (the morph goes on) */
     if (in->hi - in->lo > 24)
         cont_turn(p, role, e);                 /* the LFO rate glides as a knob on the page does */
@@ -3029,7 +3049,7 @@ static void input(void)
         if ((ch & keys) >> BLACK_K[i] & 1u) {
             sw_toggle(w);                              /* LFO reset: at once, on the press */
             if (w.s != S_LFORESET)
-                ui.scene_at = -1;
+                touched();
             if (w.s == S_LFORESET) {
                 ui.rst_t = plat_ms();
                 ui.rst_done = 0;
@@ -3039,7 +3059,7 @@ static void input(void)
             int on = !proj.par[P_LFO_LOCK];            /* held: the LFO locked to the pulse's bars, or free */
             hands_on(P_LFO_LOCK);
             param_set(P_LFO_LOCK, on);
-            ui.scene_at = -1;
+            touched();
             list_say(P_LFO_LOCK, on);                  /* in the popup, as the keys' settings (0.4; "swell off" in
                                                         * it when locked to a Swell that's off) */
             ui.rst_done = 1;
@@ -3080,8 +3100,7 @@ static void input(void)
                     continue;
                 ui.km_bank = 1;                        /* the map stays up while banks are picked */
                 if (proj.bank != bk) {
-                    proj.bank = bk;
-                    ui.scene_at = -1;
+                    bank_go(bk);
                     mark_dirty();
                 }
             } else if (btn >> B_HOME & 1u && i == 0) { /* HOME + F3: Bare at once, from any bank, on 1.1 (ledger 202) */
@@ -3157,7 +3176,7 @@ static void input(void)
             if (ui.btn >> B_SEL & 1u)
                 ui.btn_used |= 1u << B_SEL;            /* SEL + a knob: SEL used (no bank lights after it) */
             if (kp < 0 || !scene_room(kp)) {           /* the sound is no longer the scene's; a room setting (Fade, */
-                ui.scene_at = -1;                      /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review) */
+                touched();                             /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review) */
                 ui.keep_dim = 1;                       /* (a kept blend's keys dim) */
             }
             ui.morph = -1;                             /* a hand on a knob: the morph stops where it is */
@@ -3618,8 +3637,11 @@ void ui_init(void)
     ui.visit = -1;
     ui.press = -1;
     ui.scene_at = -1;
+    ui.away = -1;
     if (snd_at_get() && !proj.snd_chg && (snd_at_get() - 1u) >> 4 == proj.bank)
-        ui.scene_at = (int8_t)((snd_at_get() - 1u) & 15u);   /* power-on on a scene, unmoved: still that scene (the
+        ui.scene_at = (int8_t)((snd_at_get() - 1u) & 15u);
+    else if (snd_at_get() && !proj.snd_chg)  /* (on another bank: kept, as a bank picked) */
+        ui.away = (int16_t)(snd_at_get() - 1u);   /* power-on on a scene, unmoved: still that scene (the
                                                           * header's "P5", "changed" at the first hand on it) */
     ui.jack = dr_phones = (uint8_t)plat_headphones();
     ui.save_q = -2;

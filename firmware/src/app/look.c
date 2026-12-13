@@ -106,6 +106,7 @@ static void lk_page_name(int v, char *name)
 static int16_t lk_at = -1;
 static uint8_t lk_chg;
 static int8_t lk_prev = -1;
+static int16_t lk_prev_away = -1;
 static uint8_t lk_prev_bank, lk_begun;
 #ifdef OM_HOST
 void lk_host_reboot(void) { lk_at = -1; lk_chg = 0; lk_prev = -1; lk_begun = 0; }   /* the host's reboot: as at power-on */
@@ -121,14 +122,21 @@ static void lk_sound_at(void)
             lk_chg = proj.snd_chg ? 1u : 0u;
         }
     }
+    if (ui.scene_at >= 0)
+        ui.away = -1;                          /* (a scene on the bank up: it's the sound's now) */
     if (ui.scene_at >= 0 && ui.morph < 0 && ui.press < 0) {   /* there (a glide on its way names where it's from) */
         lk_at = (int16_t)(proj.bank << 4 | ui.scene_at);
         lk_chg = 0;
-    } else if (ui.scene_at < 0 && lk_prev >= 0 && proj.bank == lk_prev_bank && lk_at >= 0) {
-        lk_chg = 1;
+    } else if (ui.away >= 0 && ui.morph < 0 && ui.press < 0) {   /* there, on a bank not up */
+        lk_at = ui.away;
+        lk_chg = 0;
+    } else if (ui.scene_at < 0 && ui.away < 0 && lk_at >= 0 &&
+               ((lk_prev >= 0 && proj.bank == lk_prev_bank) || lk_prev_away >= 0)) {
+        lk_chg = 1;                            /* a hand on it, on its bank or away */
     }
     lk_prev = ui.scene_at;
     lk_prev_bank = proj.bank;
+    lk_prev_away = ui.away;
     snd_at_put(lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u);   /* (saved with the sound's next save) */
     proj.snd_chg = lk_chg;
 }
@@ -220,8 +228,9 @@ static int lk_glide(uint32_t now, float *line, int *bank)
     }
     if (lk_gl.on) {
         const uint32_t el = now - lk_gl.t0;
-        if (ui.morph < 0 && (el < lk_gl.real || el >= lk_gl.ms ||
-                             (lk_gl.to >= 0 && !lk_gl.back && ui.scene_at != lk_gl.to)))
+        const int at = proj.bank == lk_gl.bank ? ui.scene_at
+                       : ui.away >= 0 && ui.away >> 4 == lk_gl.bank ? ui.away & 15 : -1;   /* (its bank not up) */
+        if (ui.morph < 0 && (el < lk_gl.real || el >= lk_gl.ms || (lk_gl.to >= 0 && !lk_gl.back && at != lk_gl.to)))
             lk_gl.on = 0;                      /* stopped by a hand, or shown long enough */
         else {
             const float f = el >= lk_gl.ms ? 1.0f : (float)el / (float)lk_gl.ms;
@@ -243,39 +252,43 @@ static int lk_glide(uint32_t now, float *line, int *bank)
  * scene key's share of the sound, 0..1, as the keys' lights and the two maps show it. At rest the scene the sound is
  * (1) or a kept blend's two; on its way (a glide, a press, let go back, an undo) every frame, from what it was made of
  * when it began (lk_s0) toward where it goes (lk_tg: that scene, or an undo's sound), as far as the header's line */
-static float lk_sh[NPLAY], lk_s0[NPLAY], lk_tg[NPLAY], lk_u[NPLAY], lk_show[NPLAY];
-static int16_t lk_sh_b = -1, lk_s0_b = -1, lk_tg_b = -1, lk_u_b = -1;   /* each one's bank (-1 none) */
+#define LK_NS (NBANKS * NPLAY)                 /* every bank's keys (Evan, 2026-12-13: a fade from 4.2 to 3.5 shows 3.5
+                                                * on bank 3 and 4.2 on bank 4, in the maps and the lights) */
+static uint8_t lk_sh[LK_NS], lk_s0[LK_NS], lk_tg[LK_NS], lk_u[LK_NS], lk_now[LK_NS];   /* shares, 255 the whole */
+static float lk_show[NPLAY], lk_lit[NPLAY];    /* the bank up: as the maps show it, the lights */
 static uint32_t lk_sh_id;                      /* the glide or press being followed (its start time | 1) */
-static uint8_t lk_tg_set, lk_sh_moving;        /* an undo's target waiting for its glide; on the way */
-static float lk_s0_lit = 1.0f, lk_lit[NPLAY];  /* the lights: what it left as bright as it was (a changed one dim) */
-static void lk_sh_copy(float *d, int16_t *db, const float *s, int16_t sb)
+static uint8_t lk_sh_set, lk_tg_set, lk_sh_moving;   /* known since power-on; an undo's target waiting; on the way */
+static float lk_s0_lit = 1.0f;                 /* the lights: what it left as bright as it was (a changed one dim) */
+static void lk_sh_copy(uint8_t *d, const uint8_t *s)
 {
     int i;
-    for (i = 0; i < NPLAY; i++)
+    for (i = 0; i < LK_NS; i++)
         d[i] = s[i];
-    *db = sb;
 }
-static void lk_sh_one(float *d, int16_t *db, int n, int bank)
+static void lk_sh_one(uint8_t *d, int n, int bank)
 {
     int i;
-    for (i = 0; i < NPLAY; i++)
-        d[i] = i == n ? 1.0f : 0.0f;
-    *db = (int16_t)(n >= 0 ? bank : -1);
+    for (i = 0; i < LK_NS; i++)
+        d[i] = 0;
+    if (n >= 0 && n < NPLAY && bank >= 0 && bank < NBANKS)
+        d[bank * NPLAY + n] = 255;
 }
-static void lk_sh_undo_keep(void) { lk_sh_copy(lk_u, &lk_u_b, lk_sh, lk_sh_b); }   /* undo's sound: what it's made of */
+static void lk_sh_undo_keep(void) { lk_sh_copy(lk_u, lk_sh); }   /* undo's sound: what it's made of */
 static void lk_sh_undo_go(void)                /* SEL + SAVE: the glide goes to undo's sound; undo keeps this one */
 {
-    lk_sh_copy(lk_tg, &lk_tg_b, lk_u, lk_u_b);
-    lk_sh_copy(lk_u, &lk_u_b, lk_show, lk_sh_moving ? (int16_t)proj.bank : lk_sh_b);
+    lk_sh_copy(lk_tg, lk_u);
+    lk_sh_copy(lk_u, lk_sh_moving ? lk_now : lk_sh);
     lk_tg_set = 1;
 }
 static void lk_shares(uint32_t now)            /* once a frame (leds) */
 {
     float x = 0.0f;
     int bank, i, n = lk_glide(now, &x, &bank);
-    const int moving = n != -1 || lk_gl.on;
-    if (lk_sh_b < 0 && lk_at >= 0 && !moving) /* power-on: the scene the header names */
-        lk_sh_one(lk_sh, &lk_sh_b, lk_at & 15, lk_at >> 4);
+    const int moving = n != -1 || lk_gl.on, at = (int)proj.bank * NPLAY;
+    if (!lk_sh_set && lk_at >= 0 && !moving) { /* power-on: the scene the header names */
+        lk_sh_one(lk_sh, lk_at & 15, lk_at >> 4);
+        lk_sh_set = 1;
+    }
     if (moving) {
         const uint32_t id = (ui.press >= 0 ? ui.press_t0 : lk_gl.t0) | 1u;
         if (id != lk_sh_id) {
@@ -283,32 +296,36 @@ static void lk_shares(uint32_t now)            /* once a frame (leds) */
             if (!(lk_gl.on && lk_gl.back)) {   /* (let go back: from the press's own start, as its line) */
                 if (!lk_sh_moving)             /* (a tap is a press, then a glide: the second start keeps it) */
                     lk_s0_lit = lk_chg || ui.keep_dim ? (float)LED_KDIM / 255.0f : 1.0f;
-                lk_sh_copy(lk_s0, &lk_s0_b, lk_show, lk_sh_moving ? (int16_t)proj.bank : lk_sh_b);
+                lk_sh_copy(lk_s0, lk_sh_moving ? lk_now : lk_sh);
                 if (lk_tg_set)
                     lk_tg_set = 0;             /* an undo: toward its sound */
                 else
-                    lk_sh_one(lk_tg, &lk_tg_b, n >= 0 && n < NPLAY ? n : -1, bank);
+                    lk_sh_one(lk_tg, n, bank);
             } else
-                lk_sh_one(lk_tg, &lk_tg_b, n >= 0 && n < NPLAY ? n : -1, bank);
+                lk_sh_one(lk_tg, n, bank);
             ui.keep_dim = 0;
         }
+        for (i = 0; i < LK_NS; i++)
+            lk_now[i] = (uint8_t)((float)lk_s0[i] * (1.0f - x) + (float)lk_tg[i] * x + 0.5f);
         for (i = 0; i < NPLAY; i++) {
-            const float a = lk_s0_b == proj.bank ? lk_s0[i] * (1.0f - x) : 0.0f,
-                        b = lk_tg_b == proj.bank ? lk_tg[i] * x : 0.0f;
+            const float a = (float)lk_s0[at + i] * (1.0f - x) / 255.0f, b = (float)lk_tg[at + i] * x / 255.0f;
             lk_show[i] = a + b;
             lk_lit[i] = a * lk_s0_lit + b;
         }
         lk_sh_moving = 1;
+        lk_sh_set = 1;
     } else {
         if (lk_sh_moving) {                    /* there (or let go back, or kept): what it ended as */
-            lk_sh_copy(lk_sh, &lk_sh_b, lk_show, (int16_t)proj.bank);
+            lk_sh_copy(lk_sh, lk_now);
             lk_sh_moving = 0;
             lk_sh_id = 0;
         }
-        if (ui.scene_at >= 0)
-            lk_sh_one(lk_sh, &lk_sh_b, ui.scene_at, proj.bank);
+        if (lk_at >= 0 && !lk_chg)            /* there: the scene the sound is, on whichever bank (not only the bank
+                                                * up, as ui.scene_at) */
+            lk_sh_one(lk_sh, lk_at & 15, lk_at >> 4);
+        lk_sh_copy(lk_now, lk_sh);
         for (i = 0; i < NPLAY; i++)
-            lk_lit[i] = lk_show[i] = lk_sh_b == proj.bank ? lk_sh[i] : 0.0f;
+            lk_lit[i] = lk_show[i] = (float)lk_sh[at + i] / 255.0f;
     }
     for (i = 0; i < NPLAY; i++)                /* (a key emptied meanwhile: a delete) */
         if (lk_show[i] < 0.005f || !scene_has(proj.bank, i))

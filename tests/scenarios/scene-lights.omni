@@ -108,7 +108,8 @@ wait 2500
 expect scene_at 0
 expect klvlw0 255
 expect klvlw1 0
-# another bank: the sound's key isn't there, nothing lit; back, lit again
+# another bank: the sound's key isn't there, nothing lit; back, lit again (and still the sound's scene: an undo
+# from the next one comes back to 3.1)
 press SEL
 tapkey w3
 release SEL
@@ -130,7 +131,7 @@ release SEL
 wait 300
 said UNDONE
 wait 2200
-expect scene_at -1
+expect scene_at 0
 said SEL+SAVE:_REDO
 press SEL
 tap SAVE
@@ -138,3 +139,78 @@ release SEL
 wait 2500
 expect scene_at 1
 said REDONE
+# across two banks as within one (Evan, 2026-12-13): each bank shows its own part, on the maps and the lights.
+# The sound saved to 4.2; from it, 3.1 tapped: on the way 3.1 on bank 3, 4.2 on bank 4, each by its share
+page 0
+spin K1 9
+wait 200
+press SEL
+tapkey w3
+release SEL
+wait 300
+press SAVE
+tapkey w1
+release SAVE
+wait 2500
+expect kmcur2 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect kmcur2 0
+tapkey w0
+wait 400
+expect kmcur1 >300
+expect kmcur1 <399
+expect kmcur2 0
+press SEL
+tapkey w3
+release SEL
+wait 100
+expect kmcur2 >300
+expect kmcur2 <399
+expect klvlw1 >0
+wait 2500
+expect kmcur2 0
+expect klvlw1 0
+# ... and a blend kept across them: 4.2, then 3.1 pressed half way and kept; each bank its scene by amount
+tapkey w1
+wait 2500
+press SEL
+tapkey w2
+release SEL
+wait 300
+key w0 down
+pressure w0 64
+wait 1200
+tap SEL
+key w0 up
+wait 2500
+expect kmcur1 >330
+expect kmcur1 <370
+expect klvlw0 >100
+expect kmcur2 0
+press SEL
+tapkey w3
+release SEL
+wait 300
+expect kmcur2 >330
+expect kmcur2 <370
+expect klvlw1 >100
+expect kmcur1 0
+# ... and a hand on the sound while its bank isn't up: changed, outlined when back (it was missed before)
+tapkey w1
+wait 2500
+expect kmcur2 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+page 0
+spin K1 5
+wait 300
+press SEL
+tapkey w3
+release SEL
+wait 300
+expect kmcur2 2
