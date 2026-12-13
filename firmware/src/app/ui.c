@@ -249,7 +249,7 @@ static struct {
     uint8_t sm;                        /* THE SAVE MAP (0.5, ledger 211): SM_* (0: not up) */
     uint8_t sm_held;                   /* ... up while SAVE is held (the shortcut: no copy or delete) */
     int8_t sm_k;                       /* ... the key asked about (REPLACE / DELETE 3.5?) */
-    uint8_t sm_mv;                     /* ... the copy states are a move's ([A#4]: onto a scene, a swap) */
+    uint8_t sm_mv;                     /* ... the copy states are a move's ([C#5]: onto a scene, a swap) */
     uint8_t sm_sb;                     /* ... a copy's (or move's) scene: its bank and key */
     int8_t sm_sk;
     uint32_t sm_t;                     /* ... the last touch in it (a wait closes it) */
@@ -1618,7 +1618,7 @@ static void save_run(void)                             /* each look at the input
 /* THE SAVE MAP (0.5, ledger 211, 185, 214, 215; Evan, 2026-12-12, after a player's report: a plain SAVE kept the sound,
  * not a scene, and couldn't be gone back to). SAVE tapped opens the bank's scenes beside a menu (look.c, lk_sm_draw; your last bank when
  * a Preset plays, back if nothing's done): a free key saves the sound there at once, a filled one asks "REPLACE 3.5? [SEL]"; SEL + a scene key changes the bank
- * as on the SEL map; [C#5] copies a scene (any bank, the Presets too) to a key, [D#5] deletes one, each asking SEL
+ * as on the SEL map; [A#4] copies a scene (any bank, the Presets too) to a key, [D#5] deletes one, each asking SEL
  * first over a filled key. SAVE again, or SM_IDLE_MS without a touch: nothing saved. SAVE held + a key is the
  * shortcut: the same map while held, the same ask; let go with no key, nothing. A knob turned or a page asked for
  * closes it (the hand went back to playing) */
@@ -1626,9 +1626,9 @@ enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL
 #define SM_IDLE_MS 5000u               /* (Evan: 8 s "stays up too long", 2026-12-12; 4 s "a little too short", 2026-12-13) */
 #define SM_NOTE_MS 1500u
 #define SM_DONE_MS 1500u               /* a save, copy or delete shown in the map before it goes (the subtitle rule) */
-#define SM_MOVE_KEY 7                  /* the black keys in the map: A#4 move (Evan, 2026-12-13), C#5 copy, D#5 delete
-                                        * (LK_BKEY's order) */
-#define SM_COPY_KEY 8
+#define SM_COPY_KEY 7                  /* the black keys in the map, left to right as on the screen: A#4 copy, C#5 move,
+                                        * D#5 delete (Evan, 2026-12-13: least change to most; LK_BKEY's order) */
+#define SM_MOVE_KEY 8
 #define SM_DEL_KEY 9
 #define SM_CANCEL_KEY 10               /* F#5: an ask's cancel, back to choosing a key (Evan, 2026-12-12: "it should just
                                         * be for confirmation and not close the page"; SAVE as cancel "the wrong
@@ -3561,7 +3561,7 @@ static void leds(void)
                   del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK;
         for (i = 0; i < 11u; i++)
             k[BLACK_K[i]] = 0;
-        if (!ui.sm_held) {                             /* (A#4 move: as delete, not on the Presets' banks) */
+        if (!ui.sm_held) {                             /* (C#5 move: as delete, not on the Presets' banks) */
             k[BLACK_K[SM_MOVE_KEY]] = BANK_IS_PRESETS(proj.bank) && !mv ? 0 : !mv || blink(1000u) ? 255 : 0;
             k[BLACK_K[SM_COPY_KEY]] = !copy || blink(1000u) ? 255 : 0;
             k[BLACK_K[SM_DEL_KEY]] = BANK_IS_PRESETS(proj.bank) && !del ? 0 : !del || blink(1000u) ? 255 : 0;
@@ -4362,7 +4362,7 @@ static void sp_smap(int open)
         t[n] = 0;
         sp_cat(t);
         if (ui.sm == SM_SAVE && !ui.sm_held)
-            sp_cat(BANK_IS_PRESETS(proj.bank) ? ". [C#5] copy" : ". [A#4] move, [C#5] copy, [D#5] delete");
+            sp_cat(BANK_IS_PRESETS(proj.bank) ? ". [A#4] copy" : ". [A#4] copy, [C#5] move, [D#5] delete");
     }
     sp_cat(". Bank ");
     t[0] = BANK_L[proj.bank], t[1] = 0;

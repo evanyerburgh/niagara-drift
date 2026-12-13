@@ -4075,7 +4075,7 @@ static void lk_keymap(void)
  * a key changes it, at any step); the right column the flow's steps, top to bottom (Evan, 2026-12-12: "the user taps
  * save ... then they choose one of those actions and need to know where"), one step at a time: the action (SAVE,
  * picked at once; COPY, DELETE), what to tap ("tap a key", "from 1.2" over "tap a key") or in its place the ask
- * ("REPLACE 3.1? [SEL]", the delete's red) or the result for 1.5 s ("STORED 3.1"); [C#5] copy and [D#5] delete
+ * ("REPLACE 3.1? [SEL]", the delete's red) or the result for 1.5 s ("STORED 3.1"); [A#4] copy, [C#5] move, [D#5] delete
  * (not on the Presets) only on SAVE's first screen; the bank's move at the bottom while picking, white when it's the
  * step. A Preset can't be a target: its name gray while saving or copying to. The held map: save alone */
 static uint32_t lk_sm_sig(void)
@@ -4162,7 +4162,7 @@ static void lk_sm_draw(int32_t oy)
             lk_sm_join(ln, p);
             cv_text(4, y, &LK_F_SMALL, ln, LK_GOLD);
         } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
-            lk_ktext(4, y, &LK_F_SMALL, mv ? "[A#4] back" : copy ? "[C#5] back" : "[D#5] back", LK_LABEL);
+            lk_ktext(4, y, &LK_F_SMALL, mv ? "[C#5] back" : copy ? "[A#4] back" : "[D#5] back", LK_LABEL);
         (void)x;
     }
     if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */
@@ -4170,9 +4170,9 @@ static void lk_sm_draw(int32_t oy)
                                                 * pixel a letter to fit the line) */
         const int32_t gap = fixed ? 12 : 8;
         cv_track = fixed ? 0 : -1;
+        x = lk_ktext(x, y, &LK_F_SMALL, "[A#4] copy", LK_LABEL) + gap;
         if (!fixed)
-            x = lk_ktext(x, y, &LK_F_SMALL, "[A#4] move", LK_LABEL) + gap;
-        x = lk_ktext(x, y, &LK_F_SMALL, "[C#5] copy", LK_LABEL) + gap;
+            x = lk_ktext(x, y, &LK_F_SMALL, "[C#5] move", LK_LABEL) + gap;
         if (!fixed)
             lk_ktext(x, y, &LK_F_SMALL, "[D#5] delete", LK_LABEL);
         cv_track = 0;
