@@ -3175,8 +3175,10 @@ static void input(void)
             knob_turn((int)i, e);
             if (ui.btn >> B_SEL & 1u)
                 ui.btn_used |= 1u << B_SEL;            /* SEL + a knob: SEL used (no bank lights after it) */
-            if (kp < 0 || !scene_room(kp)) {           /* the sound is no longer the scene's; a room setting (Fade, */
-                touched();                             /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review) */
+            if (kp >= 0 && !scene_room(kp)) {          /* the sound is no longer the scene's; a room setting (Fade, */
+                touched();                             /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review),
+                                                        * nor an empty knob (Evan, 2026-12-13: Setup 1's KNOB 4 gave
+                                                        * CISTERN its asterisk) */
                 ui.keep_dim = 1;                       /* (a kept blend's keys dim) */
                 ui.morph = -1;                         /* a hand on a knob: the morph stops where it is */
                 ui.visit = -1;                         /* ... and a visit held becomes a stay (no way back) */

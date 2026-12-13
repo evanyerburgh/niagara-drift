@@ -231,3 +231,14 @@ expect kmcur1 >300
 expect kmcur1 <399
 wait 5000
 expect kmcur1 1
+# an empty knob (Setup 1's KNOB 4) turned: nothing changed, no glide stopped
+tapkey w1
+wait 800
+spin K4 3
+wait 300
+expect kmcur2 >300
+wait 5000
+expect kmcur2 1
+spin K4 -3
+wait 300
+expect kmcur2 1
