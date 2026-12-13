@@ -275,6 +275,7 @@ static struct {
     uint32_t msg_until;
     uint16_t msg_col;                  /* the banner's colour */
     uint8_t msg_tip;                   /* the message is a one-time tip (drawn apart from a message in the new look) */
+    int8_t tip_cur;                    /* ... which (TIP_*) */
     char glab[2][16];                  /* SELECT / ALGORITHM / PRESETS turned: their name and value (top bar) */
     uint32_t glab_until;
     uint32_t touch_t[4];               /* each knob: lit until then (each its own timer: two hands) */
@@ -317,7 +318,10 @@ static struct {
     int8_t press;                      /* the scene key held in a pressure crossfade (v0.2), or -1 */
     uint8_t press_done;                /* ... pressed through: the scene is taken */
     int16_t undo[DR_NPARAMS];          /* UNDO (SEL + SAVE, v0.3): the sound before the last scene tap or blend */
-    int8_t undo_ok, undo_at;           /* ... there is one; the scene it was (-1: a sound of its own) */
+    int8_t undo_ok;                    /* ... there is one */
+    int16_t undo_at;                   /* ... the scene it was, bank << 4 | key (-1: a sound of its own; Evan,
+                                        * 2026-12-13: an undo after Bare or another bank's scene left the keys
+                                        * on that bank and the header naming its key there) */
     uint8_t undo_redo;                 /* ... the last SEL + SAVE went back (1) or forward again (0) */
     uint16_t tip_q;                    /* the one-time tips waiting for the screen (bit TIP_*) */
     uint32_t tip_t;                    /* when the last tip showed: never two in a row (TIP_GAP_MS) */
@@ -376,7 +380,7 @@ static void mark_dirty(void) { ui.dirty = 1; ui.chg_t = plat_ms(); }
 enum { TIP_BLEND, TIP_NAMES, TIP_GEST, TIP_FX, TIP_INTO, TIP_XMOD, TIP_CLOCK, TIP_UNDO, TIP_KN_LIFE, TIP_KN_MODS,
        TIP_KN_SETUP2, TIP_KEEP, TIP_KN_DRONES, TIP_KN_SPACE, TIP_PLOCK, TIP_REDO, NTIPS };
 static const char *const TIP_TEXT[NTIPS] = {   /* one line, the banner's width (~23) */
-    "PRESS HARDER: BLEND", "HOLD [SEL]: KEY NAMES" /* unused since the key map went (0.4): kept, the seen bits after it stay */, "HOLD: IN · TAP: LATCH", "TAP [FX]: TIME, TYPES",
+    "PRESS HARDER: BLEND", "HOLD [SEL]: KEY NAMES" /* unused since the key map went (0.4): kept, the seen bits after it stay */, "HOLD: IN · TAP: LATCH", "[FX] AGAIN: TIME, TYPES",
     "[SEL]+KNOB 4: INTO REV", "[F#5]: PITCH, SNARL", "SWELL KNOB 1: DIVISION", "[SEL] + [SAVE]: UNDO",
     /* the knobs 0.3 moved (Evan, 2026-11-01), the first time a player from 0.2 opens their page (SEEN1_MOVED) */
     "FEEDBACK NOW KNOB 1", "X-MOD NOW KNOB 4", "TUNE NOW KNOB 2",
@@ -425,6 +429,7 @@ static void tips_run(void)                             /* each frame: a tip wait
     ui.tip_t = plat_ms() | 1u;
     say_c(TIP_TEXT[t], 0, K_GOLD);
     ui.msg_tip = 1;
+    ui.tip_cur = (int8_t)t;
     ui.msg_until = plat_ms() + TIP_MS;
 }
 int ui_dirty(void) { return ui.dirty != 0; }
@@ -1224,9 +1229,24 @@ static void sw_toggle(sw_t w)
 
 /* ------------------------------------------------------------ buttons --- */
 static int on_pages(int i) { return pg_of(i, ui.view) >= 0; }
+/* A PAGE'S TIP GOES WITH ITS PAGE (Evan, 2026-12-13, the QA: Space's tip stayed over Details and Strings, naming a move
+ * that isn't there): leaving the page ends it; one shown under 1.5 s (too short to read) stays unseen, to come back.
+ * A tip about a move (Pitch lock, undo, keep, ...) keeps its time on any page */
+#define TIP_READ_MS 1500u
+static int tip_of_page(int t)
+{
+    return t == TIP_FX || t == TIP_INTO || t == TIP_KN_DRONES || t == TIP_KN_SPACE || t == TIP_KN_LIFE ||
+           t == TIP_KN_MODS || t == TIP_KN_SETUP2;
+}
 static void set_view(int v)
 {
-    uint32_t i;
+    uint32_t i, now = plat_ms();
+    if (v != ui.view && ui.msg_tip && now < ui.msg_until && tip_of_page(ui.tip_cur)) {
+        ui.msg_until = now;
+        ui.msg_tip = 0;
+        if (now - ui.tip_t < TIP_READ_MS)
+            proj.seen[ui.tip_cur >> 3] &= (uint8_t)~(1u << (ui.tip_cur & 7));
+    }
     ui.view = (uint8_t)v;
     for (i = 0; i < 4; i++)
         ui.touch_t[i] = 0;
@@ -2162,13 +2182,17 @@ static float blend_s(void) { return blend_fast > 0.0f ? blend_fast : scene_s(); 
 #define VISIT_BACK NSCENES                     /* the morph's target: ui.visit_back (a visit's way back, an undo) */
 /* UNDO (v0.3, SEL + SAVE): back to the sound before the last scene tap or blend, over the Scene time; again, forward.
  * Its first time replacing a sound of the player's own (no scene's), a tip says how */
+static int16_t where_now(void)                 /* the scene the sound is, on any bank (bank << 4 | key; -1 none) */
+{
+    return ui.scene_at >= 0 ? (int16_t)(proj.bank << 4 | ui.scene_at) : ui.away;
+}
 static void undo_keep(void)
 {
     memcpy(ui.undo, proj.par, sizeof ui.undo);
     lk_sh_undo_keep();
     ui.undo_ok = 1;
     ui.undo_redo = 0;
-    ui.undo_at = ui.scene_at;
+    ui.undo_at = where_now();
     if (ui.scene_at < 0)
         tip(TIP_UNDO);
 }
@@ -2185,10 +2209,15 @@ static void scene_undo(void)
         ui.morph_from[k] = proj.par[k];
         ui.visit_back[k] = v;
     }
-    {
-        int8_t at = ui.undo_at;
-        ui.undo_at = ui.scene_at;
-        ui.scene_at = at;
+    {                                                  /* back on its bank too, its key under the hand */
+        int16_t at = ui.undo_at;
+        ui.undo_at = where_now();
+        if (at >= 0 && at >> 4 != proj.bank) {
+            bank_go((uint8_t)(at >> 4));
+            mark_dirty();
+        }
+        ui.scene_at = at >= 0 ? (int8_t)(at & 15) : -1;
+        ui.away = -1;
     }
     hands_clear();
     ui.press = -1;
@@ -2275,8 +2304,9 @@ static void bare_now(void)
         ui.loop = L_IDLE;
         loop_bl_on = 0;
     }
-    if (proj.bank != BANK_PRESETS) {           /* lands on 1.1, the Presets' bank (Evan, 2026-12-12) */
-        proj.bank = BANK_PRESETS;
+    if (proj.bank != BANK_PRESETS) {           /* lands on 1.1, the Presets' bank (Evan, 2026-12-12), as a bank
+                                                * picked: the scene left is kept for undo */
+        bank_go(BANK_PRESETS);
         mark_dirty();
     }
     scene_recall(PRESET_LOCKED, 1);
@@ -2555,7 +2585,7 @@ static void press_undo(void)
     lk_sh_undo_keep();
     ui.undo_ok = 1;
     ui.undo_redo = 0;
-    ui.undo_at = ui.visit_from;
+    ui.undo_at = ui.visit_from >= 0 ? (int16_t)(proj.bank << 4 | ui.visit_from) : ui.away;
     if (ui.visit_from < 0)                             /* the first time over a sound of the player's own: how */
         tip(TIP_UNDO);
 }

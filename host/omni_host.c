@@ -27,6 +27,7 @@
  *   said TEXT                    some SAY since the last "said" (or "listen") has TEXT in it (_ for a space): else a
  *                                failure
  *   (expect savemap: the save map's state, 0 not up; expect ssigN: scene N of the bank, as a hash)
+ *   (expect tip: the one-time tip showing, TIP_*, or -1; expect seenN: tip N already shown)
  *   speakdump                    every page, knob value and message as the reader gets them (fm1-reader's audit)
  * OMNI_SAID_LOG=FILE: a reader listens from boot, quietly, and every SAY is appended to FILE (the audit).
  * (The screen reader's hookup is FoMni's host's, Charles Vestal.)
@@ -462,6 +463,10 @@ static int expect(const char *what, const char *val)
         got = ui.dirty;
     else if (!strcmp(what, "loop"))                /* the motion loop: 0 idle, 1 recording, 2 playing */
         got = ui.loop;
+    else if (!strcmp(what, "tip"))                 /* the one-time tip showing (TIP_*), or -1 */
+        got = ui.msg_tip && plat_ms() < ui.msg_until ? ui.tip_cur : -1;
+    else if (!strncmp(what, "seen", 4))            /* seenN: tip N already shown (1), so it won't again */
+        got = proj.seen[atoi(what + 4) >> 3] >> (atoi(what + 4) & 7) & 1;
     else if (!strcmp(what, "scene_at"))            /* the scene the sound is (its key blinks), or -1 */
         got = ui.scene_at;
     else if (!strcmp(what, "scenes"))              /* the scene slots in use, as a bit mask */
