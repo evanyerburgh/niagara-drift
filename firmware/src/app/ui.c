@@ -3325,11 +3325,14 @@ static int32_t echo_shift(int ty, int k)
 #define KEYMAP_MS 1000u                /* SEL held this long (Evan, 2026-12-13, after test builds of 0.6 s and 1.5 s:
                                          * SEL + SAVE's undo never flashes the map; it was 0.25 s) */
 #define KEYMAP_JOB_MS 1500u            /* ... on a page with a SEL job (SEL + a knob) */
-static int keymap_on(void)              /* the SEL map (look.c): SEL held 1 s (1.5 s on a page with a SEL job), nothing
-                                         * else asked of it; up at once while banks are picked */
+static int keymap_on(void)              /* the SEL map (look.c): SEL held alone 1 s (1.5 s on a page with a SEL job),
+                                         * nothing else asked of it; up at once while banks are picked */
 {
     uint32_t white = 0, i, wait = page_jobs(ui.view) ? KEYMAP_JOB_MS : KEYMAP_MS;
     if (!(ui.btn >> B_SEL & 1u) || ui.sm)
+        return 0;
+    if (ui.btn & ~(1u << B_SEL))                 /* SEL with another button (SEL + SAVE's undo, SEL + PLAY): a combo,
+                                                  * not the map (Evan, 2026-12-13: "Only when sel is held alone") */
         return 0;
     for (i = 0; i < NWHITE; i++)
         white |= 1u << WHITE_K[i];

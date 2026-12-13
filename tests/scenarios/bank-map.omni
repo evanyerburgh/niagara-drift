@@ -17,6 +17,17 @@ expect keymap 1
 release SEL
 wait 100
 expect keymap 0
+# SEL + SAVE (undo), however long SEL is held: a combo, never the map
+press SEL
+wait 600
+press SAVE
+wait 800
+expect keymap 0
+release SAVE
+wait 800
+expect keymap 0
+release SEL
+wait 300
 # SEL + G3: bank 2, the map up at once and kept while SEL is held
 press SEL
 tapkey w1
