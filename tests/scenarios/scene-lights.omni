@@ -88,3 +88,19 @@ tapkey w2
 release SEL
 wait 300
 expect klvlw0 255
+# SEL + SAVE: undo, then redo, the banner saying which and the keys to flip back (2026-12-13)
+listen
+tapkey w1
+wait 2500
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect scene_at -1
+said UNDO_SEL+SAVE:_REDO
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect scene_at 1
+said REDO_SEL+SAVE:_UNDO

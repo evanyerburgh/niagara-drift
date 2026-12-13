@@ -310,6 +310,7 @@ static struct {
     uint8_t press_done;                /* ... pressed through: the scene is taken */
     int16_t undo[DR_NPARAMS];          /* UNDO (SEL + SAVE, v0.3): the sound before the last scene tap or blend */
     int8_t undo_ok, undo_at;           /* ... there is one; the scene it was (-1: a sound of its own) */
+    uint8_t undo_redo;                 /* ... the last SEL + SAVE went back (1) or forward again (0) */
     uint16_t tip_q;                    /* the one-time tips waiting for the screen (bit TIP_*) */
     uint32_t tip_t;                    /* when the last tip showed: never two in a row (TIP_GAP_MS) */
     char msg_next[24];                 /* a message's second part, shown after it (too long for one) */
@@ -1931,6 +1932,7 @@ static void undo_keep(void)
 {
     memcpy(ui.undo, proj.par, sizeof ui.undo);
     ui.undo_ok = 1;
+    ui.undo_redo = 0;
     ui.undo_at = ui.scene_at;
     if (ui.scene_at < 0)
         tip(TIP_UNDO);
@@ -1961,7 +1963,12 @@ static void scene_undo(void)
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
     blend_fast = 0.0f;
-    say_c("UNDO", "AGAIN: REDO", K_GOLD);
+    ui.undo_redo ^= 1;                                 /* what this one was, and the keys to flip back (Evan,
+                                                        * 2026-12-13: "AGAIN: REDO" on every press confused) */
+    if (ui.undo_redo)
+        say_c("UNDO", "[SEL]+[SAVE]: REDO", K_GOLD);
+    else
+        say_c("REDO", "[SEL]+[SAVE]: UNDO", K_GOLD);
 }
 
 /* the sound already is this scene, at rest: every value a scene's glide would move is the scene's (the same rules as
@@ -2310,6 +2317,7 @@ static void press_undo(void)
 {
     memcpy(ui.undo, ui.visit_back, sizeof ui.undo);
     ui.undo_ok = 1;
+    ui.undo_redo = 0;
     ui.undo_at = ui.visit_from;
     if (ui.visit_from < 0)                             /* the first time over a sound of the player's own: how */
         tip(TIP_UNDO);
