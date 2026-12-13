@@ -104,6 +104,15 @@ int main(void)
     check("empty ones stay empty (A3, B2, C1); 0.2's six dropped Presets in F1-F6",
           !scene_get(0, 2) && !scene_get(1, 1) && !scene_get(2, 0) && scene_has(BANK_D + 2, 0) &&
               scene_has(BANK_D + 2, 5) && !scene_has(BANK_D + 2, 6) && proj_note_presets == 6);
+    {
+        char nm[SCENE_NAME_LEN + 1];
+        check("named as 0.2 lettered them: A1 WAS A1, B4 WAS B4; scene 12, moved to A2, WAS A12 (Evan, 2026-12-13)",
+              scene_title(0, 0, nm) && strcmp(nm, "WAS A1") == 0 && scene_title(1, 3, nm) && strcmp(nm, "WAS B4") == 0 &&
+                  scene_title(0, 1, nm) && strcmp(nm, "WAS A12") == 0);
+        check("... 0.2's dropped Presets by their names: EERIE .. METAL",
+              scene_title(BANK_D + 2, 0, nm) && strcmp(nm, "EERIE") == 0 && scene_title(BANK_D + 2, 4, nm) &&
+                  strcmp(nm, "CATHEDRAL") == 0 && scene_title(BANK_D + 2, 5, nm) && strcmp(nm, "METAL") == 0);
+    }
     check("the scenes' Colours converted, B's too", a1[DR_GP(1, GP_NCOLOR)] == 100 && b4[DR_GP(1, GP_NCOLOR)] == 100);
     check("saved: the project and banks B and C written", project_save() == 0 && store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) &&
                                                        store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t) &&
@@ -432,6 +441,14 @@ int main(void)
                                                        scene_get(1, 2)[DR_GP(0, GP_PITCH)] == 4200 &&
                                                        scene_get(1, 3)[DR_GP(0, GP_PITCH)] == 4300 &&
                                                        !scene_has(0, 9) && !scene_has(1, 11) && proj_note_moved == 3);
+        {
+            char nm[SCENE_NAME_LEN + 1];
+            check("... each named where it was: B2 WAS A10, B3 WAS A11, B4 WAS B12; A1 WAS A1, B1 WAS B1",
+                  scene_title(1, 1, nm) && strcmp(nm, "WAS A10") == 0 && scene_title(1, 2, nm) &&
+                      strcmp(nm, "WAS A11") == 0 && scene_title(1, 3, nm) && strcmp(nm, "WAS B12") == 0 &&
+                      scene_title(0, 0, nm) && strcmp(nm, "WAS A1") == 0 && scene_title(1, 0, nm) &&
+                      strcmp(nm, "WAS B1") == 0);
+        }
         {
             static int16_t f1[DR_NPARAMS], f6[DR_NPARAMS];
             changes_build(f1, OLD02_CHANGES[0], OLD02_N);

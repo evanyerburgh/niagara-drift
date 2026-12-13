@@ -43,6 +43,20 @@ typedef struct {
 _Static_assert(sizeof(room_t) <= sizeof(int16_t) * (NSCENES - NPLAY) * DR_NPARAMS, "the room fits keys 9-12");
 static room_t room OM_SPARE;                   /* (872 B; NOINIT's spare room, as the banks) */
 
+static uint8_t room_02;                        /* the load is of a save from before 0.3 (format < 36): its banks were
+                                                * lettered, A1 .. C8 */
+static void room_was(char *w, int b, int key)  /* "WAS 1.1" (0.3, 0.4), "WAS A10" (0.2): its old name (key from 0) */
+{
+    w[0] = 'W', w[1] = 'A', w[2] = 'S', w[3] = ' ';
+    if (room_02) {
+        w[4] = (char)('A' + b);
+        if (key >= 9)
+            w[5] = '1', w[6] = (char)('0' + key - 9), w[7] = 0;
+        else
+            w[5] = (char)('1' + key), w[6] = 0;
+    } else
+        w[4] = (char)('1' + (b < 3 ? b : b - 1)), w[5] = '.', w[6] = (char)('1' + key), w[7] = 0;
+}
 static int room_bank(int bank)                 /* a bank of yours -> its row in the room, else -1 */
 {
     return bank >= 0 && bank <= 2 ? bank : BANK_X(bank) ? 3 + BX(bank) : -1;
@@ -596,12 +610,10 @@ static int room_check(void)
             if (s[0] && same < ROOM_SAME)       /* stored over elsewhere (0.4.x) with another sound: its name goes */
                 memset(room.name[r][n], 0, ROOM_NAME);
             memcpy(s, now, ROOM_NSIG);          /* (none yet: saved before the room; a tweak: brought up to date) */
-            if (!had && !room.name[r][n][0]) { /* saved before 0.5 (or on 0.4.x since): named by its old number,
-                                                * "WAS 1.1" (Evan, 2026-12-12, ledger 144; 0.4's banks 1-6 are 3-8) */
-                char *w = room.name[r][n];
-                w[0] = 'W', w[1] = 'A', w[2] = 'S', w[3] = ' ';
-                w[4] = (char)('1' + (b < 3 ? b : b - 1)), w[5] = '.', w[6] = (char)('1' + n);
-            }
+            if (!had && !room.name[r][n][0])   /* saved before 0.5 (or on 0.4.x since): named by its old number,
+                                                * "WAS 1.1" (Evan, 2026-12-12, ledger 144; 0.4's banks 1-6 are 3-8),
+                                                * from 0.2 by its letter ("WAS A1"; Evan, 2026-12-13) */
+                room_was(room.name[r][n], b, n);
             changed = 1;
         }
     }
@@ -1599,6 +1611,8 @@ static void keys_to_gestures(void)
                 d = ORDER[b][k];
                 if ((i = free_key(d)) >= 0) {
                     memcpy(bank_scene(d, i), s, sizeof(int16_t) * DR_NPARAMS);
+                    room_was(room.name[d][i], b, n);   /* named where it was on 0.2 ("WAS A10"; room rows: A-C, D, E as
+                                                       * b here) */
                     *bank_used(d) |= (uint16_t)(1u << i);
                     *bank_used(b) &= (uint16_t)~(1u << n);
                     if (d >= 3)
@@ -1612,8 +1626,12 @@ static void keys_to_gestures(void)
         }
     if (!bank_x[2].used) {                     /* 0.2's dropped Presets into F (a first save cut short may have
                                                 * written it already: then it's loaded, not empty) */
-        for (n = 0; n < NOLD02; n++)
+        static const char *const NM[NOLD02] = {"EERIE", "GLASS", "TANPURA", "WHISTLE", "CATHEDRAL", "METAL"};
+        for (n = 0; n < NOLD02; n++) {
             changes_build(bank_x[2].scene[n], OLD02_CHANGES[n], OLD02_N);
+            for (k = 0; NM[n][k]; k++)          /* (no strlen in the firmware) */
+                room.name[5][n][k] = NM[n][k];   /* 0.2's Presets by their names, not "WAS" (room row 5: F) */
+        }
         bank_x[2].used = (uint16_t)((1u << NOLD02) - 1u);
         bank_dirty |= 1u << 6;
         proj_note_presets = NOLD02;
@@ -1897,6 +1915,7 @@ int project_load(void)
     moved_a = 0;
     presets_move();
     proj_note_moved = proj_note_stored = proj_note_presets = 0;
+    room_02 = from < 36u;                      /* (the names room_check gives: 0.2's letters) */
     if (from < 36u)                            /* 0.3: keys 9-12 are gestures now */
         keys_to_gestures();
     if (from < 53u)                            /* saved before 53 (0.3.1 too): a drone out may be a combo's, which
