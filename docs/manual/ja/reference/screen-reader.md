@@ -39,7 +39,8 @@ resonance 25.」
 | **キーをタップしたとき** | 設定したもの | 「Drone 1 band-pass filter」 |
 | **選択肢がいくつもあるキーを最初に押したとき** | 今の設定。まだ何も変わりません。聞こえていないときは、その理由も | 「Sub I -1 oct」「Sub I -1 oct, turn up sub, EDIT page 2」 |
 | **PLAY、シーン、ジェスチャー** | 始まったもの、または移っている途中のもの | 「Play」「to Preset 2 embers」「wash」 |
-| **保存マップ** | することと、バンクのシーン。続いて確認や結果 | 「Save map. Save, tap a scene to save to. A#4 copy, C#5 move, D#5 delete. Bank 3: scene 1, 3.1, playing; scene 2, empty; …」「Replace 3.1? SEL replace, F#5 cancel」 |
+| **保存マップ** | することと、バンクのシーン。続いて確認や結果 | 「Save map. Save, tap a scene to save to. G#4 name, A#4 copy, C#5 move, D#5 delete. Bank 3: scene 1, 3.1, playing; scene 2, empty; …」「Replace 3.1? SEL replace, F#5 cancel」 |
+| **シーンに名前を付けるとき** | 名前を1文字ずつと操作。続いて、KNOB 1を回すとその文字、KNOB 2で動かすと位置、文字を消したり取り消したりすると名前全体 | 「Naming 3.1: D U S K. KNOB 1 letter, KNOB 2 cursor, D#5 erase letter, SEL + D#5 clear, SEL done, F#5 cancel」「K, place 4」「Named DUSK」 |
 | **尋ねたとき** | 画面のすべて：ページ、演奏中かどうか、サウンド | 開いたときのページの内容、続いて「Playing, on its way to Preset 3 ethership. Swell on.」 |
 
 例は、Screen Readerが読み上げる言葉そのものです（英語）。お使いのスクリーン・リーダーでは、発音が異なることがあります。

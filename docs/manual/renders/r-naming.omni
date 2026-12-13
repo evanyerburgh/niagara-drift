@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The Reference's naming screen (tools/make_manual.py --renders): screens only. A sound saved to 3.1 from the save
+# map, [G#4] name it, then named DUSK, the cursor on its last letter.
+plainstart
+notips
+bank 3
+set 71 0
+tap PLAY
+wait 1500
+tap SAVE
+wait 300
+tapkey w0
+wait 600
+tapkey b6
+wait 200
+spin K1 4
+wait 100
+spin K2 1
+spin K1 21
+wait 100
+spin K2 1
+spin K1 19
+wait 100
+spin K2 1
+spin K1 11
+wait 600
+shot r-naming-0.png
