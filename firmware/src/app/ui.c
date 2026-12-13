@@ -318,10 +318,8 @@ static struct {
     uint32_t press_ft;                 /* ... the last frame's time (its glide toward the pressure) */
     float press_x;                     /* ... how far into the scene, 0..1 */
     uint32_t flash_t;                  /* a scene taken: its key flashes from then */
-    int16_t keep_k, keep_from;         /* a blend kept (SEL during a press): the key pressed into and the scene it
-                                        * left (bank << 4 | key; -1 none), for their lights (ledger 210) */
-    float keep_x;                      /* ... how far in */
-    uint8_t keep_dim;                  /* ... a hand on the sound since: both keys dim */
+    uint8_t keep_dim;                  /* a hand on the sound since it came to rest: a kept blend's keys dim (look.c's
+                                        * lk_shares clears it as a glide or a press begins) */
     uint8_t g_held;                    /* the gesture keys held: bit g (Weight, Shift, Clean, Wash) */
     uint8_t g_rel;                     /* ... pressed to release a latch: the let-go does nothing more */
     uint32_t g_t0[DR_NGEST];           /* ... since */
@@ -1288,8 +1286,11 @@ static float morph_ms(void) { return 1000.0f * dr_time_s(P_MORPH, proj.par[P_MOR
 /* OCT- / OCT+: the LFO's two waves (v0.2): a tap is the next shape, round and round (Off, the seven, random,
  * AND, OR);
  * SEL + OCT the one before. The engine glides a new shape in over the Switch time. Shown in the top bar */
-static int lk_from(void);                    /* look.c: the scene the header names (bank << 4 | key), -1 none */
-static int lk_from_chg(void);                /* ... moved by a hand since */
+static void lk_sh_undo_keep(void);           /* look.c: undo's sound, what it's made of (its scenes' shares) */
+static void lk_sh_undo_go(void);             /* ... SEL + SAVE: the shares glide there */
+static void lk_shares(uint32_t now);         /* ... each scene key's share of the sound, once a frame */
+static int lk_sh_kind(int n, float *x);      /* ... a key as its light shows it (0 out, 1 the scene, 2 changed, 3 part) */
+static float lk_sh_lit(int n);               /* ... a part's light, 0..1 (what it left as bright as it was) */
 static void hands_on(int p)
 {
     ui.hands[p / 64] |= (uint64_t)1 << (p % 64);
@@ -1933,6 +1934,7 @@ static float blend_s(void) { return blend_fast > 0.0f ? blend_fast : scene_s(); 
 static void undo_keep(void)
 {
     memcpy(ui.undo, proj.par, sizeof ui.undo);
+    lk_sh_undo_keep();
     ui.undo_ok = 1;
     ui.undo_redo = 0;
     ui.undo_at = ui.scene_at;
@@ -1965,6 +1967,7 @@ static void scene_undo(void)
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
     blend_fast = 0.0f;
+    lk_sh_undo_go();
     ui.undo_redo ^= 1;                                 /* what just happened, in the past tense, as a confirmation
                                                         * (Evan, 2026-12-13: "AGAIN: REDO" on every press confused);
                                                         * the same combo redoes: a tip says so once */
@@ -2318,6 +2321,7 @@ static void press_run(void)                            /* each frame, while a sc
 static void press_undo(void)
 {
     memcpy(ui.undo, ui.visit_back, sizeof ui.undo);
+    lk_sh_undo_keep();
     ui.undo_ok = 1;
     ui.undo_redo = 0;
     ui.undo_at = ui.visit_from;
@@ -2329,12 +2333,8 @@ static void press_undo(void)
 static void press_keep(int n)
 {
     char t[16];
-    ui.keep_from = lk_from();
     ui.press = -1;
     ui.scene_at = -1;
-    ui.keep_k = (int16_t)(proj.bank << 4 | n);
-    ui.keep_x = ui.press_x;
-    ui.keep_dim = 0;
     press_undo();
     say_c(press_label(t, n), "KEPT", K_GOLD);
     loop_note(LP_BLEND_X, (int)(ui.press_x * 1000.0f + 0.5f), 0);   /* the loop: where it was kept, and let go */
@@ -3507,33 +3507,16 @@ static void leds(void)
             v = 2;
         k[BLACK_K[i]] = v == 1 ? LED_KDIM : v == 2 || (v == 3 && blink(1000u)) ? 255 : 0;
     }
-    {   /* THE SCENE KEYS FOLLOW THE HEADER (ledger 210; Evan, 2026-12-12: "I think it would help people know what
-         * their sounds are"): only the scene the sound is lit, full; moved by a hand since, dim (LED_KDIM); the rest
-         * dark (which keys hold a scene: the SEL map and the save map). On its way (a glide, a press, let go back)
-         * both keys by amount, the old one fading as the new comes in; a blend kept stays so at rest, both dimming
-         * once a hand moves the sound. Never under LED_KDIM while lit, as the latched gestures (the floor that ends
-         * the flicker, 30b2237) */
-        float x = 0.0f;
-        int bank, n = lk_glide(now, &x, &bank), from = lk_from(), fk, rest;
-        rest = lk_from_chg() ? LED_KDIM : 255;
-        fk = from >= 0 && from >> 4 == proj.bank ? from & 15 : -1;
-        for (i = 0; i < NPLAY; i++)
-            k[WHITE_K[i]] = 0;
-        if (n >= 0 || ui.scene_at >= 0)
-            ui.keep_k = -1;
-        if (n >= 0 && n < NPLAY && bank == proj.bank) {
-            if (fk >= 0 && fk != n)
-                k[WHITE_K[fk]] = scene_lvl(fm_minf((float)rest / 255.0f, 1.0f - x));
-            k[WHITE_K[n]] = scene_lvl(x);
-        } else if (n == -1 && ui.keep_k >= 0) {
-            const int kk = ui.keep_k >> 4 == proj.bank ? ui.keep_k & 15 : -1,
-                      kf = ui.keep_from >= 0 && ui.keep_from >> 4 == proj.bank ? ui.keep_from & 15 : -1;
-            if (kf >= 0 && kf != kk)
-                k[WHITE_K[kf]] = ui.keep_dim ? LED_KDIM : scene_lvl(1.0f - ui.keep_x);
-            if (kk >= 0)
-                k[WHITE_K[kk]] = ui.keep_dim ? LED_KDIM : scene_lvl(ui.keep_x);
-        } else if (n == -1 && fk >= 0)
-            k[WHITE_K[fk]] = (uint8_t)rest;
+    lk_shares(now);
+    for (i = 0; i < NPLAY; i++) {   /* THE SCENE KEYS FOLLOW THE SOUND (ledger 210; Evan, 2026-12-12: "I think it would
+         * help people know what their sounds are"): the scene the sound is lit, full; moved by a hand since, dim
+         * (LED_KDIM); the rest dark (which keys hold a scene: the SEL map and the save map). On its way (a glide, a
+         * press, let go back, an undo) and a kept blend at rest, each key by its share of the sound (look.c's
+         * lk_shares), a kept blend's dim once a hand moves it. Never under LED_KDIM while lit, as the latched gestures
+         * (the floor that ends the flicker, 30b2237) */
+        float x;
+        const int kind = lk_sh_kind((int)i, &x);
+        k[WHITE_K[i]] = kind == 1 ? 255 : kind == 2 ? LED_KDIM : kind == 3 ? scene_lvl(lk_sh_lit((int)i)) : 0;
     }
     if (ui.flash_t && now - ui.flash_t < 480u && ui.scene_at >= 0)   /* taken: three quick flashes */
         k[WHITE_K[ui.scene_at]] = (now - ui.flash_t) % 160u < 80u ? 255 : 0;
@@ -3608,7 +3591,6 @@ void ui_init(void)
                                                         * row 153); a combo's never sticks: saves keep snd_out, and an
                                                         * older save's are cleared at its load (project_load) */
     ui.hold_btn = -1;
-    ui.keep_k = ui.keep_from = -1;
     ui.morph = -1;
     ui.visit = -1;
     ui.press = -1;

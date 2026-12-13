@@ -133,8 +133,6 @@ static void lk_sound_at(void)
     proj.snd_chg = lk_chg;
 }
 
-static int lk_from(void) { return lk_at; }
-static int lk_from_chg(void) { return lk_at >= 0 && lk_chg; }
 
 /* the gesture to show: the one last pressed of those held or moving, or arrived under 2 s ago (-1 none). A latched
  * one that has arrived isn't shown: its key's light says it, and how far (Evan, 2026-11-25: "they are wasting space
@@ -225,6 +223,100 @@ static int lk_glide(uint32_t now, float *line, int *bank)
         return ui.visit;
     }
     return -1;
+}
+
+/* WHAT THE SOUND IS MADE OF (ledger 210; Evan, 2026-12-13: on a 30 s Scene time the maps showed the scene only once it
+ * had arrived, and an undo out of a kept blend moved nothing until it was done: "it should be more dynamic"): each
+ * scene key's share of the sound, 0..1, as the keys' lights and the two maps show it. At rest the scene the sound is
+ * (1) or a kept blend's two; on its way (a glide, a press, let go back, an undo) every frame, from what it was made of
+ * when it began (lk_s0) toward where it goes (lk_tg: that scene, or an undo's sound), as far as the header's line */
+static float lk_sh[NPLAY], lk_s0[NPLAY], lk_tg[NPLAY], lk_u[NPLAY], lk_show[NPLAY];
+static int16_t lk_sh_b = -1, lk_s0_b = -1, lk_tg_b = -1, lk_u_b = -1;   /* each one's bank (-1 none) */
+static uint32_t lk_sh_id;                      /* the glide or press being followed (its start time | 1) */
+static uint8_t lk_tg_set, lk_sh_moving;        /* an undo's target waiting for its glide; on the way */
+static float lk_s0_lit = 1.0f, lk_lit[NPLAY];  /* the lights: what it left as bright as it was (a changed one dim) */
+static void lk_sh_copy(float *d, int16_t *db, const float *s, int16_t sb)
+{
+    int i;
+    for (i = 0; i < NPLAY; i++)
+        d[i] = s[i];
+    *db = sb;
+}
+static void lk_sh_one(float *d, int16_t *db, int n, int bank)
+{
+    int i;
+    for (i = 0; i < NPLAY; i++)
+        d[i] = i == n ? 1.0f : 0.0f;
+    *db = (int16_t)(n >= 0 ? bank : -1);
+}
+static void lk_sh_undo_keep(void) { lk_sh_copy(lk_u, &lk_u_b, lk_sh, lk_sh_b); }   /* undo's sound: what it's made of */
+static void lk_sh_undo_go(void)                /* SEL + SAVE: the glide goes to undo's sound; undo keeps this one */
+{
+    lk_sh_copy(lk_tg, &lk_tg_b, lk_u, lk_u_b);
+    lk_sh_copy(lk_u, &lk_u_b, lk_show, lk_sh_moving ? (int16_t)proj.bank : lk_sh_b);
+    lk_tg_set = 1;
+}
+static void lk_shares(uint32_t now)            /* once a frame (leds) */
+{
+    float x = 0.0f;
+    int bank, i, n = lk_glide(now, &x, &bank);
+    const int moving = n != -1 || lk_gl.on;
+    if (lk_sh_b < 0 && lk_at >= 0 && !moving) /* power-on: the scene the header names */
+        lk_sh_one(lk_sh, &lk_sh_b, lk_at & 15, lk_at >> 4);
+    if (moving) {
+        const uint32_t id = (ui.press >= 0 ? ui.press_t0 : lk_gl.t0) | 1u;
+        if (id != lk_sh_id) {
+            lk_sh_id = id;
+            if (!(lk_gl.on && lk_gl.back)) {   /* (let go back: from the press's own start, as its line) */
+                if (!lk_sh_moving)             /* (a tap is a press, then a glide: the second start keeps it) */
+                    lk_s0_lit = lk_chg || ui.keep_dim ? (float)LED_KDIM / 255.0f : 1.0f;
+                lk_sh_copy(lk_s0, &lk_s0_b, lk_show, lk_sh_moving ? (int16_t)proj.bank : lk_sh_b);
+                if (lk_tg_set)
+                    lk_tg_set = 0;             /* an undo: toward its sound */
+                else
+                    lk_sh_one(lk_tg, &lk_tg_b, n >= 0 && n < NPLAY ? n : -1, bank);
+            } else
+                lk_sh_one(lk_tg, &lk_tg_b, n >= 0 && n < NPLAY ? n : -1, bank);
+            ui.keep_dim = 0;
+        }
+        for (i = 0; i < NPLAY; i++) {
+            const float a = lk_s0_b == proj.bank ? lk_s0[i] * (1.0f - x) : 0.0f,
+                        b = lk_tg_b == proj.bank ? lk_tg[i] * x : 0.0f;
+            lk_show[i] = a + b;
+            lk_lit[i] = a * lk_s0_lit + b;
+        }
+        lk_sh_moving = 1;
+    } else {
+        if (lk_sh_moving) {                    /* there (or let go back, or kept): what it ended as */
+            lk_sh_copy(lk_sh, &lk_sh_b, lk_show, (int16_t)proj.bank);
+            lk_sh_moving = 0;
+            lk_sh_id = 0;
+        }
+        if (ui.scene_at >= 0)
+            lk_sh_one(lk_sh, &lk_sh_b, ui.scene_at, proj.bank);
+        for (i = 0; i < NPLAY; i++)
+            lk_lit[i] = lk_show[i] = lk_sh_b == proj.bank ? lk_sh[i] : 0.0f;
+    }
+    for (i = 0; i < NPLAY; i++)                /* (a key emptied meanwhile: a delete) */
+        if (lk_show[i] < 0.005f || !scene_has(proj.bank, i))
+            lk_show[i] = 0.0f;
+}
+/* a key as the lights and the maps show it: 0 not in the sound, 1 the scene (unchanged), 2 changed (a hand since),
+ * 3 part of it, by *x (on the way, or a kept blend) */
+static float lk_sh_lit(int n) { return lk_show[n] > 0.0f ? lk_lit[n] : 0.0f; }   /* a key's light by its share */
+static int lk_sh_kind(int n, float *x)
+{
+    int i, parts = 0;
+    *x = lk_show[n];
+    if (*x <= 0.0f)
+        return 0;
+    if (lk_sh_moving)
+        return 3;
+    for (i = 0; i < NPLAY; i++)
+        parts += lk_show[i] > 0.0f;
+    if (parts == 1 && *x > 0.995f)
+        return lk_chg ? 2 : 1;
+    return ui.keep_dim ? 2 : 3;
 }
 
 /* left to right the page's name, its "1/2" (or PEEK), what's running (REC or LOOP, a gesture held or moving, II OUT;
@@ -3868,27 +3960,14 @@ static void lk_values(void)
  * them: Evan, 2026-12-12, "SEL map only"); the battery in the corner. The renders and the tries:
  * ~/niagara-drift-notes/renders/2026-12-10-keymap-184/ */
 #define KM_EDGE RGB(96, 92, 114)               /* the bars' outlines: 3.3:1 on the ground once rounded (LK_UNLIT 2.9) */
+#define LK_KM_LINE LK_WHITE                    /* a share's line: 2 px (Evan, 2026-12-13: 3 "a pixel too thick"), white
+                                                * (his pick over gold, which read as the outline's edge, and gray) */
 /* the scene the sound is, as the header and the keys' lights say it (ledger 210; Evan, 2026-12-13: the maps showed
  * nothing once a knob moved it, the header "5.3 changed", its key dim; picked over filled): 0 not this key, 1 the
  * scene, 2 changed (outlined), 3 one of a kept blend's two (outlined, a line by amount: Evan's pick over both plain
  * outlines; renders ~/niagara-drift-notes/renders/2026-12-13-map-changed/) */
-static float lk_km_x;                          /* (lk_km_cur's 3: how far the bar fills) */
-static int lk_km_cur(int n)
-{
-    if (ui.keep_k >= 0) {                      /* a blend kept (SEL during a press): both its scenes, as their lights */
-        const int kk = ui.keep_k >> 4 == proj.bank && (ui.keep_k & 15) == n,
-                  kf = ui.keep_from >= 0 && ui.keep_from >> 4 == proj.bank && (ui.keep_from & 15) == n;
-        if (!kk && !kf)
-            return 0;
-        if (ui.keep_dim)
-            return 2;
-        lk_km_x = kk ? ui.keep_x : 1.0f - ui.keep_x;
-        return 3;
-    }
-    if (lk_at < 0 || lk_at >> 4 != proj.bank || (lk_at & 15) != n)
-        return 0;
-    return lk_chg ? 2 : 1;
-}
+static float lk_km_x;                          /* (lk_km_cur's 3: how far the line runs) */
+static int lk_km_cur(int n) { return lk_sh_kind(n, &lk_km_x); }
 /* its bar: filled gold, or changed a 2 px gold outline (a cue beyond color: Evan's rule of 2026-12-11) */
 static void lk_km_bar(int32_t x, int32_t y, int32_t w, int32_t h, int cur, uint16_t col)
 {
@@ -3900,7 +3979,7 @@ static void lk_km_bar(int32_t x, int32_t y, int32_t w, int32_t h, int cur, uint1
     }
     if (cur == 3)                              /* a kept blend: a line along the bottom as far as the sound is that
                                                 * scene's, as the header's gold line (the name stays clear) */
-        cv_rect(x + 2, y + h - 5, (int32_t)((float)(w - 4) * lk_km_x + 0.5f), 3, col);
+        cv_rect(x + 2, y + h - 4, (int32_t)((float)(w - 4) * lk_km_x + 0.5f), 2, LK_KM_LINE);
 }
 static uint16_t lk_km_ink(int cur, uint16_t col) { return cur == 1 ? LK_BG : col; }   /* a name on its bar */
 static uint32_t lk_keymap_sig(void)
