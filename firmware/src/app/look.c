@@ -4094,10 +4094,14 @@ static uint32_t lk_sm_sig(void)
         h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
     return h;
 }
-#define SM_TOP_BANK 50                         /* the save map's lines: the title and what to do, then the ask's
-                                                * answers, a note or copy / delete, then the bank over its scenes */
-#define SM_TOP_SCENES 74
-#define SM_PITCH 41
+/* the save map's lines: the title and what to do, then the ask's answers, a note or copy / move / delete, then the
+ * bank over its scenes. Its words at 20 px, the scenes' rows 3 px shorter for them (Evan, 2026-12-13: "the top is
+ * crowded and the bottom is spacious"; 18 px squeezed was "pretty small") */
+#define SM_F FONT_T20
+#define SM_LINE 28
+#define SM_TOP_BANK 58
+#define SM_TOP_SCENES 84
+#define SM_PITCH 38
 static void lk_sm_join(char *d, const char *p) /* lines as one ("REPLACE 3.1?") */
 {
     int n;
@@ -4128,11 +4132,11 @@ static void lk_sm_draw(int32_t oy)
     if (*p && !note) {                         /* the ask or the result */
         lk_sm_join(ln, p);
         cv_text(4, y, &FONT_B, ln, red ? LK_RED : LK_GOLD);
-        y += 24;
+        y += SM_LINE;
         if (sm_ask()) {                        /* its two answers; cancel goes back to choosing a key */
-            const int32_t x = lk_ktext(4, y, &LK_F_SMALL, ui.sm == SM_DEL_ASK ? "[SEL] delete" : mv ? "[SEL] swap"
+            const int32_t x = lk_ktext(4, y, &SM_F, ui.sm == SM_DEL_ASK ? "[SEL] delete" : mv ? "[SEL] swap"
                                        : "[SEL] replace", LK_WHITE) + 16;   /* (the button names its action: the reviews) */
-            lk_ktext(x, y, &LK_F_SMALL, "[F#5] cancel", LK_WHITE);
+            lk_ktext(x, y, &SM_F, "[F#5] cancel", LK_WHITE);
         }
     } else {
         static const char *const ACT[4] = {"SAVE", "COPY", "DELETE", "MOVE"};
@@ -4156,34 +4160,35 @@ static void lk_sm_draw(int32_t oy)
                 cv_track--;
             cv_text(x + 6, yy, &LK_F_SMALL, ln, LK_WHITE);
             cv_track = 0;
-            y += 24;
+            y += SM_LINE;
         }
         if (note) {
             lk_sm_join(ln, p);
-            cv_text(4, y, &LK_F_SMALL, ln, LK_GOLD);
+            cv_text(4, y, &SM_F, ln, LK_GOLD);
         } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
-            lk_ktext(4, y, &LK_F_SMALL, mv ? "[C#5] back" : copy ? "[A#4] back" : "[D#5] back", LK_LABEL);
+            lk_ktext(4, y, &SM_F, mv ? "[C#5] back" : copy ? "[A#4] back" : "[D#5] back", LK_LABEL);
         (void)x;
     }
     if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */
-        int32_t x = 4;                         /* (move and delete not on the Presets' banks; the three squeezed a
-                                                * pixel a letter to fit the line) */
-        const int32_t gap = fixed ? 12 : 8;
-        cv_track = fixed ? 0 : -1;
-        x = lk_ktext(x, y, &LK_F_SMALL, "[A#4] copy", LK_LABEL) + gap;
+        int32_t x = 4;                         /* (move and delete not on the Presets' banks; "del", Evan,
+                                                * 2026-12-13: the line fits at 20 px, 6 px apart) */
+        const felucca_font_t *f = &SM_F;
+        const int32_t gap = fixed ? 12 : 6;
+        const char *dl = "[D#5] del";
+        x = lk_ktext(x, y, f, "[A#4] copy", LK_LABEL) + gap;
         if (!fixed)
-            x = lk_ktext(x, y, &LK_F_SMALL, "[C#5] move", LK_LABEL) + gap;
+            x = lk_ktext(x, y, f, "[C#5] move", LK_LABEL) + gap;
         if (!fixed)
-            lk_ktext(x, y, &LK_F_SMALL, "[D#5] delete", LK_LABEL);
+            lk_ktext(x, y, f, dl, LK_LABEL);
         cv_track = 0;
     }
     {
         int32_t x;
         ln[0] = 'B', ln[1] = 'A', ln[2] = 'N', ln[3] = 'K', ln[4] = ' ', ln[5] = BANK_L[proj.bank], ln[6] = 0;
-        x = cv_text(4, yb, &LK_F_SMALL, ln, LK_WHITE);
+        x = cv_text(4, yb, &SM_F, ln, LK_WHITE);
         if (pick) {
-            x = cv_text(x + 6, yb, &LK_F_SMALL, "-", LK_LABEL);
-            lk_ktext(x + 6, yb, &LK_F_SMALL, "[SEL] + key to switch", fixed && (to || del || mv) ? LK_WHITE : LK_LABEL);
+            x = cv_text(x + 6, yb, &SM_F, "-", LK_LABEL);
+            lk_ktext(x + 6, yb, &SM_F, "[SEL] + key to switch", fixed && (to || del || mv) ? LK_WHITE : LK_LABEL);
         }
     }
     /* the scenes */
