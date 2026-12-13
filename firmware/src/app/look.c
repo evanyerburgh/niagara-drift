@@ -106,6 +106,7 @@ static void lk_page_name(int v, char *name)
 static int16_t lk_at = -1;
 static uint8_t lk_chg;
 static int8_t lk_prev = -1;
+static int16_t lk_prev_away = -1;
 static uint8_t lk_prev_bank, lk_begun;
 #ifdef OM_HOST
 void lk_host_reboot(void) { lk_at = -1; lk_chg = 0; lk_prev = -1; lk_begun = 0; }   /* the host's reboot: as at power-on */
@@ -121,17 +122,38 @@ static void lk_sound_at(void)
             lk_chg = proj.snd_chg ? 1u : 0u;
         }
     }
+    if (ui.scene_at >= 0)
+        ui.away = -1;                          /* (a scene on the bank up: it's the sound's now) */
     if (ui.scene_at >= 0 && ui.morph < 0 && ui.press < 0) {   /* there (a glide on its way names where it's from) */
         lk_at = (int16_t)(proj.bank << 4 | ui.scene_at);
         lk_chg = 0;
-    } else if (ui.scene_at < 0 && lk_prev >= 0 && proj.bank == lk_prev_bank && lk_at >= 0) {
-        lk_chg = 1;
+    } else if (ui.away >= 0 && ui.morph < 0 && ui.press < 0) {   /* there, on a bank not up */
+        lk_at = ui.away;
+        lk_chg = 0;
+    } else if (ui.scene_at < 0 && ui.away < 0 && lk_at >= 0 &&
+               ((lk_prev >= 0 && proj.bank == lk_prev_bank) || lk_prev_away >= 0)) {
+        lk_chg = 1;                            /* a hand on it, on its bank or away */
     }
     lk_prev = ui.scene_at;
     lk_prev_bank = proj.bank;
+    lk_prev_away = ui.away;
     snd_at_put(lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u);   /* (saved with the sound's next save) */
     proj.snd_chg = lk_chg;
 }
+static void lk_moved(int16_t from, int16_t to, int swap)   /* the save map moved a scene: the sound's follows it */
+{
+    if (lk_at == from)
+        lk_at = to;
+    else if (swap && lk_at == to)
+        lk_at = from;
+    else
+        return;
+    ui.scene_at = !lk_chg && lk_at >> 4 == proj.bank ? (int8_t)(lk_at & 15) : -1;
+    lk_prev = ui.scene_at;                     /* (not a change: the same sound, on another key) */
+    lk_prev_bank = proj.bank;
+    snd_at_put((uint8_t)(lk_at + 1));
+}
+
 
 /* the gesture to show: the one last pressed of those held or moving, or arrived under 2 s ago (-1 none). A latched
  * one that has arrived isn't shown: its key's light says it, and how far (Evan, 2026-11-25: "they are wasting space
@@ -206,8 +228,9 @@ static int lk_glide(uint32_t now, float *line, int *bank)
     }
     if (lk_gl.on) {
         const uint32_t el = now - lk_gl.t0;
-        if (ui.morph < 0 && (el < lk_gl.real || el >= lk_gl.ms ||
-                             (lk_gl.to >= 0 && !lk_gl.back && ui.scene_at != lk_gl.to)))
+        const int at = proj.bank == lk_gl.bank ? ui.scene_at
+                       : ui.away >= 0 && ui.away >> 4 == lk_gl.bank ? ui.away & 15 : -1;   /* (its bank not up) */
+        if (ui.morph < 0 && (el < lk_gl.real || el >= lk_gl.ms || (lk_gl.to >= 0 && !lk_gl.back && at != lk_gl.to)))
             lk_gl.on = 0;                      /* stopped by a hand, or shown long enough */
         else {
             const float f = el >= lk_gl.ms ? 1.0f : (float)el / (float)lk_gl.ms;
@@ -224,12 +247,114 @@ static int lk_glide(uint32_t now, float *line, int *bank)
     return -1;
 }
 
+/* WHAT THE SOUND IS MADE OF (ledger 210; Evan, 2026-12-13: on a 30 s Scene time the maps showed the scene only once it
+ * had arrived, and an undo out of a kept blend moved nothing until it was done: "it should be more dynamic"): each
+ * scene key's share of the sound, 0..1, as the keys' lights and the two maps show it. At rest the scene the sound is
+ * (1) or a kept blend's two; on its way (a glide, a press, let go back, an undo) every frame, from what it was made of
+ * when it began (lk_s0) toward where it goes (lk_tg: that scene, or an undo's sound), as far as the header's line */
+#define LK_NS (NBANKS * NPLAY)                 /* every bank's keys (Evan, 2026-12-13: a fade from 4.2 to 3.5 shows 3.5
+                                                * on bank 3 and 4.2 on bank 4, in the maps and the lights) */
+static uint8_t lk_sh[LK_NS], lk_s0[LK_NS], lk_tg[LK_NS], lk_u[LK_NS], lk_now[LK_NS];   /* shares, 255 the whole */
+static float lk_show[NPLAY], lk_lit[NPLAY];    /* the bank up: as the maps show it, the lights */
+static uint32_t lk_sh_id;                      /* the glide or press being followed (its start time | 1) */
+static uint8_t lk_sh_set, lk_tg_set, lk_sh_moving;   /* known since power-on; an undo's target waiting; on the way */
+static float lk_s0_lit = 1.0f;                 /* the lights: what it left as bright as it was (a changed one dim) */
+static void lk_sh_copy(uint8_t *d, const uint8_t *s)
+{
+    int i;
+    for (i = 0; i < LK_NS; i++)
+        d[i] = s[i];
+}
+static void lk_sh_one(uint8_t *d, int n, int bank)
+{
+    int i;
+    for (i = 0; i < LK_NS; i++)
+        d[i] = 0;
+    if (n >= 0 && n < NPLAY && bank >= 0 && bank < NBANKS)
+        d[bank * NPLAY + n] = 255;
+}
+static void lk_sh_undo_keep(void) { lk_sh_copy(lk_u, lk_sh); }   /* undo's sound: what it's made of */
+static void lk_sh_undo_go(void)                /* SEL + SAVE: the glide goes to undo's sound; undo keeps this one */
+{
+    lk_sh_copy(lk_tg, lk_u);
+    lk_sh_copy(lk_u, lk_sh_moving ? lk_now : lk_sh);
+    lk_tg_set = 1;
+}
+static void lk_shares(uint32_t now)            /* once a frame (leds) */
+{
+    float x = 0.0f;
+    int bank, i, n = lk_glide(now, &x, &bank);
+    const int moving = n != -1 || lk_gl.on, at = (int)proj.bank * NPLAY;
+    if (!lk_sh_set && lk_at >= 0 && !moving) { /* power-on: the scene the header names */
+        lk_sh_one(lk_sh, lk_at & 15, lk_at >> 4);
+        lk_sh_set = 1;
+    }
+    if (moving) {
+        const uint32_t id = (ui.press >= 0 ? ui.press_t0 : lk_gl.t0) | 1u;
+        if (id != lk_sh_id) {
+            lk_sh_id = id;
+            if (!(lk_gl.on && lk_gl.back)) {   /* (let go back: from the press's own start, as its line) */
+                if (!lk_sh_moving)             /* (a tap is a press, then a glide: the second start keeps it) */
+                    lk_s0_lit = lk_chg || ui.keep_dim ? (float)LED_KDIM / 255.0f : 1.0f;
+                lk_sh_copy(lk_s0, lk_sh_moving ? lk_now : lk_sh);
+                if (lk_tg_set)
+                    lk_tg_set = 0;             /* an undo: toward its sound */
+                else
+                    lk_sh_one(lk_tg, n, bank);
+            } else
+                lk_sh_one(lk_tg, n, bank);
+            ui.keep_dim = 0;
+        }
+        for (i = 0; i < LK_NS; i++)
+            lk_now[i] = (uint8_t)((float)lk_s0[i] * (1.0f - x) + (float)lk_tg[i] * x + 0.5f);
+        for (i = 0; i < NPLAY; i++) {
+            const float a = (float)lk_s0[at + i] * (1.0f - x) / 255.0f, b = (float)lk_tg[at + i] * x / 255.0f;
+            lk_show[i] = a + b;
+            lk_lit[i] = a * lk_s0_lit + b;
+        }
+        lk_sh_moving = 1;
+        lk_sh_set = 1;
+    } else {
+        if (lk_sh_moving) {                    /* there (or let go back, or kept): what it ended as */
+            lk_sh_copy(lk_sh, lk_now);
+            lk_sh_moving = 0;
+            lk_sh_id = 0;
+        }
+        if (lk_at >= 0 && !lk_chg)            /* there: the scene the sound is, on whichever bank (not only the bank
+                                                * up, as ui.scene_at) */
+            lk_sh_one(lk_sh, lk_at & 15, lk_at >> 4);
+        lk_sh_copy(lk_now, lk_sh);
+        for (i = 0; i < NPLAY; i++)
+            lk_lit[i] = lk_show[i] = (float)lk_sh[at + i] / 255.0f;
+    }
+    for (i = 0; i < NPLAY; i++)                /* (a key emptied meanwhile: a delete) */
+        if (lk_show[i] < 0.005f || !scene_has(proj.bank, i))
+            lk_show[i] = 0.0f;
+}
+/* a key as the lights and the maps show it: 0 not in the sound, 1 the scene (unchanged), 2 changed (a hand since),
+ * 3 part of it, by *x (on the way, or a kept blend) */
+static float lk_sh_lit(int n) { return lk_show[n] > 0.0f ? lk_lit[n] : 0.0f; }   /* a key's light by its share */
+static int lk_sh_kind(int n, float *x)
+{
+    int i, parts = 0;
+    *x = lk_show[n];
+    if (*x <= 0.0f)
+        return 0;
+    if (lk_sh_moving)
+        return 3;
+    for (i = 0; i < NPLAY; i++)
+        parts += lk_show[i] > 0.0f;
+    if (parts == 1 && *x > 0.995f)
+        return lk_chg ? 2 : 1;
+    return ui.keep_dim ? 2 : 3;
+}
+
 /* left to right the page's name, its "1/2" (or PEEK), what's running (REC or LOOP, a gesture held or moving, II OUT;
  * not SWELL since 0.4: ARP's light pulses with it, Evan 2026-11-25); at the
- * right PLAY's state, then the sound: its key, and a Preset's name only with room for both ("changed" once a hand has
- * moved it); on its way to a scene, where to, in gold ("→ P3 EERIE"); peeking, where letting go goes ("let go:
+ * right PLAY's state, then the sound: its key, and a Preset's name only with room for both (a gold asterisk after
+ * them once a hand has moved it, "1.2 NIAGARA*", row 212); on its way to a scene, where to, in gold ("→ P3 EERIE"); peeking, where letting go goes ("let go:
  * DRONES"). A glide or a fade fills a gold line under it. When it's full, what gives way, in order: PLAY's state to its
- * short form ("PLAY", as before), the "1/2", "changed", (SWELL, before 0.4), the Preset's name (Evan, 2026-11-10: the name stays, so
+ * short form ("PLAY", as before), the "1/2", (SWELL, before 0.4), the Preset's name (Evan, 2026-11-10: the name stays, so
  * the player sees which Preset is playing), the key (Evan, 2026-11-01), then a gesture's %, PLAY's state;
  * the page's name never */
 static void lk_bar(void)
@@ -240,7 +365,7 @@ static void lk_bar(void)
     const int peek = ui.hold_btn >= 0 && !ui.hold_cycle && (ui.hold_turned || now - ui.hold_t >= HOLD_MS);
     float line = -1.0f;                      /* the line under the header, 0..1 (a glide's or the fade's), or none */
     uint32_t h;
-    char name[20], half[6] = "", rec[12] = "REC ", gname[20], key[10] = "", back[28] = "let go: ";
+    char name[20], half[6] = "", rec[12] = "REC ", gname[20], key[10] = "", back[28] = "let go: ", word[SCENE_NAME_LEN + 1];
     const char *badge[6], *sound = 0, *state, *st_short, *chg = 0, *sw = 0, *sw_short = 0;
     uint16_t bcol[6], st_col = LK_LABEL, name_col = LK_WHITE, key_col = LK_LABEL, sw_col = LK_LABEL;
     int nb = 0, swell = -1, gb = -1, lpb = -1, glen = 0, gtrim = 0, gsmall = 0, show_half, show_chg, show_name;
@@ -324,10 +449,11 @@ static void lk_bar(void)
     st_short = !ui.playing && fade_q() == 0 ? "[PLAY]" : "FADING";
     if (lk_at >= 0) {
         scene_name(key, lk_at >> 4, lk_at & 15);
-        sound = BANK_IS_PRESETS(lk_at >> 4) && !lk_chg
-                    ? preset_name((lk_at & 15) + (lk_at >> 4 == BANK_PRESETS2 ? NPLAY : 0)) : 0;
-        if (lk_chg)
-            chg = "changed";
+        sound = scene_word(lk_at >> 4, lk_at & 15, word);   /* a Preset's name or yours ("3.1 WAS 1.1") */
+        if (lk_chg)                            /* changed: an asterisk after the name, or the key once the name has
+                                                * given way ("1.1 DREAMHOUSE*"; Evan, 2026-12-12, row 212: the word
+                                                * "changed" went, and a changed Preset keeps its name) */
+            chg = "*";
     }
     if (glide != -1) {                         /* on its way: where to, in the sound's place, gold ("→ P3 EERIE",
                                                 * "→ 1.5", "→ back"; Evan, 2026-11-07: one place, no banner) */
@@ -336,7 +462,7 @@ static void lk_bar(void)
             scopy(q, "back");
         else
             scene_name(q, gbank, glide);
-        sound = BANK_IS_PRESETS(gbank) && glide >= 0 ? preset_name(glide + (gbank == BANK_PRESETS2 ? NPLAY : 0)) : 0;
+        sound = glide >= 0 ? scene_word(gbank, glide, word) : 0;
         chg = 0;
         key_col = LK_GOLD;
     }
@@ -365,7 +491,7 @@ static void lk_bar(void)
         chg = 0;
         key[0] = 0;
     }
-    for (drop = 0; drop < 12; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 no "changed";
+    for (drop = 0; drop < 12; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 (was no "changed": the asterisk stays with the key);
                                                 * 4 no SWELL; 5 no name; 6 no key (or "→ P3"); 7, 8 the gesture a size
                                                 * down, then another, its % kept (Evan, 2026-11-28: STUTTER's % didn't
                                                 * fit beside PITCH MOVES); 9 the gesture by its name alone, held
@@ -397,12 +523,12 @@ static void lk_bar(void)
             rx -= lk_ktext_w(&LK_F_TAG, st);
             gap = 10;
         }
+        if (chg && ((sound && drop < 5) || (key[0] && drop < 6))) {
+            rx -= gap + text_w(sound && drop < 5 ? &LK_F_SOUND : &LK_F_TAG, chg);
+            gap = 0;
+        }
         if (sound && drop < 5) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
-            gap = 6;
-        }
-        if (chg && drop < 3) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
             gap = 6;
         }
         if (key[0] && drop < 6)
@@ -412,7 +538,7 @@ static void lk_bar(void)
     }
     show_half = drop < 2;
     sw_full = drop < 4;
-    show_chg = drop < 3;
+    show_chg = drop < 6;                       /* the asterisk goes only with the key */
     show_name = drop < 5;
     if (state)
         state = drop >= 11 && !peek ? 0 : drop >= 1 ? st_short : state;
@@ -432,12 +558,12 @@ static void lk_bar(void)
             rx -= lk_ktext_w(&LK_F_TAG, state);
             gap = 10;
         }
+        if (chg && show_chg) {
+            rx -= gap + text_w(sound && show_name ? &LK_F_SOUND : &LK_F_TAG, chg);
+            gap = 0;
+        }
         if (sound && show_name) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
-            gap = 6;
-        }
-        if (chg && show_chg) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
             gap = 6;
         }
         if (key[0] && drop < 6) {
@@ -463,10 +589,6 @@ static void lk_bar(void)
             sw_full = 1;                       /* the Swell's state in full again */
             x += lk_ktext_w(&LK_F_TAG, sw) - lk_ktext_w(&LK_F_TAG, sw_short);
         }
-        if (chg && !show_chg && rx - 6 - text_w(&LK_F_TAG, chg) >= x + LK_BAR_GAP) {
-            show_chg = 1;
-            rx -= 6 + text_w(&LK_F_TAG, chg);
-        }
         if (half[0] && !peek && !show_half && rx >= x + 4 + text_w(&LK_F_HALF, half) + LK_GAP(rx)) {
             show_half = 1;
             x += 4 + text_w(&LK_F_HALF, half);
@@ -483,14 +605,16 @@ static void lk_bar(void)
             lk_ktext(rx, bl - LK_B(LK_F_TAG), &LK_F_TAG, state, st_col);
             gap = 10;
         }
+        if (chg && show_chg) {                 /* gold: the maps' changed scene is a gold outline */
+            const int nm = sound && show_name;
+            const felucca_font_t *f = nm ? &LK_F_SOUND : &LK_F_TAG;
+            rx -= gap + text_w(f, chg);
+            cv_text(rx, bl - (nm ? LK_B(LK_F_SOUND) : LK_B(LK_F_TAG)), f, chg, LK_GOLD);
+            gap = 0;
+        }
         if (sound && show_name) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
             cv_text(rx, bl - LK_B(LK_F_SOUND), &LK_F_SOUND, sound, LK_WHITE);
-            gap = 6;
-        }
-        if (chg && show_chg) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
-            cv_text(rx, bl - LK_B(LK_F_TAG), &LK_F_TAG, chg, LK_LABEL);
             gap = 6;
         }
         if (key[0] && drop < 6) {
@@ -3865,12 +3989,34 @@ static void lk_values(void)
  * them: Evan, 2026-12-12, "SEL map only"); the battery in the corner. The renders and the tries:
  * ~/niagara-drift-notes/renders/2026-12-10-keymap-184/ */
 #define KM_EDGE RGB(96, 92, 114)               /* the bars' outlines: 3.3:1 on the ground once rounded (LK_UNLIT 2.9) */
+#define LK_KM_LINE LK_WHITE                    /* a share's line: 2 px (Evan, 2026-12-13: 3 "a pixel too thick"), white
+                                                * (his pick over gold, which read as the outline's edge, and gray) */
+/* the scene the sound is, as the header and the keys' lights say it (ledger 210; Evan, 2026-12-13: the maps showed
+ * nothing once a knob moved it, the header "5.3 changed", its key dim; picked over filled): 0 not this key, 1 the
+ * scene, 2 changed (outlined), 3 one of a kept blend's two (outlined, a line by amount: Evan's pick over both plain
+ * outlines; renders ~/niagara-drift-notes/renders/2026-12-13-map-changed/) */
+static float lk_km_x;                          /* (lk_km_cur's 3: how far the line runs) */
+static int lk_km_cur(int n) { return lk_sh_kind(n, &lk_km_x); }
+/* its bar: filled gold, or changed a 2 px gold outline (a cue beyond color: Evan's rule of 2026-12-11) */
+static void lk_km_bar(int32_t x, int32_t y, int32_t w, int32_t h, int cur, uint16_t col)
+{
+    if (cur == 1)
+        cv_round(x, y, w, h, 2, col);
+    else if (cur >= 2) {
+        lk_box(x, y, w, h, col);
+        lk_box(x + 1, y + 1, w - 2, h - 2, col);
+    }
+    if (cur == 3)                              /* a kept blend: a line along the bottom as far as the sound is that
+                                                * scene's, as the header's gold line (the name stays clear) */
+        cv_rect(x + 2, y + h - 4, (int32_t)((float)(w - 4) * lk_km_x + 0.5f), 2, LK_KM_LINE);
+}
+static uint16_t lk_km_ink(int cur, uint16_t col) { return cur == 1 ? LK_BG : col; }   /* a name on its bar */
 static uint32_t lk_keymap_sig(void)
 {
     uint32_t h = hash(2166136261u, 0x4B4Du | (uint32_t)proj.bank << 16 | (uint32_t)(plat_battery() + 1) << 20);
     int i;
     for (i = 0; i < NPLAY; i++)                /* the bank's scenes, the one playing */
-        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
     return h;
 }
 
@@ -3902,19 +4048,20 @@ static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (
         char nm[16];
         if (scene) {
             const char *t = 0;
-            const int cur = ui.scene_at == n, gold = proj.bank == KEY_BANK[n];
+            const int cur = lk_km_cur(n), gold = proj.bank == KEY_BANK[n];
             int32_t w;
-            if (BANK_IS_PRESETS(proj.bank))
-                t = preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
-            else if (scene_has(proj.bank, n)) {
+            t = scene_word(proj.bank, n, nm);  /* its name ("WAS 1.1"), else its number */
+            if (!t && scene_has(proj.bank, n)) {
                 scene_name(nm, proj.bank, n);
                 t = nm;
             }
             lk_box(2, y, lw, bh, KM_EDGE);
-            if (t && cur)
-                cv_round(34, y + 2, lw - 34, bh - 4, 2, LK_GOLD);
             if (t)
-                cv_text(38, ty, f, t, cur ? LK_BG : LK_GOLD);
+                lk_km_bar(34, y + 2, lw - 34, bh - 4, cur, LK_GOLD);
+            if (t)
+                cv_text(38, ty, f, t, lk_km_ink(cur, LK_GOLD));
+            else                               /* (as the save map: Evan, 2026-12-12) */
+                cv_text(38, ty, f, "empty", LK_LABEL);
             nm[0] = (char)('1' + n), nm[1] = 0;
             w = text_w(f, nm);
             if (gold)
@@ -3940,6 +4087,179 @@ static void lk_keymap(void)
     cv_blit(0, 124);
 }
 
+/* ------------------------------------------------- SAVE tapped: the map --- */
+/* (0.5, ledger 211; ui.c's sm_*) the bank's eight scenes in the left column as the SEL map's, under "BANK 3" (SEL +
+ * a key changes it, at any step); the right column the flow's steps, top to bottom (Evan, 2026-12-12: "the user taps
+ * save ... then they choose one of those actions and need to know where"), one step at a time: the action (SAVE,
+ * picked at once; COPY, DELETE), what to tap ("tap a key", "from 1.2" over "tap a key") or in its place the ask
+ * ("REPLACE 3.1? [SEL]", the delete's red) or the result for 1.5 s ("STORED 3.1"); [A#4] copy, [C#5] move, [D#5] delete
+ * (not on the Presets) only on SAVE's first screen; the bank's move at the bottom while picking, white when it's the
+ * step. A Preset can't be a target: its name gray while saving or copying to. The held map: save alone */
+static uint32_t lk_sm_sig(void)
+{
+    char t[24];
+    int red, i;
+    uint32_t h = hash(2166136261u, 0x534Du | (uint32_t)proj.bank << 16 | (uint32_t)ui.sm << 20 | (uint32_t)ui.sm_held << 24);
+    const char *p = sm_prompt(t, &red);
+    h = hash(h, (uint32_t)(uint8_t)ui.sm_k | (uint32_t)ui.sm_sb << 8 | (uint32_t)(uint8_t)ui.sm_sk << 16 |
+                    (uint32_t)ui.sm_mv << 24);
+    while (*p)
+        h = hash(h, (uint8_t)*p++);
+    for (p = sm_hint(t); *p; )
+        h = hash(h, (uint8_t)*p++);
+    for (i = 0; i < NPLAY; i++)
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
+    return h;
+}
+/* the save map's lines: the title and what to do, then the ask's answers, a note or copy / move / delete, then the
+ * bank over its scenes. Its words at 20 px, the scenes' rows 3 px shorter for them (Evan, 2026-12-13: "the top is
+ * crowded and the bottom is spacious"; 18 px squeezed was "pretty small") */
+#define SM_F FONT_T20
+#define SM_LINE 28
+#define SM_TOP_BANK 58
+#define SM_TOP_SCENES 84
+#define SM_PITCH 38
+static void lk_sm_join(char *d, const char *p) /* lines as one ("REPLACE 3.1?") */
+{
+    int n;
+    for (n = 0; p[n] && n < 31; n++)
+        d[n] = p[n] == '\n' ? ' ' : p[n];
+    d[n] = 0;
+}
+static void lk_sm_draw(int32_t oy)
+{
+    /* the words on top, full width (Evan, 2026-12-12: "the instructions on the right get lost"); the bank over its
+     * scenes, two columns of four */
+    const felucca_font_t *f = &FONT_B;
+    const int32_t top = SM_TOP_SCENES - oy, pitch = SM_PITCH, bh = SM_PITCH - 2, cw = 117;
+    const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK, mv = copy && ui.sm_mv,
+              del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK, fixed = BANK_IS_PRESETS(proj.bank),
+              done = ui.sm == SM_DONE,
+              to = ui.sm == SM_SAVE || ui.sm == SM_ASK || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
+              pick = !done && !sm_ask();
+    char t[24], nm[16], ln[32];
+    int red, i;
+    const char *p = sm_prompt(t, &red);
+    /* the words on top (Evan, 2026-12-12): the title and what to do on one line ("SAVE - tap a scene to save to"),
+     * then the ask's answers, a note, or copy and delete on one line; the bank's line ("BANK 8 - [SEL] + key to
+     * switch") always in its place right over its scenes */
+    const int note = *p && !sm_ask() && !done;
+    const int32_t yb = SM_TOP_BANK - oy;       /* the bank's line */
+    int32_t y = 2 - oy;                        /* the next line */
+    if (*p && !note) {                         /* the ask or the result */
+        lk_sm_join(ln, p);
+        cv_text(4, y, &FONT_B, ln, red ? LK_RED : LK_GOLD);
+        y += SM_LINE;
+        if (sm_ask()) {                        /* its two answers; cancel goes back to choosing a key */
+            const int32_t x = lk_ktext(4, y, &SM_F, ui.sm == SM_DEL_ASK ? "[SEL] delete" : mv ? "[SEL] swap"
+                                       : "[SEL] replace", LK_WHITE) + 16;   /* (the button names its action: the reviews) */
+            lk_ktext(x, y, &SM_F, "[F#5] cancel", LK_WHITE);
+        }
+    } else {
+        static const char *const ACT[4] = {"SAVE", "COPY", "DELETE", "MOVE"};
+        char a[12] = "COPY ";
+        const char *w = ACT[mv ? 3 : copy ? 1 : del ? 2 : 0];
+        int32_t x;
+        if (ui.sm == SM_COPY_TO) {
+            if (mv)
+                a[0] = 'M', a[1] = 'O', a[2] = 'V', a[3] = 'E';
+            scene_name(a + 5, ui.sm_sb, ui.sm_sk);
+            w = a;
+        }
+        x = cv_text(4, y, &FONT_B, w, LK_GOLD);
+        lk_sm_join(ln, sm_hint(nm));           /* "SAVE - tap a scene to save to", on the title's baseline; a warning
+                                                * keeps it, under it (the reviews, 2026-12-12) */
+        {
+            const int32_t yy = y + FONT_B_BASE - LK_B(LK_F_SMALL);
+            x = cv_text(x + 6, yy, &LK_F_SMALL, "-", LK_LABEL);
+            cv_track = 0;
+            while (cv_track > -2 && x + 6 + text_w(&LK_F_SMALL, ln) > 236)
+                cv_track--;
+            cv_text(x + 6, yy, &LK_F_SMALL, ln, LK_WHITE);
+            cv_track = 0;
+            y += SM_LINE;
+        }
+        if (note) {
+            lk_sm_join(ln, p);
+            cv_text(4, y, &SM_F, ln, LK_GOLD);
+        } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
+            lk_ktext(4, y, &SM_F, mv ? "[C#5] back" : copy ? "[A#4] back" : "[D#5] back", LK_LABEL);
+        (void)x;
+    }
+    if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */
+        int32_t x = 4;                         /* (move and delete not on the Presets' banks; "del", Evan,
+                                                * 2026-12-13: the line fits at 20 px, 6 px apart) */
+        const felucca_font_t *f = &SM_F;
+        const int32_t gap = fixed ? 12 : 6;
+        const char *dl = "[D#5] del";
+        x = lk_ktext(x, y, f, "[A#4] copy", LK_LABEL) + gap;
+        if (!fixed)
+            x = lk_ktext(x, y, f, "[C#5] move", LK_LABEL) + gap;
+        if (!fixed)
+            lk_ktext(x, y, f, dl, LK_LABEL);
+        cv_track = 0;
+    }
+    {
+        int32_t x;
+        ln[0] = 'B', ln[1] = 'A', ln[2] = 'N', ln[3] = 'K', ln[4] = ' ', ln[5] = BANK_L[proj.bank], ln[6] = 0;
+        x = cv_text(4, yb, &SM_F, ln, LK_WHITE);
+        if (pick) {
+            x = cv_text(x + 6, yb, &SM_F, "-", LK_LABEL);
+            lk_ktext(x + 6, yb, &SM_F, "[SEL] + key to switch", fixed && (to || del || mv) ? LK_WHITE : LK_LABEL);
+        }
+    }
+    /* the scenes */
+    for (i = 0; i < NPLAY; i++) {
+        const int c = i / 4, r = i % 4;            /* two columns of four (Evan's pick, 2026-12-12) */
+        const int32_t x = 2 + c * (cw + 2), yy = top + r * pitch, ty = yy + (bh - (int32_t)f->h) / 2;
+        const int has = scene_has(proj.bank, i), cur = lk_km_cur(i),
+                  marked = (sm_ask() || done) && ui.sm_k == i, warned = note && ui.sm_nk == i,
+                  src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
+        const char *s = 0;
+        int32_t nx = x + 30;
+        s = scene_word(proj.bank, i, nm);      /* its name ("WAS 1.1"), else its number */
+        if (!s && has) {
+            scene_name(nm, proj.bank, i);
+            s = nm;
+        }
+        lk_box(x, yy, cw, bh, KM_EDGE);
+        if (marked || src || warned) {         /* (warned: the key a warning is about, gray while it shows) */
+            const uint16_t cc = src || done ? LK_WHITE : warned && !marked ? LK_LABEL : red ? LK_RED : LK_GOLD;
+            lk_box(x, yy, cw, bh, cc);
+            lk_box(x + 1, yy + 1, cw - 2, bh - 2, cc);
+        }
+        if (s)
+            lk_km_bar(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, cur, fixed && (to || del || mv) ? LK_LABEL : LK_GOLD);
+        if (!s)
+            s = "empty";
+        cv_track = 0;                          /* (a long name squeezed a pixel a letter, or two) */
+        while (cv_track > -2 && text_w(f, s) > cw - (nx - x) - 3)
+            cv_track--;
+        cv_text(nx, ty, f, s, (has || fixed) && lk_km_ink(cur, 0) == LK_BG
+                ? LK_BG : !has && !fixed ? LK_LABEL
+                : src ? LK_WHITE : fixed && (to || del || mv) ? LK_LABEL : LK_GOLD);
+        cv_track = 0;
+        ln[0] = (char)('1' + i), ln[1] = 0;
+        cv_text(x + 14 - text_w(f, ln) / 2, ty, f, ln, LK_WHITE);
+    }
+}
+static void lk_smap(void)
+{
+    uint32_t h;
+    lk_sound_at();                             /* (the header's memory of the sound kept while the map is up: a bank
+                                                * picked in it isn't a change) */
+    h = lk_sm_sig();
+    if (h == ui.sig[1])
+        return;
+    ui.sig[0] = ui.sig[1] = ui.sig[2] = h;
+    cv_begin(240, 124, LK_BG);
+    lk_sm_draw(0);
+    cv_blit(0, 0);
+    cv_begin(240, 116, LK_BG);
+    lk_sm_draw(124);
+    cv_blit(0, 124);
+}
+
 /* a frame of the new look (every page since 0.3's PR H), the key map while SEL is held */
 /* between the bands: the knobs and keys read again, so a turn waits for one band's drawing, not three (on the FM-1
  * the audio nests in the drawing: at a 66 % load the picture alone took ~7 ms of wall time, the knobs 12-18 ms behind,
@@ -3947,19 +4267,23 @@ static void lk_keymap(void)
  * draws them afresh */
 static int lk_between(void)
 {
-    const int v = ui.view, km = keymap_on();
+    const int v = ui.view, km = keymap_on() | (ui.sm ? 2 : 0);
     input();
-    return ui.view != v || keymap_on() != km;
+    return ui.view != v || (keymap_on() | (ui.sm ? 2 : 0)) != km;
 }
 static void lk_frame(void)
 {
-    static int was = -1;                       /* into or out of the key map: every band afresh */
-    const int km = keymap_on();
+    static int was = -1;                       /* into or out of the key map (or the save map): every band afresh */
+    const int km = keymap_on() | (ui.sm ? 2 : 0);
     lk_osc_keep();
     if (km != was) {
         was = km;
         ui.sig[0] = ui.sig[1] = ui.sig[2] = 0;
         lcd_fill(0, 0, 240, 240, LK_BG);
+    }
+    if (km & 2) {
+        lk_smap();
+        return;
     }
     if (km) {
         lk_keymap();

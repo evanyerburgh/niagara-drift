@@ -26,6 +26,7 @@
  *   where                        the reader asks for everything on the screen
  *   said TEXT                    some SAY since the last "said" (or "listen") has TEXT in it (_ for a space): else a
  *                                failure
+ *   (expect savemap: the save map's state, 0 not up; expect ssigN: scene N of the bank, as a hash)
  *   speakdump                    every page, knob value and message as the reader gets them (fm1-reader's audit)
  * OMNI_SAID_LOG=FILE: a reader listens from boot, quietly, and every SAY is appended to FILE (the audit).
  * (The screen reader's hookup is FoMni's host's, Charles Vestal.)
@@ -470,6 +471,36 @@ static int expect(const char *what, const char *val)
         got = proj.bank;
     else if (!strcmp(what, "keymap"))              /* the SEL map up (1) */
         got = keymap_on();
+    else if (!strcmp(what, "savemap"))             /* the save map: 0 not up, else SM_* (1 save, 2 its ask, 3 copy,
+                                                    * 4 copy to, 5 its ask, 6 delete, 7 its ask) */
+        got = ui.sm;
+    else if (!strncmp(what, "kmcur", 5)) {         /* kmcurN: the maps' mark on scene N (1-8) of the bank: 0 none, 1 the
+                                                    * scene, 2 changed, 3 a kept blend's (x100 its amount added) */
+        const int c = lk_km_cur(atoi(what + 5) - 1);
+        got = c == 3 ? 300 + (int)(lk_km_x * 100.0f + 0.5f) : c;
+    }
+    else if (!strncmp(what, "stitle", 6)) {        /* stitleN_NAME: the current bank's scene N (1-8) is named NAME (1),
+                                                    * named otherwise (0), unnamed (-1); stitleN alone: named or not */
+        char t[SCENE_NAME_LEN + 1], w[32];
+        const char *want = strchr(what, '_');     /* (underscores for spaces, as said's) */
+        int i;
+        for (i = 0; want && want[i + 1] && i < 31; i++)
+            w[i] = want[i + 1] == '_' ? ' ' : want[i + 1];
+        w[i] = 0;
+        if (!scene_title(proj.bank, atoi(what + 6) - 1, t))
+            got = -1;
+        else
+            got = want ? !strcmp(t, w) : 1;
+    }
+    else if (!strncmp(what, "ssig", 4)) {          /* ssigN: the current bank's scene N (1-8), every stored value as a
+                                                    * hash (a copy is exact: the same), -1 empty */
+        const int16_t *v = scene_get(proj.bank, atoi(what + 4) - 1);
+        uint32_t h = 2166136261u;
+        int k;
+        for (k = 0; v && k < DR_NPARAMS; k++)
+            h = (h ^ (uint16_t)v[k]) * 16777619u;
+        got = v ? (int)(h & 0x7fffffff) : -1;
+    }
     else if (!strcmp(what, "bscenes")) {           /* the current bank's slots in use, as a bit mask */
         int n;
         got = 0;
@@ -579,6 +610,7 @@ static int expect(const char *what, const char *val)
 
 #ifndef OM_WEB
 void lk_host_reboot(void);
+void om_from_042(void);
 int main(int argc, char **argv)
 {
     FILE *sc;
@@ -796,6 +828,9 @@ int main(int argc, char **argv)
             memset(&proj, 0, sizeof proj);
             lk_host_reboot();
             boot();
+        } else if (!strcmp(cmd, "from042")) {   /* the scenes as from 0.4.2: no names or signatures, then the
+                                                 * load's check ("WAS 1.1") */
+            om_from_042();
         } else if (!strcmp(cmd, "plainstart")) {
             /* read before the boot */
         } else if (!strcmp(cmd, "echo"))

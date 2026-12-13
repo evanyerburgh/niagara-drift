@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# the SEL map and the banks from the left (0.5; ledger 184, 202, 209): SEL held 0.25 s shows the map (1.5 s on a page
+# the SEL map and the banks from the left (0.5; ledger 184, 202, 209): SEL held 1 s shows the map (1.5 s on a page
 # with a SEL job); SEL + a scene key picks the bank of that number, the map staying up; SEL + a gesture key does
 # nothing; HOME + F3 is Bare at once on any bank, HOME's own job left alone; F3 alone on bank 1 says the move
 plainstart   # a new FM-1 on the defaults
@@ -8,15 +8,26 @@ set 71 0
 tap PLAY
 wait 1500
 expect bank 3
-# the map after 0.25 s of SEL alone, not before
+# the map after 1 s of SEL alone, not before (0.25 s until 2026-12-13: SEL + SAVE's undo flashed it)
 press SEL
-wait 200
+wait 900
 expect keymap 0
-wait 100
+wait 150
 expect keymap 1
 release SEL
 wait 100
 expect keymap 0
+# SEL + SAVE (undo), however long SEL is held: a combo, never the map
+press SEL
+wait 600
+press SAVE
+wait 800
+expect keymap 0
+release SAVE
+wait 800
+expect keymap 0
+release SEL
+wait 300
 # SEL + G3: bank 2, the map up at once and kept while SEL is held
 press SEL
 tapkey w1

@@ -23,7 +23,8 @@ static const uint8_t BANK_OBJ[3] = {OBJ_BANKB, OBJ_BANKC, OBJ_BANKP};
  * The room is written only while the project's keys 9-12 are empty: a sound left there by a first 0.3 start cut short
  * keeps its place, and the names stay in RAM */
 #define ROOM_MAGIC 0x4D4F4F52u                 /* "ROOM" */
-#define ROOM_VER 1u
+#define ROOM_VER 2u                            /* 2: "WAS 1.1" (a room of 1 was written only by 0.5's test builds before
+                                                * the names: read as none, so those FM-1s name their scenes as from 0.4.2) */
 #define ROOM_NAME SCENE_NAME_LEN                /* a name's characters, no terminator stored */
 #define ROOM_NSIG 8                            /* a signature's groups, a byte each (never 0: 0 = none yet) */
 #define ROOM_SAME 4                            /* groups that still match: fewer, a different sound (the sixteen Presets
@@ -42,6 +43,20 @@ typedef struct {
 _Static_assert(sizeof(room_t) <= sizeof(int16_t) * (NSCENES - NPLAY) * DR_NPARAMS, "the room fits keys 9-12");
 static room_t room OM_SPARE;                   /* (872 B; NOINIT's spare room, as the banks) */
 
+static uint8_t room_02;                        /* the load is of a save from before 0.3 (format < 36): its banks were
+                                                * lettered, A1 .. C8 */
+static void room_was(char *w, int b, int key)  /* "WAS 1.1" (0.3, 0.4), "WAS A10" (0.2): its old name (key from 0) */
+{
+    w[0] = 'W', w[1] = 'A', w[2] = 'S', w[3] = ' ';
+    if (room_02) {
+        w[4] = (char)('A' + b);
+        if (key >= 9)
+            w[5] = '1', w[6] = (char)('0' + key - 9), w[7] = 0;
+        else
+            w[5] = (char)('1' + key), w[6] = 0;
+    } else
+        w[4] = (char)('1' + (b < 3 ? b : b - 1)), w[5] = '.', w[6] = (char)('1' + key), w[7] = 0;
+}
 static int room_bank(int bank)                 /* a bank of yours -> its row in the room, else -1 */
 {
     return bank >= 0 && bank <= 2 ? bank : BANK_X(bank) ? 3 + BX(bank) : -1;
@@ -58,6 +73,13 @@ static void room_sig(const int16_t *v, uint8_t *s)
         }
         s[g] = (uint8_t)((h ^ h >> 8 ^ h >> 16 ^ h >> 24) | 1u);
     }
+}
+
+static void room_name_clear(int bank, int n)
+{
+    const int r = room_bank(bank);
+    if (r >= 0 && n >= 0 && n < NPLAY)
+        memset(room.name[r][n], 0, ROOM_NAME);
 }
 
 static void room_blank(void)
@@ -417,28 +439,118 @@ const int16_t *scene_get(int bank, int n)      /* a Preset's stays as given unti
     }
 }
 
-int scene_put(int bank, int n)
+/* scene n of a bank of yours: its values, marked used and to be written (0: a Preset's, or no such key) */
+static int16_t *scene_slot(int bank, int n)
 {
-    int16_t *d;
-    int k;
     if (n < 0 || n >= NPLAY || bank < 0 || bank >= NBANKS || BANK_IS_PRESETS(bank))   /* the Presets are fixed; keys 1-8 */
-        return -1;
+        return 0;
     if (BANK_X(bank)) {
-        d = bank_x[BX(bank)].scene[n];
         bank_x[BX(bank)].used |= (uint16_t)(1u << n);
         bank_dirty |= (uint8_t)(1u << (bank - BANK_D + 4));
-    } else if (bank == 0) {
-        d = proj.scene[n];
-        proj.scene_used |= (uint16_t)(1u << n);
-    } else {
-        d = bank_bc[bank - 1].scene[n];
-        bank_bc[bank - 1].used |= (uint16_t)(1u << n);
-        bank_dirty |= (uint8_t)(1u << bank);
+        return bank_x[BX(bank)].scene[n];
     }
+    if (bank == 0) {
+        proj.scene_used |= (uint16_t)(1u << n);
+        return proj.scene[n];
+    }
+    bank_bc[bank - 1].used |= (uint16_t)(1u << n);
+    bank_dirty |= (uint8_t)(1u << bank);
+    return bank_bc[bank - 1].scene[n];
+}
+
+static int scene_write(int bank, int n, const int16_t *v)
+{
+    int16_t *d = scene_slot(bank, n);
+    int k;
+    if (!d || !v)
+        return -1;
     for (k = 0; k < DR_NPARAMS; k++)
-        d[k] = proj.par[k];
+        d[k] = v[k];
     room_sig(d, room.sig[room_bank(bank)][n]);   /* (its name stays: what saving over a named scene does is PR 5's) */
     return 0;
+}
+
+int scene_put(int bank, int n)                 /* saving over a scene clears its name (ledger 202, Evan 2026-12-12: "a
+                                                * new sound saved over it would become 3.1") */
+{
+    if (scene_write(bank, n, proj.par))
+        return -1;
+    room_name_clear(bank, n);
+    return 0;
+}
+
+/* the save map's copy (0.5, ledger 214; Evan, 2026-12-12: "A copy is a copy"): the stored values exactly, a Preset's
+ * too, and its name (Evan, 2026-12-13: "4.1 NIAGARA", the number says where it is, the name where it came from; a
+ * scene of yours with no name gives none here: the save map names it "FROM 4.1", sm_copied in ui.c) */
+int scene_copy(int sb, int sn, int db, int dn)
+{
+    int16_t v[DR_NPARAMS];
+    char name[ROOM_NAME + 1];
+    const int16_t *s = scene_get(sb, sn);
+    if (!s || (sb == db && sn == dn) || dn < 0 || dn >= NPLAY || db < 0 || db >= NBANKS || BANK_IS_PRESETS(db))
+        return -1;
+    memcpy(v, s, sizeof v);
+    if (BANK_IS_PRESETS(sb)) {
+        const char *pn = preset_name(sn + (sb == BANK_PRESETS2 ? NPLAY : 0));
+        int i;
+        for (i = 0; i < ROOM_NAME && pn && pn[i]; i++)
+            name[i] = pn[i];
+        name[i] = 0;
+    } else
+        scene_title(sb, sn, name);                 /* before the write: the source may be the bank's own */
+    if (scene_write(db, dn, v))
+        return -1;
+    room_name_clear(db, dn);
+    if (name[0])
+        scene_title_set(db, dn, name);
+    return 0;
+}
+
+/* ... and its delete (ledger 215): the key free again, its name and signature gone */
+int scene_del(int bank, int n)
+{
+    if (!scene_has(bank, n) || !scene_slot(bank, n))
+        return -1;
+    if (BANK_X(bank))
+        bank_x[BX(bank)].used &= (uint16_t)~(1u << n);
+    else if (bank == 0)
+        proj.scene_used &= (uint16_t)~(1u << n);
+    else
+        bank_bc[bank - 1].used &= (uint16_t)~(1u << n);
+    memset(room.sig[room_bank(bank)][n], 0, ROOM_NSIG);
+    room_name_clear(bank, n);
+    return 0;
+}
+
+/* ... and its move (Evan, 2026-12-13: "moving or swapping a scene", one move key): onto a free key the scene goes there,
+ * onto a scene the two change places; values, name and signature go with each, nothing is lost */
+int scene_move(int sb, int sn, int db, int dn)
+{
+    int16_t *a, *b, t;
+    const int ra = room_bank(sb), rb = room_bank(db), full = scene_has(db, dn);
+    char nm[ROOM_NAME];
+    uint8_t sg[ROOM_NSIG];
+    int k;
+    if (ra < 0 || rb < 0 || !scene_has(sb, sn) || (sb == db && sn == dn) || dn < 0 || dn >= NPLAY)
+        return -1;
+    a = scene_slot(sb, sn);
+    b = scene_slot(db, dn);                    /* (marks it used: a free key is now the scene's) */
+    if (!a || !b)
+        return -1;
+    for (k = 0; k < DR_NPARAMS; k++) {
+        t = a[k];
+        a[k] = b[k];
+        b[k] = t;
+    }
+    memcpy(nm, room.name[ra][sn], ROOM_NAME);
+    memcpy(room.name[ra][sn], room.name[rb][dn], ROOM_NAME);
+    memcpy(room.name[rb][dn], nm, ROOM_NAME);
+    memcpy(sg, room.sig[ra][sn], ROOM_NSIG);
+    memcpy(room.sig[ra][sn], room.sig[rb][dn], ROOM_NSIG);
+    memcpy(room.sig[rb][dn], sg, ROOM_NSIG);
+    if (!full)
+        scene_del(sb, sn);                     /* the old key free (its name and signature, swapped in empty, cleared) */
+    return full;
 }
 
 int scene_title(int bank, int n, char *out)     /* out: ROOM_NAME + 1; 1 = it has a name */
@@ -465,6 +577,10 @@ int scene_title_set(int bank, int n, const char *s)   /* "" or 0 clears it; 0 ok
     return 0;
 }
 
+static int room_check(void);
+#ifdef OM_HOST
+void om_from_042(void) { room_blank(); room_check(); }   /* the host's "from042": the scenes as 0.4.2 left them (no room) */
+#endif
 /* the load's last step: each scene of yours against its signature (above, THE ROOM). 1: something changed */
 static int room_check(void)
 {
@@ -476,6 +592,7 @@ static int room_check(void)
             continue;
         for (n = 0; n < NPLAY; n++) {
             uint8_t *s = room.sig[r][n];
+            const int had = s[0] != 0;
             if (!scene_has(b, n)) {            /* nothing there: no name, no signature */
                 for (g = 0; g < ROOM_NSIG; g++)
                     changed |= s[g] != 0;
@@ -493,6 +610,10 @@ static int room_check(void)
             if (s[0] && same < ROOM_SAME)       /* stored over elsewhere (0.4.x) with another sound: its name goes */
                 memset(room.name[r][n], 0, ROOM_NAME);
             memcpy(s, now, ROOM_NSIG);          /* (none yet: saved before the room; a tweak: brought up to date) */
+            if (!had && !room.name[r][n][0])   /* saved before 0.5 (or on 0.4.x since): named by its old number,
+                                                * "WAS 1.1" (Evan, 2026-12-12, ledger 144; 0.4's banks 1-6 are 3-8),
+                                                * from 0.2 by its letter ("WAS A1"; Evan, 2026-12-13) */
+                room_was(room.name[r][n], b, n);
             changed = 1;
         }
     }
@@ -1490,6 +1611,8 @@ static void keys_to_gestures(void)
                 d = ORDER[b][k];
                 if ((i = free_key(d)) >= 0) {
                     memcpy(bank_scene(d, i), s, sizeof(int16_t) * DR_NPARAMS);
+                    room_was(room.name[d][i], b, n);   /* named where it was on 0.2 ("WAS A10"; room rows: A-C, D, E as
+                                                       * b here) */
                     *bank_used(d) |= (uint16_t)(1u << i);
                     *bank_used(b) &= (uint16_t)~(1u << n);
                     if (d >= 3)
@@ -1503,8 +1626,12 @@ static void keys_to_gestures(void)
         }
     if (!bank_x[2].used) {                     /* 0.2's dropped Presets into F (a first save cut short may have
                                                 * written it already: then it's loaded, not empty) */
-        for (n = 0; n < NOLD02; n++)
+        static const char *const NM[NOLD02] = {"EERIE", "GLASS", "TANPURA", "WHISTLE", "CATHEDRAL", "METAL"};
+        for (n = 0; n < NOLD02; n++) {
             changes_build(bank_x[2].scene[n], OLD02_CHANGES[n], OLD02_N);
+            for (k = 0; NM[n][k]; k++)          /* (no strlen in the firmware) */
+                room.name[5][n][k] = NM[n][k];   /* 0.2's Presets by their names, not "WAS" (room row 5: F) */
+        }
         bank_x[2].used = (uint16_t)((1u << NOLD02) - 1u);
         bank_dirty |= 1u << 6;
         proj_note_presets = NOLD02;
@@ -1788,6 +1915,7 @@ int project_load(void)
     moved_a = 0;
     presets_move();
     proj_note_moved = proj_note_stored = proj_note_presets = 0;
+    room_02 = from < 36u;                      /* (the names room_check gives: 0.2's letters) */
     if (from < 36u)                            /* 0.3: keys 9-12 are gestures now */
         keys_to_gestures();
     if (from < 53u)                            /* saved before 53 (0.3.1 too): a drone out may be a combo's, which

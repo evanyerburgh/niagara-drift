@@ -1,0 +1,244 @@
+# the scene keys' lights follow the header (ledger 210, 0.5): only the scene the sound is lit, full; moved by a hand
+# since, dim (LED_KDIM 90); the rest dark. On its way both keys by amount, the old fading as the new comes in, never
+# under 90 while lit; a blend kept stays so at rest, both dim once a hand moves the sound. Scene time 1.1 s.
+plainstart
+set 71 24
+set 74 0
+press SEL
+tapkey w2
+release SEL
+pressure w0 0
+tap PLAY
+wait 1500
+# two scenes of yours: 3.1 (cutoff 700) and 3.2 (300); the sound is 3.2, the others dark, saved or not
+set 7 700
+press SAVE
+tapkey w0
+release SAVE
+wait 300
+spin K2 -40
+wait 300
+press SAVE
+tapkey w1
+release SAVE
+wait 2000
+expect scene_at 1
+expect klvlw1 255
+expect klvlw0 0
+expect klvlw2 0
+# the SEL map and the save map mark it as the lights do: filled, outlined once changed (kmcur 1, 2)
+expect kmcur2 1
+expect kmcur1 0
+# a knob turned: changed, the key dim
+spin K2 5
+wait 300
+expect scene_at -1
+expect klvlw1 90
+expect klvlw0 0
+expect kmcur2 2
+# 3.1 tapped: on its way, both lit (the old under its dim), then 3.1 alone, full
+tapkey w0
+wait 700
+expect klvlw0 >90
+expect klvlw0 <255
+expect klvlw1 90
+# ... on the maps both outlined on the way, each with its share's line (Evan, 2026-12-13: on a 30 s Scene time the
+# scene showed only once there)
+expect kmcur1 >300
+expect kmcur1 <399
+expect kmcur2 >300
+expect kmcur2 <399
+wait 1500
+expect scene_at 0
+expect klvlw0 255
+expect klvlw1 0
+# 3.2 pressed half way: both by amount; let go: back to 3.1, the pressed one dark again
+key w1 down
+pressure w1 64
+wait 1200
+expect klvlw1 >100
+expect klvlw1 <200
+expect klvlw0 >100
+expect klvlw0 <200
+key w1 up
+wait 2500
+expect scene_at 0
+expect klvlw0 255
+expect klvlw1 0
+# ... and kept (SEL): both stay by amount at rest; a knob turned: both dim
+key w1 down
+pressure w1 64
+wait 1200
+tap SEL
+key w1 up
+wait 2500
+expect scene_at -1
+expect klvlw1 >100
+expect klvlw1 <200
+expect klvlw0 >100
+expect klvlw0 <200
+# ... on the maps both outlined, a line by amount (kmcur 300 + the amount)
+expect kmcur2 >330
+expect kmcur2 <370
+expect kmcur1 >330
+expect kmcur1 <370
+spin K2 5
+wait 300
+expect klvlw1 90
+expect klvlw0 90
+expect kmcur1 2
+expect kmcur2 2
+# undo out of it: the shares move as the sound does (to 3.1), not only once it's there
+press SEL
+tap SAVE
+release SEL
+wait 600
+expect kmcur1 >360
+expect kmcur1 <399
+expect kmcur2 >300
+expect kmcur2 <340
+wait 2500
+expect kmcur1 1
+expect kmcur2 0
+expect klvlw0 255
+expect klvlw1 0
+# 3.1 tapped again: it alone, the kept blend's lights gone
+tapkey w0
+wait 2500
+expect scene_at 0
+expect klvlw0 255
+expect klvlw1 0
+# another bank: the sound's key isn't there, nothing lit; back, lit again (and still the sound's scene: an undo
+# from the next one comes back to 3.1)
+press SEL
+tapkey w3
+release SEL
+wait 300
+expect klvlw0 0
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect klvlw0 255
+# SEL + SAVE: undo, then redo, the banner saying which (2026-12-13), the first undo's tip saying how to redo
+# (once the tips' 20 s gap from the last, KEEP IT, is over: within it a tip waits for its next trigger)
+listen
+tapkey w1
+wait 20000
+press SEL
+tap SAVE
+release SEL
+wait 300
+said UNDONE
+wait 2200
+expect scene_at 0
+said SEL+SAVE:_REDO
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect scene_at 1
+said REDONE
+# across two banks as within one (Evan, 2026-12-13): each bank shows its own part, on the maps and the lights.
+# The sound saved to 4.2; from it, 3.1 tapped: on the way 3.1 on bank 3, 4.2 on bank 4, each by its share
+page 0
+spin K1 9
+wait 200
+press SEL
+tapkey w3
+release SEL
+wait 300
+press SAVE
+tapkey w1
+release SAVE
+wait 2500
+expect kmcur2 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect kmcur2 0
+tapkey w0
+wait 400
+expect kmcur1 >300
+expect kmcur1 <399
+expect kmcur2 0
+press SEL
+tapkey w3
+release SEL
+wait 100
+expect kmcur2 >300
+expect kmcur2 <399
+expect klvlw1 >0
+wait 2500
+expect kmcur2 0
+expect klvlw1 0
+# ... and a blend kept across them: 4.2, then 3.1 pressed half way and kept; each bank its scene by amount
+tapkey w1
+wait 2500
+press SEL
+tapkey w2
+release SEL
+wait 300
+key w0 down
+pressure w0 64
+wait 1200
+tap SEL
+key w0 up
+wait 2500
+expect kmcur1 >330
+expect kmcur1 <370
+expect klvlw0 >100
+expect kmcur2 0
+press SEL
+tapkey w3
+release SEL
+wait 300
+expect kmcur2 >330
+expect kmcur2 <370
+expect klvlw1 >100
+expect kmcur1 0
+# ... and a hand on the sound while its bank isn't up: changed, outlined when back (it was missed before)
+tapkey w1
+wait 2500
+expect kmcur2 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+page 0
+spin K1 5
+wait 300
+press SEL
+tapkey w3
+release SEL
+wait 300
+expect kmcur2 2
+# a room setting turned on the way (Scene time on Setup 1): the glide goes on and arrives, unchanged (Evan,
+# 2026-12-13: global settings don't count as a change to the scene)
+press SEL
+tapkey w2
+release SEL
+wait 300
+set 71 31
+tapkey w0
+wait 800
+page 10
+wait 100
+spin K3 1
+wait 300
+expect kmcur1 >300
+expect kmcur1 <399
+wait 5000
+expect kmcur1 1
+# an empty knob (Setup 1's KNOB 4) turned: nothing changed, no glide stopped
+tapkey w1
+wait 800
+spin K4 3
+wait 300
+expect kmcur2 >300
+wait 5000
+expect kmcur2 1
+spin K4 -3
+wait 300
+expect kmcur2 1

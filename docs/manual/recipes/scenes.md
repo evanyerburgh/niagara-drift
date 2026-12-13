@@ -11,15 +11,17 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 
 ### Save a sound {#save}
 
-*Go to a bank of your own, hold SAVE and tap an empty white key*
+*Tap SAVE, pick a bank of your own, tap an empty white key*
 
 1. Make a sound you like: a [preset](../reference/presets.md), changed or as it is, or your own.
-2. Go to bank 3: hold [[SEL]] and tap [[A3]].
-3. Hold [[SAVE]] and tap an empty white key: your sound is saved there.
+2. Tap [[SAVE]]: the save map shows the bank you're on.
+3. Hold [[SEL]] and tap [[A3]]: the map shows bank 3.
+4. Tap an empty white key: your sound is saved there ("SAVED TO 3.1").
 
 > **Good to know.** Tap that key later to come back to the sound; [the header](../reference/controls.md#screen-header)
 > says where it is (3.1). Banks 3 to 8 are yours, on [[A3]] to [[F4]] with [[SEL]] held; the presets can't be saved
-> over.
+> over. A key with a scene asks first ("REPLACE 3.1?"): [[SEL]] replaces it. Holding [[SAVE]] and tapping a key saves
+> in one move. The save map also [copies, moves and deletes](../reference/scenes.md#copy-a-scene) scenes.
 
 
 ### Blend two sounds and keep a mix {#blend}
@@ -46,5 +48,5 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 
 *SEL + SAVE*
 
-1. Hold [[SEL]] and tap [[SAVE]]: back to the sound before your last scene tap or blend.
-2. Again: forward to where you were.
+1. Hold [[SEL]] and tap [[SAVE]]: back to the sound before your last scene tap or blend ("UNDONE").
+2. Again: forward to where you were ("REDONE").

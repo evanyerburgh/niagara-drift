@@ -104,6 +104,15 @@ int main(void)
     check("empty ones stay empty (A3, B2, C1); 0.2's six dropped Presets in F1-F6",
           !scene_get(0, 2) && !scene_get(1, 1) && !scene_get(2, 0) && scene_has(BANK_D + 2, 0) &&
               scene_has(BANK_D + 2, 5) && !scene_has(BANK_D + 2, 6) && proj_note_presets == 6);
+    {
+        char nm[SCENE_NAME_LEN + 1];
+        check("named as 0.2 lettered them: A1 WAS A1, B4 WAS B4; scene 12, moved to A2, WAS A12 (Evan, 2026-12-13)",
+              scene_title(0, 0, nm) && strcmp(nm, "WAS A1") == 0 && scene_title(1, 3, nm) && strcmp(nm, "WAS B4") == 0 &&
+                  scene_title(0, 1, nm) && strcmp(nm, "WAS A12") == 0);
+        check("... 0.2's dropped Presets by their names: EERIE .. METAL",
+              scene_title(BANK_D + 2, 0, nm) && strcmp(nm, "EERIE") == 0 && scene_title(BANK_D + 2, 4, nm) &&
+                  strcmp(nm, "CATHEDRAL") == 0 && scene_title(BANK_D + 2, 5, nm) && strcmp(nm, "METAL") == 0);
+    }
     check("the scenes' Colours converted, B's too", a1[DR_GP(1, GP_NCOLOR)] == 100 && b4[DR_GP(1, GP_NCOLOR)] == 100);
     check("saved: the project and banks B and C written", project_save() == 0 && store_n[OBJ_PROJ] == (int)sizeof(proj_v54_t) &&
                                                        store_n[OBJ_BANKB] == (int)sizeof(bank_v54_t) &&
@@ -432,6 +441,14 @@ int main(void)
                                                        scene_get(1, 2)[DR_GP(0, GP_PITCH)] == 4200 &&
                                                        scene_get(1, 3)[DR_GP(0, GP_PITCH)] == 4300 &&
                                                        !scene_has(0, 9) && !scene_has(1, 11) && proj_note_moved == 3);
+        {
+            char nm[SCENE_NAME_LEN + 1];
+            check("... each named where it was: B2 WAS A10, B3 WAS A11, B4 WAS B12; A1 WAS A1, B1 WAS B1",
+                  scene_title(1, 1, nm) && strcmp(nm, "WAS A10") == 0 && scene_title(1, 2, nm) &&
+                      strcmp(nm, "WAS A11") == 0 && scene_title(1, 3, nm) && strcmp(nm, "WAS B12") == 0 &&
+                      scene_title(0, 0, nm) && strcmp(nm, "WAS A1") == 0 && scene_title(1, 0, nm) &&
+                      strcmp(nm, "WAS B1") == 0);
+        }
         {
             static int16_t f1[DR_NPARAMS], f6[DR_NPARAMS];
             changes_build(f1, OLD02_CHANGES[0], OLD02_N);
@@ -1336,19 +1353,43 @@ int main(void)
         }
         check("a tweak on 0.4.x keeps its name", project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "GLACIER") == 0);
 
-        /* a 0.4 save from before 0.5.0 (no room): the scenes are taken as they are, no names */
+        /* a 0.4 save from before 0.5.0 (no room): the scenes are taken as they are, each named by its old number
+         * (Evan, 2026-12-12: "3.1 WAS 1.1"; 0.4's banks 1-6 are stored 0-2 and 4-6) */
         memcpy(store[OBJ_PROJ], keep, sizeof keep);
         memset(store[OBJ_PROJ] + sizeof proj, 0, sizeof(proj_v54_t) - sizeof proj);
-        check("a 0.4.2 save: loads, no names, signatures taken (the room written with the next save)",
-              project_load() == 0 && !scene_title(0, 0, nm) && room.sig[0][0][0] != 0 && proj_h == 0u &&
-                  project_save() == 0 && ((const room_t *)(store[OBJ_PROJ] + sizeof proj))->magic == ROOM_MAGIC);
+        check("a 0.4.2 save: loads, named WAS 1.1 / WAS 2.6, signatures taken (the room written with the next save)",
+              project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "WAS 1.1") == 0 &&
+                  scene_title(1, 5, nm) && strcmp(nm, "WAS 2.6") == 0 &&
+                  room.sig[0][0][0] != 0 && proj_h == 0u && project_save() == 0 &&
+                  ((const room_t *)(store[OBJ_PROJ] + sizeof proj))->magic == ROOM_MAGIC);
+        check("... kept after a restart, and not named again", project_load() == 0 && scene_title(0, 0, nm) &&
+                                                              strcmp(nm, "WAS 1.1") == 0 && proj_h != 0u);
+        check("saving over a scene clears its name (\"3.1\")", scene_put(0, 0) == 0 && !scene_title(0, 0, nm));
+        scene_title_set(BANK_D, 2, "DREAMHOUSE");
+        check("a move to a free key: values, name and signature go with it, the old key free",
+              !scene_has(2, 7) && scene_move(BANK_D, 2, 2, 7) == 0 && scene_has(2, 7) && !scene_has(BANK_D, 2) &&
+                  scene_title(2, 7, nm) && strcmp(nm, "DREAMHOUSE") == 0);
+        {
+            const int16_t a0 = scene_get(2, 7)[0], b0 = scene_get(0, 0)[0];
+            check("a move onto a scene swaps the two, names too",
+                  scene_move(2, 7, 0, 0) == 1 && scene_get(0, 0)[0] == a0 && scene_get(2, 7)[0] == b0 &&
+                      scene_title(0, 0, nm) && strcmp(nm, "DREAMHOUSE") == 0 && !scene_title(2, 7, nm));
+        }
+        check("no move from or onto the Presets", scene_move(BANK_PRESETS, 0, 2, 6) < 0 && scene_move(0, 0, BANK_PRESETS, 1) < 0);
+
+        /* a room of version 1 (0.5's test builds before the names): read as none, the scenes named as from 0.4.2 */
+        memcpy(store[OBJ_PROJ], keep, sizeof keep);
+        ((room_t *)(store[OBJ_PROJ] + sizeof proj))->ver = 1u;
+        check("a room of version 1: its names not read, the scenes named WAS",
+              project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "WAS 1.1") == 0);
 
         /* a sound left on key 10 (a first 0.3 start cut short): its place kept, the room not written over it */
         memcpy(store[OBJ_PROJ], keep, sizeof keep);
         ((project_t *)store[OBJ_PROJ])->scene_used |= 1u << 9;
         memset(store[OBJ_PROJ] + sizeof proj, 0x5A, sizeof(proj_v54_t) - sizeof proj);
         check("a scene on key 10: no room read or written there",
-              project_load() == 0 && !scene_title(0, 0, nm) && scene_title_set(0, 0, "X") == 0 && project_save() == 0 &&
+              project_load() == 0 && scene_title(0, 0, nm) && strcmp(nm, "WAS 1.1") == 0 &&
+                  scene_title_set(0, 0, "X") == 0 && project_save() == 0 &&
                   store[OBJ_PROJ][sizeof proj] == 0x5A && store[OBJ_PROJ][sizeof(proj_v54_t) - 1] == 0x5A);
     }
     printf("project: %s\n", fails ? "FAILED" : "all ok");

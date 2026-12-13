@@ -31,7 +31,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 |---|---|
 | [[HOME]] [[FX]] [[ENV]] [[LFO]] [[EDIT]] [[SEQ]] [[GLO]] [[ARP]] | Open their pages, always on the first: Drones, Space, Noise, LFO sends, Osc, Partner, Setup 1, Swell. Tap again for the next |
 | [[PLAY]] | Fades the drones in or out |
-| [[SAVE]] | Saves the sound |
+| [[SAVE]] | The save map: save, copy, move or delete a scene ([Save a scene](scenes.md#save-a-scene)) |
 | [[SEL]] | Hold for fine steps, and with other controls for their second job |
 | [[REC]] | Records your moves, then loops them |
 | [[OCT−]] [[OCT+]] | LFO I's and LFO II's shape |
@@ -43,7 +43,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 | Side | What it shows |
 |---|---|
 | **Left** | The page's name, then what's running: REC or LOOP, a gesture while it's held or moving, I OUT or II OUT, and in red "batt low" or "batt empty" when the battery runs down ([the map](scenes.md#map) shows its bars) |
-| **Right** | The sound: its bank and key ("3.5", "1.6 SEANCE"), "changed" once you've moved it ("1.6 changed": where it began, kept when the FM-1 is switched off) |
+| **Right** | The sound: its bank and key ("3.5", "1.6 SEANCE", "3.1 WAS 1.1"), an asterisk once you've moved it ("1.6 SEANCE*": where it began, kept when the FM-1 is switched off) |
 
 ## Good to know
 

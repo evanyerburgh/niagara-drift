@@ -210,17 +210,24 @@ wait 5000
 expect par93 100
 expect heard63 >60
 # a restart brings the whole sound back to the engine, the gestures too (the last values of a load were once
-# dropped)
-tap SAVE
+# dropped; saved into key 8, 0.5: a plain SAVE opens the save map)
+press SAVE
+tapkey w7
+release SAVE
 wait 500
 reboot
 wait 5000
 expect par93 100
 expect heard63 >60
-# SAVE again with nothing changed: nothing is written (each write is a late block while playing); two so far: the
-# project, then the SAVE above (the pitch lock tip, shown at the scene tap before it, marked seen: 0.4)
+# the same store again with nothing changed (a filled key: REPLACE 3.8? SEL): nothing is written (each write is a
+# late block while playing); two so far: the project, then the store above (the pitch lock tip, shown at the scene
+# tap before it, marked seen: 0.4)
 expect store_writes 2
-tap SAVE
+press SAVE
+tapkey w7
+release SAVE
+wait 300
+tap SEL
 wait 500
 expect store_writes 2
 # GESTURE TIME (PRESETS), respread (Evan, 2026-10-28): slower evenly in seconds to x12 (Weight in over ~34 s), faster
