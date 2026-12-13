@@ -3868,12 +3868,47 @@ static void lk_values(void)
  * them: Evan, 2026-12-12, "SEL map only"); the battery in the corner. The renders and the tries:
  * ~/niagara-drift-notes/renders/2026-12-10-keymap-184/ */
 #define KM_EDGE RGB(96, 92, 114)               /* the bars' outlines: 3.3:1 on the ground once rounded (LK_UNLIT 2.9) */
+/* the scene the sound is, as the header and the keys' lights say it (ledger 210; Evan, 2026-12-13: the maps showed
+ * nothing once a knob moved it, the header "5.3 changed", its key dim; picked over filled): 0 not this key, 1 the
+ * scene, 2 changed (outlined), 3 one of a kept blend's two (outlined, a line by amount: Evan's pick over both plain
+ * outlines; renders ~/niagara-drift-notes/renders/2026-12-13-map-changed/) */
+static float lk_km_x;                          /* (lk_km_cur's 3: how far the bar fills) */
+static int lk_km_cur(int n)
+{
+    if (ui.keep_k >= 0) {                      /* a blend kept (SEL during a press): both its scenes, as their lights */
+        const int kk = ui.keep_k >> 4 == proj.bank && (ui.keep_k & 15) == n,
+                  kf = ui.keep_from >= 0 && ui.keep_from >> 4 == proj.bank && (ui.keep_from & 15) == n;
+        if (!kk && !kf)
+            return 0;
+        if (ui.keep_dim)
+            return 2;
+        lk_km_x = kk ? ui.keep_x : 1.0f - ui.keep_x;
+        return 3;
+    }
+    if (lk_at < 0 || lk_at >> 4 != proj.bank || (lk_at & 15) != n)
+        return 0;
+    return lk_chg ? 2 : 1;
+}
+/* its bar: filled gold, or changed a 2 px gold outline (a cue beyond color: Evan's rule of 2026-12-11) */
+static void lk_km_bar(int32_t x, int32_t y, int32_t w, int32_t h, int cur, uint16_t col)
+{
+    if (cur == 1)
+        cv_round(x, y, w, h, 2, col);
+    else if (cur >= 2) {
+        lk_box(x, y, w, h, col);
+        lk_box(x + 1, y + 1, w - 2, h - 2, col);
+    }
+    if (cur == 3)                              /* a kept blend: a line along the bottom as far as the sound is that
+                                                * scene's, as the header's gold line (the name stays clear) */
+        cv_rect(x + 2, y + h - 5, (int32_t)((float)(w - 4) * lk_km_x + 0.5f), 3, col);
+}
+static uint16_t lk_km_ink(int cur, uint16_t col) { return cur == 1 ? LK_BG : col; }   /* a name on its bar */
 static uint32_t lk_keymap_sig(void)
 {
     uint32_t h = hash(2166136261u, 0x4B4Du | (uint32_t)proj.bank << 16 | (uint32_t)(plat_battery() + 1) << 20);
     int i;
     for (i = 0; i < NPLAY; i++)                /* the bank's scenes, the one playing */
-        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
     return h;
 }
 
@@ -3905,7 +3940,7 @@ static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (
         char nm[16];
         if (scene) {
             const char *t = 0;
-            const int cur = ui.scene_at == n, gold = proj.bank == KEY_BANK[n];
+            const int cur = lk_km_cur(n), gold = proj.bank == KEY_BANK[n];
             int32_t w;
             if (BANK_IS_PRESETS(proj.bank))
                 t = preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
@@ -3914,10 +3949,10 @@ static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (
                 t = nm;
             }
             lk_box(2, y, lw, bh, KM_EDGE);
-            if (t && cur)
-                cv_round(34, y + 2, lw - 34, bh - 4, 2, LK_GOLD);
             if (t)
-                cv_text(38, ty, f, t, cur ? LK_BG : LK_GOLD);
+                lk_km_bar(34, y + 2, lw - 34, bh - 4, cur, LK_GOLD);
+            if (t)
+                cv_text(38, ty, f, t, lk_km_ink(cur, LK_GOLD));
             else                               /* (as the save map: Evan, 2026-12-12) */
                 cv_text(38, ty, f, "empty", LK_LABEL);
             nm[0] = (char)('1' + n), nm[1] = 0;
@@ -3965,7 +4000,7 @@ static uint32_t lk_sm_sig(void)
     for (p = sm_hint(t); *p; )
         h = hash(h, (uint8_t)*p++);
     for (i = 0; i < NPLAY; i++)
-        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)(ui.scene_at == i) << 1);
+        h = hash(h, (uint32_t)scene_has(proj.bank, i) | (uint32_t)lk_km_cur(i) << 1 | (uint32_t)(lk_km_x * 255.0f) << 4);
     return h;
 }
 #define SM_TOP_BANK 50                         /* the save map's lines: the title and what to do, then the ask's
@@ -4055,7 +4090,7 @@ static void lk_sm_draw(int32_t oy)
     for (i = 0; i < NPLAY; i++) {
         const int c = i / 4, r = i % 4;            /* two columns of four (Evan's pick, 2026-12-12) */
         const int32_t x = 2 + c * (cw + 2), yy = top + r * pitch, ty = yy + (bh - (int32_t)f->h) / 2;
-        const int has = scene_has(proj.bank, i), cur = ui.scene_at == i,
+        const int has = scene_has(proj.bank, i), cur = lk_km_cur(i),
                   marked = (sm_ask() || done) && ui.sm_k == i, warned = note && ui.sm_nk == i,
                   src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
         const char *s = 0;
@@ -4072,14 +4107,15 @@ static void lk_sm_draw(int32_t oy)
             lk_box(x, yy, cw, bh, cc);
             lk_box(x + 1, yy + 1, cw - 2, bh - 2, cc);
         }
-        if (s && cur)
-            cv_round(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, 2, fixed && (to || del) ? LK_LABEL : LK_GOLD);
+        if (s)
+            lk_km_bar(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, cur, fixed && (to || del) ? LK_LABEL : LK_GOLD);
         if (!s)
             s = "empty";
         cv_track = 0;                          /* (a long name squeezed a pixel a letter, or two) */
         while (cv_track > -2 && text_w(f, s) > cw - (nx - x) - 3)
             cv_track--;
-        cv_text(nx, ty, f, s, cur && (has || fixed) ? LK_BG : !has && !fixed ? LK_LABEL
+        cv_text(nx, ty, f, s, (has || fixed) && lk_km_ink(cur, 0) == LK_BG
+                ? LK_BG : !has && !fixed ? LK_LABEL
                 : src ? LK_WHITE : fixed && (to || del) ? LK_LABEL : LK_GOLD);
         cv_track = 0;
         ln[0] = (char)('1' + i), ln[1] = 0;

@@ -474,6 +474,11 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "savemap"))             /* the save map: 0 not up, else SM_* (1 save, 2 its ask, 3 copy,
                                                     * 4 copy to, 5 its ask, 6 delete, 7 its ask) */
         got = ui.sm;
+    else if (!strncmp(what, "kmcur", 5)) {         /* kmcurN: the maps' mark on scene N (1-8) of the bank: 0 none, 1 the
+                                                    * scene, 2 changed, 3 a kept blend's (x100 its amount added) */
+        const int c = lk_km_cur(atoi(what + 5) - 1);
+        got = c == 3 ? 300 + (int)(lk_km_x * 100.0f + 0.5f) : c;
+    }
     else if (!strncmp(what, "stitle", 6)) {        /* stitleN_NAME: the current bank's scene N (1-8) is named NAME (1),
                                                     * named otherwise (0), unnamed (-1); stitleN alone: named or not */
         char t[SCENE_NAME_LEN + 1], w[32];

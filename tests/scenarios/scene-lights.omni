@@ -26,12 +26,16 @@ expect scene_at 1
 expect klvlw1 255
 expect klvlw0 0
 expect klvlw2 0
+# the SEL map and the save map mark it as the lights do: filled, outlined once changed (kmcur 1, 2)
+expect kmcur2 1
+expect kmcur1 0
 # a knob turned: changed, the key dim
 spin K2 5
 wait 300
 expect scene_at -1
 expect klvlw1 90
 expect klvlw0 0
+expect kmcur2 2
 # 3.1 tapped: on its way, both lit (the old under its dim), then 3.1 alone, full
 tapkey w0
 wait 700
@@ -67,10 +71,17 @@ expect klvlw1 >100
 expect klvlw1 <200
 expect klvlw0 >100
 expect klvlw0 <200
+# ... on the maps both outlined, a line by amount (kmcur 300 + the amount)
+expect kmcur2 >330
+expect kmcur2 <370
+expect kmcur1 >330
+expect kmcur1 <370
 spin K2 5
 wait 300
 expect klvlw1 90
 expect klvlw0 90
+expect kmcur1 2
+expect kmcur2 2
 # 3.1 tapped again: it alone, the kept blend's lights gone
 tapkey w0
 wait 2500
