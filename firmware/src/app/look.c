@@ -321,10 +321,10 @@ static int lk_sh_kind(int n, float *x)
 
 /* left to right the page's name, its "1/2" (or PEEK), what's running (REC or LOOP, a gesture held or moving, II OUT;
  * not SWELL since 0.4: ARP's light pulses with it, Evan 2026-11-25); at the
- * right PLAY's state, then the sound: its key, and a Preset's name only with room for both ("changed" once a hand has
- * moved it); on its way to a scene, where to, in gold ("→ P3 EERIE"); peeking, where letting go goes ("let go:
+ * right PLAY's state, then the sound: its key, and a Preset's name only with room for both (a gold asterisk after
+ * them once a hand has moved it, "1.2 NIAGARA*", row 212); on its way to a scene, where to, in gold ("→ P3 EERIE"); peeking, where letting go goes ("let go:
  * DRONES"). A glide or a fade fills a gold line under it. When it's full, what gives way, in order: PLAY's state to its
- * short form ("PLAY", as before), the "1/2", "changed", (SWELL, before 0.4), the Preset's name (Evan, 2026-11-10: the name stays, so
+ * short form ("PLAY", as before), the "1/2", (SWELL, before 0.4), the Preset's name (Evan, 2026-11-10: the name stays, so
  * the player sees which Preset is playing), the key (Evan, 2026-11-01), then a gesture's %, PLAY's state;
  * the page's name never */
 static void lk_bar(void)
@@ -419,10 +419,12 @@ static void lk_bar(void)
     st_short = !ui.playing && fade_q() == 0 ? "[PLAY]" : "FADING";
     if (lk_at >= 0) {
         scene_name(key, lk_at >> 4, lk_at & 15);
-        sound = BANK_IS_PRESETS(lk_at >> 4) && !lk_chg
+        sound = BANK_IS_PRESETS(lk_at >> 4)
                     ? preset_name((lk_at & 15) + (lk_at >> 4 == BANK_PRESETS2 ? NPLAY : 0)) : 0;
-        if (lk_chg)
-            chg = "changed";
+        if (lk_chg)                            /* changed: an asterisk after the name, or the key once the name has
+                                                * given way ("1.1 DREAMHOUSE*"; Evan, 2026-12-12, row 212: the word
+                                                * "changed" went, and a changed Preset keeps its name) */
+            chg = "*";
     }
     if (glide != -1) {                         /* on its way: where to, in the sound's place, gold ("→ P3 EERIE",
                                                 * "→ 1.5", "→ back"; Evan, 2026-11-07: one place, no banner) */
@@ -460,7 +462,7 @@ static void lk_bar(void)
         chg = 0;
         key[0] = 0;
     }
-    for (drop = 0; drop < 12; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 no "changed";
+    for (drop = 0; drop < 12; drop++) {        /* 0 all; 1 PLAY's state short; 2 no 1/2; 3 (was no "changed": the asterisk stays with the key);
                                                 * 4 no SWELL; 5 no name; 6 no key (or "→ P3"); 7, 8 the gesture a size
                                                 * down, then another, its % kept (Evan, 2026-11-28: STUTTER's % didn't
                                                 * fit beside PITCH MOVES); 9 the gesture by its name alone, held
@@ -492,12 +494,12 @@ static void lk_bar(void)
             rx -= lk_ktext_w(&LK_F_TAG, st);
             gap = 10;
         }
+        if (chg && ((sound && drop < 5) || (key[0] && drop < 6))) {
+            rx -= gap + text_w(sound && drop < 5 ? &LK_F_SOUND : &LK_F_TAG, chg);
+            gap = 0;
+        }
         if (sound && drop < 5) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
-            gap = 6;
-        }
-        if (chg && drop < 3) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
             gap = 6;
         }
         if (key[0] && drop < 6)
@@ -507,7 +509,7 @@ static void lk_bar(void)
     }
     show_half = drop < 2;
     sw_full = drop < 4;
-    show_chg = drop < 3;
+    show_chg = drop < 6;                       /* the asterisk goes only with the key */
     show_name = drop < 5;
     if (state)
         state = drop >= 11 && !peek ? 0 : drop >= 1 ? st_short : state;
@@ -527,12 +529,12 @@ static void lk_bar(void)
             rx -= lk_ktext_w(&LK_F_TAG, state);
             gap = 10;
         }
+        if (chg && show_chg) {
+            rx -= gap + text_w(sound && show_name ? &LK_F_SOUND : &LK_F_TAG, chg);
+            gap = 0;
+        }
         if (sound && show_name) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
-            gap = 6;
-        }
-        if (chg && show_chg) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
             gap = 6;
         }
         if (key[0] && drop < 6) {
@@ -558,10 +560,6 @@ static void lk_bar(void)
             sw_full = 1;                       /* the Swell's state in full again */
             x += lk_ktext_w(&LK_F_TAG, sw) - lk_ktext_w(&LK_F_TAG, sw_short);
         }
-        if (chg && !show_chg && rx - 6 - text_w(&LK_F_TAG, chg) >= x + LK_BAR_GAP) {
-            show_chg = 1;
-            rx -= 6 + text_w(&LK_F_TAG, chg);
-        }
         if (half[0] && !peek && !show_half && rx >= x + 4 + text_w(&LK_F_HALF, half) + LK_GAP(rx)) {
             show_half = 1;
             x += 4 + text_w(&LK_F_HALF, half);
@@ -578,14 +576,16 @@ static void lk_bar(void)
             lk_ktext(rx, bl - LK_B(LK_F_TAG), &LK_F_TAG, state, st_col);
             gap = 10;
         }
+        if (chg && show_chg) {                 /* gold: the maps' changed scene is a gold outline */
+            const int nm = sound && show_name;
+            const felucca_font_t *f = nm ? &LK_F_SOUND : &LK_F_TAG;
+            rx -= gap + text_w(f, chg);
+            cv_text(rx, bl - (nm ? LK_B(LK_F_SOUND) : LK_B(LK_F_TAG)), f, chg, LK_GOLD);
+            gap = 0;
+        }
         if (sound && show_name) {
             rx -= gap + text_w(&LK_F_SOUND, sound);
             cv_text(rx, bl - LK_B(LK_F_SOUND), &LK_F_SOUND, sound, LK_WHITE);
-            gap = 6;
-        }
-        if (chg && show_chg) {
-            rx -= gap + text_w(&LK_F_TAG, chg);
-            cv_text(rx, bl - LK_B(LK_F_TAG), &LK_F_TAG, chg, LK_LABEL);
             gap = 6;
         }
         if (key[0] && drop < 6) {
