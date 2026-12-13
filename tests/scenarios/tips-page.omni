@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# A PAGE'S TIP GOES WITH ITS PAGE (0.5; Evan, 2026-12-13, the QA: Space's tip stayed over Details and Strings, naming a
+# move that isn't there): leaving the page ends it, and one shown under 1.5 s stays unseen to come back; one read
+# (1.5 s and more) is seen. Tips: 3 TIP_FX "[FX] AGAIN: TIME, TYPES" (Space), 13 TIP_KN_SPACE, 4 TIP_INTO (Details)
+tap PLAY
+wait 1500
+# Space's tip, cut short by the next page: gone at once, still unseen
+tap FX
+wait 700
+expect tip 3
+shot 01-space-tip.png
+tap FX
+wait 100
+expect tip -1
+expect seen3 0
+shot 02-details-no-tip.png
+tap FX
+wait 100
+expect tip -1
+# 20 s later (one tip at a time), Space again: the tip again, read this time, then left
+tap HOME
+wait 21000
+tap FX
+wait 700
+expect tip 3
+wait 1500
+tap FX
+wait 100
+expect tip -1
+expect seen3 1

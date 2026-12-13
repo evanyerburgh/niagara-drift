@@ -27,7 +27,10 @@ on 0.5 (going back and forth keeps the names).
 - **The scene keys' lights:** the scene you're on is lit, dim once you change it, the others dark; during a glide or a
   press each key's light follows its share of the sound.
 - **Fixes:** turning a Setup 1 knob (Scene time, Fade, Morph) while a scene was on its way stopped the sound between
-  the two scenes; the glide now goes on. Turning an empty knob (Setup 1's KNOB 4) marked the sound changed.
+  the two scenes; the glide now goes on. Turning an empty knob (Setup 1's KNOB 4) marked the sound changed. Undo
+  after a Preset tapped from another bank left the keys on the Presets and the header naming a Preset; it now goes back
+  to your scene's bank too. A one-time tip stayed over the next page; it now goes when you leave its page, and Space's
+  says "[FX] AGAIN: TIME, TYPES".
 - **The site:** [What's new](https://evanyerburgh.github.io/niagara-drift/manual/changes/) is a page of its own, what you need to know about each version, and the
   install page links to it once an install is done; this changelog keeps every detail. The
   [cheat sheet](https://evanyerburgh.github.io/niagara-drift/cheatsheet/niagara-drift-cheatsheet.pdf) is redone for 0.5, with a box on saving.

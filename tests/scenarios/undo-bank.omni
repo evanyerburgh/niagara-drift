@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# UNDO BRINGS THE BANK BACK (0.5; Evan, 2026-12-13, the QA): SEL + SAVE puts back the scene the sound was, on its
+# own bank, its key under the hand (before, the keys stayed on the bank of the last tap and the header named that
+# bank's key): after Bare (HOME + F3, on 1.1), after a Preset tapped from the Presets' bank; redo goes forward again
+notips
+set 71 0
+tap PLAY
+wait 1000
+tapkey w4
+wait 1500
+tap SAVE
+wait 300
+press SEL
+tapkey w2
+release SEL
+wait 300
+tapkey w1
+wait 2500
+expect bank 0
+expect scene_at 1
+# Bare, undo, redo
+press HOME
+tapkey w0
+release HOME
+wait 2000
+expect bank 3
+expect scene_at 0
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect bank 0
+expect scene_at 1
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect bank 3
+expect scene_at 0
+# back to 3.2, then a Preset from the Presets' bank, undo
+press SEL
+tapkey w2
+release SEL
+wait 300
+tapkey w1
+wait 2500
+press SEL
+tapkey w0
+release SEL
+wait 300
+tapkey w3
+wait 2000
+expect scene_at 3
+press SEL
+tap SAVE
+release SEL
+wait 2500
+expect bank 0
+expect scene_at 1
