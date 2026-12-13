@@ -21,7 +21,7 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 > **Good to know.** Tap that key later to come back to the sound; [the header](../reference/controls.md#screen-header)
 > says where it is (3.1). Banks 3 to 8 are yours, on [[A3]] to [[F4]] with [[SEL]] held; the presets can't be saved
 > over. A key with a scene asks first ("REPLACE 3.1?"): [[SEL]] replaces it. Holding [[SAVE]] and tapping a key saves
-> in one move. The save map also [copies, moves and deletes](../reference/scenes.md#copy-a-scene) scenes.
+> in one move. The save map also [names](../reference/scenes.md#name-a-scene), [copies, moves and deletes](../reference/scenes.md#copy-a-scene) scenes.
 
 
 ### Blend two sounds and keep a mix {#blend}

@@ -73,6 +73,11 @@ checked by a native speaker: corrections welcome.
 | delete (a scene) | 削除する | 0.5 |
 | move (a scene) | 移動する | 0.5 |
 | swap (two scenes) | 入れ替える | 0.5 |
+| name (a scene) / naming | 名前を付ける / 名前付け | 0.5 |
+| cursor | カーソル | 0.5 |
+| erase a letter / clear (the name) | 1文字消す / 名前を全部消す | 0.5 |
+| done (naming) | 確定 | 0.5 |
+| undo / redo (naming) | 取り消し / やり直す | 0.5; LFO reset's restart stays リスタート |
 | asterisk (the header's changed mark) | アスタリスク | 0.5 |
 | battery | バッテリー | its bars: 目盛り |
 | gesture | ジェスチャー | each gesture's name stays English (Weight, Wash) |

@@ -31,7 +31,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 |---|---|
 | [[HOME]] [[FX]] [[ENV]] [[LFO]] [[EDIT]] [[SEQ]] [[GLO]] [[ARP]] | Open their pages, always on the first: Drones, Space, Noise, LFO sends, Osc, Partner, Setup 1, Swell. Tap again for the next |
 | [[PLAY]] | Fades the drones in or out |
-| [[SAVE]] | The save map: save, copy, move or delete a scene ([Save a scene](scenes.md#save-a-scene)) |
+| [[SAVE]] | The save map: save, name, copy, move or delete a scene ([Save a scene](scenes.md#save-a-scene)) |
 | [[SEL]] | Hold for fine steps, and with other controls for their second job |
 | [[REC]] | Records your moves, then loops them |
 | [[OCT−]] [[OCT+]] | LFO I's and LFO II's shape |
