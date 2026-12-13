@@ -273,6 +273,35 @@ const char *preset_name(int n)             /* a Preset's name */
 {
     return n >= 0 && n < NPRESETS ? PRESET_NAME[PRESET_KEY[n]] : 0;
 }
+const char *bank_preset_name(int bank, int n)   /* key n of a Presets' bank */
+{
+    return n >= 0 && n < NPLAY ? preset_name(n + (bank == BANK_PRESETS2 ? NPLAY : 0)) : 0;
+}
+
+/* names, as the save map types them and the room stores them (at most SCENE_NAME_LEN characters; a stored one has no
+ * terminator when full) */
+int name_len(const char *s)
+{
+    int n = 0;
+    while (n < SCENE_NAME_LEN && s[n])
+        n++;
+    return n;
+}
+void name_copy(char *d, const char *s)          /* d: SCENE_NAME_LEN + 1 */
+{
+    int i;
+    for (i = 0; i < SCENE_NAME_LEN && s && s[i]; i++)
+        d[i] = s[i];
+    d[i] = 0;
+}
+int name_same(const char *p, const char *s)     /* p may be a stored name; s ends within SCENE_NAME_LEN + 1 */
+{
+    int i;
+    for (i = 0; i < SCENE_NAME_LEN && p[i] == s[i]; i++)
+        if (!s[i])
+            return 1;
+    return i == SCENE_NAME_LEN && !s[i];
+}
 /* 0.2'S PRESETS THAT 0.3 DROPS (Evan, 2026-11-10): for a player updating from 0.2, into bank F (F1-F6; F is new in
  * 0.3, so empty), as they sound on 0.3's engine (main's lists before the new sixteen: #84's cutoffs, #78's LFO scale).
  * Niagara, Abyss, Tape and Howl live on as 0.3's Presets; Heaven is Sibyl, moving more; Clean is Bare. Nobody
@@ -495,11 +524,7 @@ int scene_copy(int sb, int sn, int db, int dn)
         return -1;
     memcpy(v, s, sizeof v);
     if (BANK_IS_PRESETS(sb)) {
-        const char *pn = preset_name(sn + (sb == BANK_PRESETS2 ? NPLAY : 0));
-        int i;
-        for (i = 0; i < ROOM_NAME && pn && pn[i]; i++)
-            name[i] = pn[i];
-        name[i] = 0;
+        name_copy(name, bank_preset_name(sb, sn));
     } else
         scene_title(sb, sn, name);                 /* before the write: the source may be the bank's own */
     if (scene_write(db, dn, v))
@@ -560,14 +585,11 @@ int scene_move(int sb, int sn, int db, int dn)
 int scene_title(int bank, int n, char *out)     /* out: ROOM_NAME + 1; 1 = it has a name */
 {
     const int r = room_bank(bank);
-    int i;
     out[0] = 0;
     if (r < 0 || n < 0 || n >= NPLAY || !scene_has(bank, n))
         return 0;
-    for (i = 0; i < ROOM_NAME && room.name[r][n][i]; i++)
-        out[i] = room.name[r][n][i];
-    out[i] = 0;
-    return i > 0;
+    name_copy(out, room.name[r][n]);
+    return out[0] != 0;
 }
 
 int scene_title_set(int bank, int n, const char *s)   /* "" or 0 clears it; 0 ok */
@@ -584,14 +606,6 @@ int scene_title_set(int bank, int n, const char *s)   /* "" or 0 clears it; 0 ok
 /* names stay apart (PR 5, Evan 2026-12-13): a copy whose name is already taken, by a scene of yours or a Preset, gets
  * the next free number, "NIAGARA" -> "NIAGARA2", "DUSK2" -> "DUSK3", "TAPE 9" -> "TAPE 10", the name cut to fit
  * ("DREAMHOUS2"); digits after a '.' are a number's ("WAS 1.1"), not a count: "WAS 1.1 2" */
-static int name_same(const char *p, const char *s)   /* p: a stored name (up to ROOM_NAME, maybe no terminator) */
-{
-    int i;
-    for (i = 0; i < ROOM_NAME && p[i] == s[i]; i++)
-        if (!s[i])
-            return 1;
-    return i == ROOM_NAME && !s[i];
-}
 static int name_taken(const char *s, int xb, int xn)
 {
     const int xr = room_bank(xb);
@@ -617,9 +631,8 @@ int scene_title_unique(int bank, int n, const char *s)
 {
     char t[ROOM_NAME + 1], d[8];
     int len, b, num = 0, nd, i, k, sep = 0, cut;
-    for (len = 0; len < ROOM_NAME && s[len]; len++)
-        t[len] = s[len];
-    t[len] = 0;
+    name_copy(t, s);
+    len = name_len(t);
     if (!name_taken(t, bank, n))
         return scene_title_set(bank, n, t);
     for (b = len; b > 0 && t[b - 1] >= '0' && t[b - 1] <= '9'; b--)

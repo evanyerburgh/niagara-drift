@@ -1,7 +1,7 @@
 ---
 title: Scenes and saving
 intro: Keep a sound, move between sounds, and get back to where you were
-description: "Recipes for Niagara Drift's 48 scenes: save a sound, blend between two sounds by pressure, undo a scene change."
+description: "Recipes for Niagara Drift's 48 scenes: save a sound, name it, blend between two sounds by pressure, undo a scene change."
 image: s-blend-0.png
 ---
 
@@ -23,6 +23,20 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 > over. A key with a scene asks first ("REPLACE 3.1?"): [[SEL]] replaces it. Holding [[SAVE]] and tapping a key saves
 > in one move. The save map also [names](../reference/scenes.md#name-a-scene), [copies, moves and deletes](../reference/scenes.md#copy-a-scene) scenes.
 
+### Name a scene {#name}
+
+*Save, tap G#4, turn KNOB 1 and KNOB 2, tap SEL*
+
+1. [Save a sound](#save): "[G#4] name it" shows for 3 seconds.
+2. Tap [[G#4]]: the name opens, empty, with the cursor where the first letter goes.
+3. Turn KNOB 1 to pick the letter.
+4. Turn KNOB 2 to move to the next place, and pick its letter with KNOB 1. Up to 10 letters.
+5. Tap [[SEL]] when the name is done ("NAMED DUSK"). It shows in the header and the maps.
+
+> **Good to know.** To name a scene later, tap [[SAVE]], then [[G#4]], then the scene. While naming, [[D#5]] erases
+> a letter, [[SEL]] + [[D#5]] clears the name, [[SEL]] + [[SAVE]] undoes your typing, and [[F#5]] cancels. Saving over a
+> named scene keeps its name. Everything about names: [Name a scene](../reference/scenes.md#name-a-scene).
+
 
 ### Blend two sounds and keep a mix {#blend}
 
@@ -40,8 +54,8 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 
 **Listen** (`s-blend`)
 
-- 0:00 1.1: P2 Embers (a darker version on 1.2)
-- 0:01 1.2 pressed slowly harder
+- 0:00 3.1: Embers (a darker version on 3.2)
+- 0:01 3.2 pressed slowly harder
 - 0:05 SEL tapped, then let go: the blend stays
 
 ### Undo a scene change {#back}

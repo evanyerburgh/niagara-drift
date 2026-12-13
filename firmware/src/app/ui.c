@@ -1578,7 +1578,7 @@ static void scene_name(char *t, int bank, int n)
 static const char *scene_word(int bank, int n, char *buf)
 {
     if (BANK_IS_PRESETS(bank))
-        return n >= 0 && n < NPLAY ? preset_name(n + (bank == BANK_PRESETS2 ? NPLAY : 0)) : 0;
+        return bank_preset_name(bank, n);
     return n >= 0 && scene_title(bank, n, buf) ? buf : 0;
 }
 
@@ -1748,12 +1748,11 @@ static void sm_moved(int n)                    /* moved onto a free key, or swap
  * and SEL held with anything else never finishes it on its release */
 static const char NM_CH[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.'&#+";
 #define NM_N ((int)sizeof NM_CH - 1)
-static int nm_len(void)
+static int nm_len(void) { return name_len(ui.sm_nm); }
+static uint8_t nm_end(void)                    /* the cursor at the end: one past the last letter, or the tenth */
 {
-    int n = 0;
-    while (n < SCENE_NAME_LEN && ui.sm_nm[n])
-        n++;
-    return n;
+    const int l = nm_len();
+    return (uint8_t)(l < SCENE_NAME_LEN ? l : SCENE_NAME_LEN - 1);
 }
 static int sm_can_name(void)                   /* the result shown names a scene of yours: "[G#4] name it" */
 {
@@ -1762,14 +1761,12 @@ static int sm_can_name(void)                   /* the result shown names a scene
 }
 static void sm_name_open(int n)
 {
-    int l;
     scene_title(proj.bank, n, ui.sm_nm);
     memcpy(ui.sm_nm0, ui.sm_nm, sizeof ui.sm_nm0);
     ui.sm_undone = 0;
-    l = nm_len();
     ui.sm = SM_NAME;
     ui.sm_k = (int8_t)n;
-    ui.sm_cur = (uint8_t)(l < SCENE_NAME_LEN ? l : SCENE_NAME_LEN - 1);
+    ui.sm_cur = nm_end();
     ui.sm_t = plat_ms();
     ui.sm_note = 0;
 }
@@ -1781,7 +1778,7 @@ static void sm_name_undo(void)
         memcpy(ui.sm_nm1, ui.sm_nm, sizeof ui.sm_nm1);
         ui.sm_cur1 = ui.sm_cur;
         memcpy(ui.sm_nm, ui.sm_nm0, sizeof ui.sm_nm);
-        ui.sm_cur = (uint8_t)(nm_len() < SCENE_NAME_LEN ? nm_len() : SCENE_NAME_LEN - 1);
+        ui.sm_cur = nm_end();
     } else {
         memcpy(ui.sm_nm, ui.sm_nm1, sizeof ui.sm_nm);
         ui.sm_cur = ui.sm_cur1;
@@ -1844,14 +1841,12 @@ static void sm_name_clear(void)
 static void sm_name_done(void)
 {
     char old[SCENE_NAME_LEN + 1];
-    int l = nm_len(), i;
+    int l = nm_len();
     const int n = ui.sm_k;
     while (l > 0 && ui.sm_nm[l - 1] == ' ')
         ui.sm_nm[--l] = 0;                     /* (spaces at the end go) */
     scene_title(proj.bank, n, old);
-    for (i = 0; i <= SCENE_NAME_LEN && old[i] == ui.sm_nm[i] && old[i]; i++)
-        ;
-    if (old[i] == ui.sm_nm[i]) {               /* the same name: no write */
+    if (name_same(old, ui.sm_nm)) {            /* the same name: no write */
         sm_done(n, 5);
         ui.sm_wr = 0;
         return;
@@ -4638,9 +4633,8 @@ static int sp_naming(void)                       /* 1: something said (sp_buf), 
 {
     char t[8];
     const int l = nm_len(), first = !sp.nm_on;
-    int i, ol;
-    for (ol = 0; ol < SCENE_NAME_LEN && sp.nm[ol]; ol++)
-        ;
+    const int ol = name_len(sp.nm);
+    int i;
     sp_start();
     if (first) {
         sp_cat("Naming ");
@@ -4656,9 +4650,7 @@ static int sp_naming(void)                       /* 1: something said (sp_buf), 
     } else if (ui.sm_cur != sp.nm_cur) {
         sp_place();                            /* the cursor moved: its letter and place */
     } else {
-        for (i = 0; i <= SCENE_NAME_LEN && sp.nm[i] == ui.sm_nm[i] && sp.nm[i]; i++)
-            ;
-        if (sp.nm[i] == ui.sm_nm[i])
+        if (name_same(sp.nm, ui.sm_nm))
             return 0;
         sp_letter(ui.sm_nm[ui.sm_cur], 0);     /* a letter turned: it alone */
     }

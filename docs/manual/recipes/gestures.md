@@ -30,7 +30,7 @@ Keys 9–12: the harder you press, the further in.
 
 **Listen** (`g-press`)
 
-- 0:00 P3 Ethership
+- 0:00 1.3 Ethership
 - 0:01 Chord pressed lightly: the drones start to move
 - 0:04 Harder: a full chord
 - 0:08 Eased off: back toward the start
@@ -53,7 +53,7 @@ Keys 13–16: the longer you hold, the further in.
 
 **Listen** (`g-hold`)
 
-- 0:00 P1 Niagara
+- 0:00 1.2 Niagara
 - 0:01 Wash held 4 s: the reverb grows
 - 0:05 Let go: it fades over 4 s
 
@@ -68,7 +68,7 @@ Keys 13–16: the longer you hold, the further in.
 
 **Listen** (`g-speed`)
 
-- 0:00 P13 Enigma, Gesture time fast
+- 0:00 2.5 Enigma, Gesture time fast
 - 0:01 Wash held 2 s: in fast
 - 0:03 Let go, PRESETS turned left: a slow fade
 
@@ -88,7 +88,7 @@ Tap, latch, stack and slow down: these work on every gesture key.
 
 **Listen** (`g-keep`)
 
-- 0:00 P2 Embers
+- 0:00 2.8 Embers
 - 0:01 Chord tapped: all the way in, latched
 - 0:05 Tapped again: it goes
 - 0:09 Pressed to 55%, SEL tapped: latched there
@@ -104,7 +104,7 @@ Tap, latch, stack and slow down: these work on every gesture key.
 
 **Listen** (`g-stack`)
 
-- 0:00 P6 Seance
+- 0:00 1.6 Seance
 - 0:01 Snarl pressed: a growl
 - 0:05 Wash held on top: the climax
 - 0:10 Both let go: Snarl goes at once, Wash leaves over about 5 s
@@ -121,5 +121,5 @@ Tap, latch, stack and slow down: these work on every gesture key.
 
 **Listen** (`g-minute`)
 
-- 0:00 P12 Ashram, Gesture time about 10x slower
+- 0:00 2.4 Ashram, Gesture time about 10x slower
 - 0:01 Weight tapped: it comes in on its own

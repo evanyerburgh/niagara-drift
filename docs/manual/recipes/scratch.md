@@ -29,7 +29,8 @@ You don't have to start from a preset. **Bare** (1.1) is a plain analog synth: o
 
 #### Keep it
 
-1. Hold [[SEL]] and tap [[A3]] for bank 3, then hold [[SAVE]] and tap a white key: your sound is stored there.
+1. Hold [[SEL]] and tap [[A3]] for bank 3.
+2. Tap [[SAVE]], then a white key: your sound is stored there.
 
 > **Where next.** Take it further with a recipe: [A singing filter](sounds.md#sing),
 > [Ticks and clicks](sounds.md#ticks), [Freeze a chord, play over it](sounds.md#freeze),

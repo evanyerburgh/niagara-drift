@@ -67,7 +67,7 @@ input[type=file]::file-selector-button:hover { background: var(--black); }
     <p><button id="go" class="big" disabled data-t="install"></button></p>
     <progress id="bar" max="100" value="0"></progress>
     <p id="status" role="status"></p>
-    <p id="next" hidden><span data-t="next1"></span> <a href="../cheatsheet/niagara-drift-cheatsheet.pdf" data-t="nextlink"></a></p>
+    <p id="next" hidden><span data-t="next0"></span> <a href="../manual/changes/" data-t="newslink"></a><br><span data-t="next1"></span> <a href="../cheatsheet/niagara-drift-cheatsheet.pdf" data-t="nextlink"></a></p>
     <p class="small" id="saved" hidden></p>
     <p id="putback" hidden><button id="putbackgo" data-t="putback"></button></p>
     <p class="small"><span data-t="leaving"></span> <a href="#backup" data-t="leavinglink"></a></p>
@@ -191,6 +191,7 @@ const TEXT = {
     nomidi: "This browser can't do it. Open the page in Chrome or Edge.", loadfail: "Couldn't load the firmware: ",
     start: "Starting", verify: "Checking", loader: "Switching to update mode", write: "Writing",
     reboot: "Restarting", done: "Done: the FM-1 runs Niagara Drift. Press PLAY.",
+    next0: "Updating?", newslink: "What's new, and what moved since your version",
     next1: "New to Niagara Drift?", nextlink: "The cheat sheet, one page to print and keep by the FM-1", stopped: "Stopped. Replug the USB cable and press Install again. If it stops again, see \"Trouble installing?\" below.",
     error: "Error: ",
     denied: "MIDI access wasn't allowed. Allow MIDI in the site settings (the address bar) and press Install again.",
@@ -288,6 +289,7 @@ const TEXT = {
     nomidi: "このブラウザーではできません。ChromeまたはEdgeで開いてください。", loadfail: "ファームウェアを読み込めませんでした：",
     start: "開始中", verify: "確認中", loader: "アップデート・モードに切り替え中", write: "書き込み中",
     reboot: "再起動中", done: "完了：FM-1はNiagara Driftで動いています。PLAYを押してください。",
+    next0: "アップデートですか？", newslink: "新しくなったことと、前のバージョンから場所が変わったもの",
     next1: "Niagara Driftは初めてですか？", nextlink: "チートシート（印刷してFM-1のそばに置く1ページ、英語）", stopped: "止まりました。USBケーブルを差し直し、もう一度インストールを押してください。また止まる場合は、下の「インストールがうまくいかない？」を見てください。",
     error: "エラー：",
     denied: "MIDIへのアクセスが許可されませんでした。サイトの設定（アドレス・バー）でMIDIを許可し、もう一度インストールを押してください。",

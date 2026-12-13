@@ -16,7 +16,7 @@ image: ticks-1.png
 Put drone I's sub four octaves down, all the way in, and turn drone I down to about 21 Hz: the sub stops being a
 tone and becomes clicks, about 2.6 a second. Turn drone I down and the clicks play like percussion under drone II.
 
-1. Hold [[SEL]] and tap [[F5]] for the presets, then tap white key 2: **Embers** (P2).
+1. Hold [[SEL]] and tap [[G3]] for the presets' second bank, then tap white key 8: **Embers** (2.8).
 2. Tap [[EDIT]] twice for **Sub · Drive**, and turn KNOB 1, Osc/Sb, all the way to the sub: **100**.
 3. Tap [[G#3]], drone I's sub, until the screen says **−4 oct**. It goes round −1, −2, ⅓, ⅕, −3, −4.
 4. Tap [[HOME]] twice for **Pitch**, and turn KNOB 1, drone I's pitch, quickly down past **A0**, where the screen
@@ -26,14 +26,14 @@ tone and becomes clicks, about 2.6 a second. Turn drone I down and the clicks pl
 > **Good to know.** The clicks a second are drone I's pitch ÷ 8 (the sub is ÷ 16, two clicks to its cycle): at D3, 18
 > a second; at A0 (27.5 Hz), about 3; at 21 Hz, 2.6; at 5 Hz, one every 1.6 s. The clicks reach the speaker, though
 > the hum under them doesn't. The **Tick** gesture ([[G4]]) does this on its own, faster as you press harder. Or take
-> drone I itself under 20 Hz with Osc/Sb at 0: a click each cycle, as in **Sonar** (P7).
+> drone I itself under 20 Hz with Osc/Sb at 0: a click each cycle, as in **Sonar** (1.7).
 
 ![Sub · Drive, drone I's sub at -4 oct, Osc/Sb 100](../media/ticks-0.png "−4 oct, all sub")
 ![Pitch, drone I at 21 Hz](../media/ticks-1.png "drone I at 21 Hz")
 
 **Listen** (`ticks`)
 
-- 0:00 Embers (P2) as it starts: no clicks
+- 0:00 Embers (2.8) as it starts: no clicks
 - 0:01 Osc/Sb to the sub, the sub to −4 oct, drone I's pitch quickly down to about 21 Hz, its level down to 50
 - 0:06 Clicks, about 2.6 a second, as percussion under drone II's blooming triangle
 
@@ -52,7 +52,7 @@ and the ring swells and fades on its own.
    send to **resonance**.
 5. Turn KNOB 2 and KNOB 4, the resonance sends, up: the ring swells and fades as the LFO goes round.
 
-> **Good to know.** **Abyss** (P5) swells its resonances this way. With the drones a fifth or an octave apart the two
+> **Good to know.** **Abyss** (1.5) swells its resonances this way. With the drones a fifth or an octave apart the two
 > rings meet; a semitone apart, they beat. Weight ([[D5]]) lets the resonance give way while you hold it.
 
 ![LFO sends, both cutoff sends on resonance](../media/sing-0.png "the sends on resonance")
@@ -60,7 +60,7 @@ and the ring swells and fades on its own.
 
 **Listen** (`sing`)
 
-- 0:00 P15 Falling, both resonances up and both cutoffs opened: the filters ring on the drones' notes
+- 0:00 2.7 Falling, both resonances up and both cutoffs opened: the filters ring on the drones' notes
 - 0:01 The filter LFOs moved to resonance: the ring swells and fades, slowly, again and again
 
 
@@ -71,7 +71,7 @@ and the ring swells and fades on its own.
 With hard sync, drone II restarts its wave on every cycle of drone I: turning drone II's pitch then changes its tone,
 not its note, a tearing, vocal, laser-like sweep.
 
-1. Start from **Abyss** (P5): hold [[SEL]], tap [[F5]], then white key 5.
+1. Start from **Abyss** (1.5): hold [[SEL]], tap [[F3]], then white key 5.
 2. Tap [[LFO]] for **LFO sends**, and turn KNOB 2 and KNOB 4, the resonance sends, to **0**: Abyss's slow ringing
    won't cover the sweep.
 3. Tap [[HOME]] for **Drones**: turn KNOB 4, drone II's cutoff, well up, and bring drone II forward (KNOB 3 up,
@@ -89,7 +89,7 @@ not its note, a tearing, vocal, laser-like sweep.
 
 **Listen** (`sync`)
 
-- 0:00 P5 Abyss, drone II opened and brought forward
+- 0:00 1.5 Abyss, drone II opened and brought forward
 - 0:01 Hard sync on: a harder, buzzier edge
 - 0:03 Drone II's pitch turned slowly up two octaves: its tone tears upward, a vocal, laser-like sweep
 - 0:10 And back down: the sweep falls
@@ -104,20 +104,20 @@ not its note, a tearing, vocal, laser-like sweep.
 At [[F#5]]'s first setting, drone I's sound moves drone II's filter, as fast as drone I sounds: drone II growls,
 buzzes and takes on drone I's pitch as a grain.
 
-1. Start from **Ethership** (P3): hold [[SEL]], tap [[F5]], then white key 3.
+1. Start from **Ethership** (1.3): hold [[SEL]], tap [[F3]], then white key 3.
 2. Tap [[F#5]], the top right black key, twice: the first tap shows X-mod, the second picks **Cutoff**; it lights, I moves II's cutoff.
 3. Tap [[LFO]] three times for **Mods**, and turn KNOB 4, X-mod, up: the growl deepens.
 4. Tap [[HOME]] twice for **Pitch**, and move drone I's pitch (KNOB 1): the growl changes its grain.
 
-> **Good to know.** It's strongest with drone II's filter resonant and band-pass ([[A#4]]), as in **Ethership** (P3)
-> here. **Seance** (P6) uses it gently.
+> **Good to know.** It's strongest with drone II's filter resonant and band-pass ([[A#4]]), as in **Ethership** (1.3)
+> here. **Seance** (1.6) uses it gently.
 
 ![Mods, I moves II's cutoff](../media/xfilter-0.png "I moves II's cutoff")
 ![Pitch, drone I moved to G3](../media/xfilter-1.png "drone I moved to G3")
 
 **Listen** (`xfilter`)
 
-- 0:00 P3 Ethership as it starts: Formant voices through band-pass filters
+- 0:00 1.3 Ethership as it starts: Formant voices through band-pass filters
 - 0:01 [[F#5]] on Cutoff: drone I's sound moves drone II's filter: drone II growls and shimmers
 - 0:04 X-mod up: the growl deepens into a buzzing, vocal edge
 - 0:12 Drone I's pitch moved: the growl changes its grain
@@ -130,7 +130,7 @@ Each drone's sound bends the other's pitch, FM synthesis between the two. On pur
 into a metallic tone. A bell is struck and dies away, so the LFO snaps the filters open and lets them close slowly: a
 bell struck every 2.5 s, ringing out.
 
-1. Start from **Niagara** (P1): hold [[SEL]], tap [[F5]], then white key 1. Tap [[EDIT]] for **Osc**, and turn KNOB 1
+1. Start from **Niagara** (1.2): hold [[SEL]], tap [[F3]], then white key 2. Tap [[EDIT]] for **Osc**, and turn KNOB 1
    and KNOB 3, the Waves, all the way down: **sine**.
 2. Tap [[HOME]] twice for **Pitch**, and turn both drones high, a tritone apart (here C#6 and G6: the top of their
    range is about 1.6 kHz).
@@ -165,7 +165,7 @@ bell struck every 2.5 s, ringing out.
 At [[F#5]]'s last setting, the finished sound, the delay's echoes included, bends both drones' pitch: a growl that
 drags and tears the pitch, and the echoes with it. It's clearest on a steady sound with plenty of echoes.
 
-1. Start from **Embers** (P2): hold [[SEL]], tap [[F5]], then white key 2.
+1. Start from **Embers** (2.8): hold [[SEL]], tap [[G3]], then white key 8.
 2. Tap [[FX]] for **Space**, and turn Repeat (KNOB 1) and Mix (KNOB 2) up: more echoes for Snarl to drag.
 3. Tap [[F#5]], the top right black key, until the screen says **Snarl** (from off, four taps: the first shows X-mod; it winks).
 4. Tap [[LFO]] three times for **Mods**, and turn KNOB 4, X-mod, up: 40 a growl, 85 a snarl.
@@ -178,7 +178,7 @@ drags and tears the pitch, and the echoes with it. It's clearest on a steady sou
 
 **Listen** (`snarl`)
 
-- 0:00 P2 Embers with more echoes: steady triangles blooming toward saws
+- 0:00 2.8 Embers with more echoes: steady triangles blooming toward saws
 - 0:01 Snarl on: the finished sound starts to bend both drones
 - 0:04 X-mod up: the snarl grows, the pitch dragged and torn, the echoes bending with it
 
@@ -191,7 +191,7 @@ drags and tears the pitch, and the echoes with it. It's clearest on a steady sou
 LFO II's **OR** shape adds two square waves, one five times as fast as the other: on a drone's pitch it steps round
 four notes, a figure that repeats. Wander then moves the whole figure to a new note now and then.
 
-1. Start from **Dreamhouse** (P4): hold [[SEL]], tap [[F5]], then white key 4.
+1. Start from **Dreamhouse** (1.4): hold [[SEL]], tap [[F3]], then white key 4.
 2. Make drone II bright, so the figure stands out: tap [[EDIT]] for **Osc** and turn KNOB 3, its wave, to a
    **saw**; then on **Drones** ([[HOME]]) turn KNOB 4, its cutoff, all the way up, KNOB 3, its level, up, and KNOB 1,
    drone I's level, down.
@@ -202,7 +202,7 @@ four notes, a figure that repeats. Wander then moves the whole figure to a new n
    note.
 
 > **Good to know.** LFO I's OR ([[OCT−]]) is three times as fast: another figure. **AND** (AND 3 on LFO I, AND 5 on
-> LFO II) steps between two notes instead, as in **Caravan** (P11). **Enigma** (P13) is built this way, on LFO I's OR 3.
+> LFO II) steps between two notes instead, as in **Caravan** (2.3). **Enigma** (2.5) is built this way, on LFO I's OR 3.
 
 ![LFO sends, LFO II on OR 5, drone II's pitch send +40](../media/figure-0.png "OR 5 on drone II's pitch")
 ![Pitch moves, Wander 2.4-6 s](../media/figure-1.png "Wander moving the figure")
@@ -219,7 +219,7 @@ four notes, a figure that repeats. Wander then moves the whole figure to a new n
 The Swell makes both drones breathe; lock the LFO to it and a square wave on the filters jumps on the same beat, the
 two filters in turn.
 
-1. Start from **Sibyl** (P8): hold [[SEL]], tap [[F5]], then white key 8.
+1. Start from **Sibyl** (1.8): hold [[SEL]], tap [[F3]], then white key 8.
 2. Tap [[ARP]] for the **Swell** page (tap it again if the Swell is off), and turn KNOB 1 for about a breath a
    second.
 3. Tap [[LFO]] for **LFO sends**. Tap [[OCT−]] until LFO I is **Square**, and tap [[A#4]] until LFO I moves
@@ -238,7 +238,7 @@ two filters in turn.
 
 **Listen** (`swell`)
 
-- 0:00 P8 Sibyl, its delay off and its Swell quick: the drones breathe about once a second
+- 0:00 1.8 Sibyl, its delay off and its Swell quick: the drones breathe about once a second
 - 0:01 LFO I to Square on both cutoffs: the filters jump in turn
 - 0:11 The LFO locked to the Swell: each jump lands on its breath
 
@@ -249,7 +249,7 @@ two filters in turn.
 Speed mod lets the LFO speed up and slow down on one of its own waves, so every wobble rushes, then drags. It's
 easiest to hear on a vibrato.
 
-1. Start from **Sonar** (P7): hold [[SEL]], tap [[F5]], then white key 7.
+1. Start from **Sonar** (1.7): hold [[SEL]], tap [[F3]], then white key 7.
 2. Tap [[LFO]] for **LFO sends**. Tap [[F#4]] until LFO I moves drone II's pitch, and turn KNOB 3, its pitch
    send, up: a slow vibrato.
 3. Tap [[LFO]] three times for **Mods**, and turn KNOB 1, Speed, all the way up: the LFO speeds up and slows down by up to
@@ -264,7 +264,7 @@ easiest to hear on a vibrato.
 
 **Listen** (`chase`)
 
-- 0:00 P7 Sonar with a vibrato on drone II: a slow, steady wobble
+- 0:00 1.7 Sonar with a vibrato on drone II: a slow, steady wobble
 - 0:03 Speed mod to the top, driven by LFO I's triangle: the wobble rushes, then drags, over and over
 - 0:14 Speed back to 0: the wobble steady again
 
@@ -277,7 +277,7 @@ easiest to hear on a vibrato.
 When the delay's time moves, its echoes bend in pitch, as tape does when it speeds up and slows down. Let an LFO move
 it, and every echo warbles; let the Swell dip the drones, and the bending echoes ring on their own in the gaps.
 
-1. Start from **Sibyl** (P8): hold [[SEL]], tap [[F5]], then white key 8.
+1. Start from **Sibyl** (1.8): hold [[SEL]], tap [[F3]], then white key 8.
 2. Tap [[FX]] for **Space**, and turn Repeat (KNOB 1) and Mix (KNOB 2) up: clear echoes to bend.
 3. Tap [[ARP]] for the **Swell** (tap it again if it's off), and turn KNOB 1 up for about a breath a second: the
    echoes sound in the gaps.
@@ -295,7 +295,7 @@ it, and every echo warbles; let the Swell dip the drones, and the bending echoes
 
 **Listen** (`warble`)
 
-- 0:00 P8 Sibyl with its echoes up and its Swell quick: the drones dip about once a second, the echoes ring in the gaps
+- 0:00 1.8 Sibyl with its echoes up and its Swell quick: the drones dip about once a second, the echoes ring in the gaps
 - 0:01 Time all the way up (FX LFO): every echo bends in pitch, clearest in the gaps
 - 0:10 A longer Time: deeper, slower bends
 
@@ -320,7 +320,7 @@ distorts the drones and their echoes together: ghost notes and crackle.
 
 **Listen** (`crackle`)
 
-- 0:00 P11 Caravan as it starts
+- 0:00 2.3 Caravan as it starts
 - 0:01 Repeat up: the echoes pile up
 - 0:03 The delay to Self: its time stretching as the echoes get louder
 - 0:08 Drive up: the drones and their echoes distorted together, ghost notes and crackle
@@ -346,7 +346,7 @@ play over the frozen chord.
 
 **Listen** (`freeze`)
 
-- 0:00 P10 Cistern as it starts
+- 0:00 2.2 Cistern as it starts
 - 0:01 Reverb Mix up, then Length to the top: the chord freezes and holds
 - 0:08 New notes for both drones: they play over the frozen chord
 
@@ -366,7 +366,7 @@ octave stays low.
 5. Hold [[SEL]] and turn KNOB 4: Into **Echoes**.
 6. Tap [[FX]] for **Space**, and turn the reverb's Mix (KNOB 4) up.
 
-> **Good to know.** The Shimmer washes in over about 8 seconds and out over 6. **Cistern** (P10) uses it on
+> **Good to know.** The Shimmer washes in over about 8 seconds and out over 6. **Cistern** (2.2) uses it on
 > everything.
 
 ![Space, more echoes, the reverb's Mix up](../media/shimmer-0.png "more echoes, the reverb up")

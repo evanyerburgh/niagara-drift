@@ -55,12 +55,12 @@ def icon(name, cls="ic"):
 
 
 MENU_ICON = {"Play it": "play", "Recipes": "cooking-pot", "Reference": "book-open",
-             "Shortcuts": "keyboard", "Cheat sheet": "scroll", "Help": "lifebuoy", "About": "info"}
+             "Shortcuts": "keyboard", "Cheat sheet": "scroll", "What's new": "arrows-clockwise", "Help": "lifebuoy", "About": "info"}
 TAB_ICON = {"sounds": "waveform", "gestures": "hand-pointing", "scenes": "floppy-disk", "time": "timer",
             "performing": "faders", "scratch": "plant"}
-CHANGES = SRC / "CHANGELOG.md"                     # the English What's new page (manual/changes/); ja/changes.md its twin
 JA = MAN / "ja"                                    # the Japanese pages (Help 2026-11-17, the rest 2026-11-18)
 MENU = [("", "Play it", "the emulator, and the first steps under it"),
+        ("manual/changes/", "What's new", "what changed in each version"),
         ("manual/recipes/sounds/", "Recipes", "how to get a sound or a move"),
         ("manual/reference/", "Reference", "every page, knob and key"),
         ("manual/reference/shortcuts/", "Shortcuts", "every combination, hold and tap"),
@@ -69,6 +69,7 @@ MENU = [("", "Play it", "the emulator, and the first steps under it"),
         ("manual/about/", "About", "what it does, the details, where it came from")]
 # Japanese: a page not translated goes to the English one, marked 英語 (ja_href; docs/translations/ja-glossary.md)
 MENU_JA = [("ja/", "Play it", "弾いてみる", "エミュレーターと、その下の最初の一歩"),
+           ("manual/changes/", "What's new", "更新情報", "各バージョンで変わったこと"),
            ("manual/recipes/sounds/", "Recipes", "レシピ", "音や動きの作り方"),
            ("manual/reference/", "Reference", "リファレンス", "すべてのページ、ノブ、キー"),
            ("manual/reference/shortcuts/", "Shortcuts", "ショートカット", "キーの組み合わせ、長押しとタップ"),
@@ -87,11 +88,11 @@ def ja_href(h):
 WORDS = {"en": {"good": "Good to know", "listen": "Listen", "play_from": "Play {t} from {m}:{s}", "example": "{t}: a sound example",
                 "all_recipes": "All {n} recipes on this page", "coming": "(coming)", "recipes_of": "{l}: the recipes",
                 "kinds": "Recipe kinds", "all_ref": "All {n} reference pages", "ref": "Reference", "the_ref": "The reference",
-                "recipes": "Recipes", "changes": "What's new", "changes_intro": "Every version, newest first"},
+                "recipes": "Recipes"},
          "ja": {"good": "補足", "listen": "聴いてみる", "play_from": "{t}を{m}:{s}から再生", "example": "{t}：音の例",
                 "all_recipes": "このページのレシピ（{n}）", "coming": "（準備中）", "recipes_of": "{l}：レシピ",
                 "kinds": "レシピの種類", "all_ref": "リファレンスのページ（{n}）", "ref": "リファレンス", "the_ref": "リファレンス",
-                "recipes": "レシピ", "changes": "変更履歴", "changes_intro": "各バージョンの変更点（新しい順）"}}
+                "recipes": "レシピ"}}
 # a quiet line in the Japanese pages' small print (Evan, 2026-11-18: the boxed note at the top was "too prominent and too
 # strong"); {up}: the site's root from the page
 JA_NOTE = ('このマニュアルはAIで翻訳しました。より自然な表現があれば、'
@@ -491,12 +492,9 @@ def build_ja(out):
 def pages_of(root, dst, lang):
     """Every page of one language (root: docs/manual or docs/manual/ja) into dst; how many."""
     W, pages = WORDS[lang], 0
-    for md in sorted(root.rglob("*.md")) + ([CHANGES] if lang == "en" else []):
-        if md == CHANGES:                              # the repo's CHANGELOG.md, as the page What's new (one source)
-            rel, meta = "changes", {"title": W["changes"], "intro": W["changes_intro"]}
-            text = re.sub(r"\A# Changelog\n", "", md.read_text(encoding="utf-8"))
-            md = MAN / "changes.md"                    # its links read as from the manual's own folder
-        elif md.relative_to(root).as_posix().startswith(("renders/", "ja/")):
+    for md in sorted(root.rglob("*.md")):         # (What's new is changes.md, a page of its own since 0.5; CHANGELOG.md
+                                                   # keeps every detail, on GitHub: Evan, 2026-12-13)
+        if md.relative_to(root).as_posix().startswith(("renders/", "ja/")):
             continue
         else:
             rel = page_rel(md, root)
@@ -509,6 +507,8 @@ def pages_of(root, dst, lang):
         current = {"recipes": "Recipes", "help": "Help", "about": "About"}.get(kind, "Reference" if kind == "reference" else "")
         if rel == "reference/shortcuts":
             current = "Shortcuts"
+        if rel == "changes":
+            current = "What's new"
         side = ""
         if rel.startswith("recipes/") and rel.split("/")[1] in RECIPE_KINDS:
             groups, recipes = recipe_page(text, lang)
@@ -648,8 +648,6 @@ def rewrite_links(body, md, lang="en"):
         if re.match(r"[a-z]+:", href) or not path.endswith(".md"):
             return m.group(0)
         target = (md.parent / path).resolve()
-        if target == CHANGES:                      # the changelog: the site's own What's new page
-            target = MAN / "changes.md"
         if not target.is_relative_to(MAN):         # the repo's own files (BUILDING.md): on GitHub
             return f'href="{REPO}/blob/main/{target.relative_to(SRC).as_posix()}{"#" + frag if frag else ""}"'
         t = page_rel(MAN / target.relative_to(MAN))

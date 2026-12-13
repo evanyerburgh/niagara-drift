@@ -59,7 +59,8 @@ checked by a native speaker: corrections welcome.
 | file | ファイル | |
 | feedback (to us) | フィードバック、ご意見 | the form: ご意見・不具合の報告 |
 | issue (GitHub) | Issue | GitHub's own word |
-| changelog | 変更履歴 | |
+| changelog | 変更履歴 | CHANGELOG.md on GitHub, every detail (English only since 0.5) |
+| What's new (the site's page) | 更新情報 | 0.5: what to know about each version, docs/manual/ja/changes.md |
 | version | バージョン | |
 | at your own risk | 自己責任で | |
 | emulator / play it here | エミュレーター / ここで弾く | |

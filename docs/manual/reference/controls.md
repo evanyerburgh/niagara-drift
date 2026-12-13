@@ -61,7 +61,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 ### Buttons
 
 - **SEL + PLAY** fades drone II alone, and **HOME + PLAY** drone I: out while playing, again back in; stopped, they start that drone alone. These are for now: the next time you start with PLAY, the drones come back as the last scene or preset has them (Bare: drone II out), after the FM-1 is switched on too. Stopped, PLAY breathes slowly, and nothing else on the panel moves.
-- **SAVE** saves at once (the sound dips for about 50 ms while playing), and glows dimly while something isn't saved.
+- **SAVE** opens the save map ([Save a scene](scenes.md#save-a-scene)); a save is written at once (the sound dips for about 50 ms while playing). SAVE glows dimly while something isn't saved.
 - **SEL** gives a pitch knob single cents, cutoff and resonance tenths. It glows when it can keep what you're holding.
 - **REC:** tap to record, tap to loop, tap to stop (knobs, gestures, scenes and notes from a MIDI keyboard); up to 5 minutes, the time in the header. See
   [the recipe](../recipes/performing.md#loop).
