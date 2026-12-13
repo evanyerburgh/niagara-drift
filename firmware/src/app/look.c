@@ -4186,7 +4186,7 @@ static void lk_sm_draw(int32_t oy)
             lk_sm_keys(x + 10, y + FONT_B_BASE - LK_B(FONT_T20), E, 2, 10, LK_WHITE);
         }
         {                                      /* ("erase" alone read as erase all: one letter, said) */
-            static const char *const W[2] = {"[D#5] erase letter", "[SEL]+[D#5] all"};
+            static const char *const W[2] = {"[D#5] erase letter", "[SEL]+[D#5] clear"};
             y += SM_LINE;
             lk_sm_keys(4, y, W, 2, 14, LK_WHITE);
         }
@@ -4200,6 +4200,9 @@ static void lk_sm_draw(int32_t oy)
             lk_ktext(x, y, &SM_F, "[F#5] cancel", LK_WHITE);
         } else if (sm_can_name())              /* a save just shown: name it now, if wanted */
             lk_ktext(4, y, &SM_F, "[G#4] name it", LK_WHITE);
+        else if (ui.sm == SM_DONE && ui.sm_res == 5 && !ui.sm_fail && !room_kept())
+            lk_ktext(4, y, &SM_F, "kept until power-off", LK_WHITE);   /* (the rare FM-1 whose names can't be
+                                                                     * stored: Evan, 2026-12-13, "say it") */
     } else {
         static const char *const ACT[5] = {"SAVE", "COPY", "DELETE", "MOVE", "NAME"};
         char a[12] = "COPY ";
@@ -4228,7 +4231,7 @@ static void lk_sm_draw(int32_t oy)
             lk_sm_join(ln, p);
             cv_text(4, y, &SM_F, ln, LK_GOLD);
         } else if ((copy || del || ui.sm == SM_NAME_PICK) && !ui.sm_held) /* the way back to save */
-            lk_ktext(4, y, &SM_F, ui.sm == SM_NAME_PICK ? "[G#4] back" : mv ? "[C#5] back" : copy ? "[A#4] back"
+            lk_ktext(4, y, &SM_F, ui.sm == SM_NAME_PICK ? "[G#4] back to save" : mv ? "[C#5] back" : copy ? "[A#4] back"
                      : "[D#5] back", LK_LABEL);
         (void)x;
     }
@@ -4255,7 +4258,7 @@ static void lk_sm_draw(int32_t oy)
         if (ui.sm == SM_SAVE && !note && !ui.sm_held && !fixed) {
             ;                                  /* (the actions' second line in its place) */
         } else if (ui.sm == SM_NAME) {         /* (no bank change while naming: its line says the knobs) */
-            static const char *const W[2] = {"KNOB 1 letter", "KNOB 2 place"};
+            static const char *const W[2] = {"KNOB 1 letter", "KNOB 2 cursor"};
             lk_sm_keys(4, yb, W, 2, 14, LK_LABEL);
             x = 0;
         } else

@@ -607,10 +607,16 @@ static int name_taken(const char *s, int xb, int xn)
                 return 1;
     return 0;
 }
+/* the names are kept through a power-off: the room is written (keys 9-12 empty). 0 on the rare FM-1 whose key 10 holds
+ * a sound from a first 0.3 start cut short: names live until it's off (Evan, 2026-12-13: say so when naming) */
+int room_kept(void)
+{
+    return !(proj.scene_used >> NPLAY);
+}
 int scene_title_unique(int bank, int n, const char *s)
 {
     char t[ROOM_NAME + 1], d[8];
-    int len, b, num = 0, nd, i, k;
+    int len, b, num = 0, nd, i, k, sep = 0, cut;
     for (len = 0; len < ROOM_NAME && s[len]; len++)
         t[len] = s[len];
     t[len] = 0;
@@ -624,14 +630,17 @@ int scene_title_unique(int bank, int n, const char *s)
     } else {
         b = len;
         num = 1;
-        if (b > 0 && t[b - 1] >= '0' && t[b - 1] <= '9' && b < ROOM_NAME - 1)
-            t[b++] = ' ';                      /* "WAS 1.1" -> "WAS 1.1 2": its number isn't a count */
+        sep = b > 0 && t[b - 1] >= '0' && t[b - 1] <= '9';   /* "WAS 1.1" -> "WAS 1.1 2": its number isn't a count */
     }
     for (k = 0; k < 999; k++) {
         int v = ++num;
         nd = 0;
         do d[nd++] = (char)('0' + v % 10); while ((v /= 10) && nd < 7);
-        i = b + nd > ROOM_NAME ? ROOM_NAME - nd : b;
+        cut = b + sep + nd > ROOM_NAME ? ROOM_NAME - sep - nd : b;   /* the stem cut to fit, its space kept
+                                                                     * ("FROM 3.7 10" -> "FROM 3. 10" never "FROM 3.710") */
+        i = cut;
+        if (sep)
+            t[i++] = ' ';
         for (v = 0; v < nd; v++)
             t[i + v] = d[nd - 1 - v];
         t[i + nd] = 0;

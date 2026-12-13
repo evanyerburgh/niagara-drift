@@ -4,6 +4,7 @@
 # or SAVE done (written once); SEL + SAVE undoes the typing, again redoes it, the map staying. Saving over a named scene keeps its name; a copy whose name is taken gets the next
 # free number, the Presets counting (NIAGARA2)
 notips
+listen
 bank 3
 tap PLAY
 wait 1500
@@ -136,3 +137,80 @@ wait 300
 expect stitle1_DUSK 1
 expect stitle2_DUSK2 1
 expect stitle3_NIAGARA2 1
+# the review's cases (2026-12-13): SEL + SAVE with SEL let go first still undoes, nothing written; SEL + a white key
+# or a knob never finishes on SEL's release; a page button does nothing while naming
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 1
+wait 100
+press SEL
+wait 50
+press SAVE
+wait 50
+release SEL
+wait 50
+release SAVE
+wait 100
+expect savemap 10
+expect stitle1_DUSK 1
+press SEL
+tapkey w3
+spin K1 1
+release SEL
+wait 100
+expect savemap 10
+expect stitle1_DUSK 1
+tap FX
+wait 100
+tap HOME
+wait 100
+expect savemap 10
+tapkey b10
+wait 100
+tap SAVE
+wait 300
+expect savemap 0
+# a space typed past the end: "DUSK 9"
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 100
+spin K1 43
+spin K2 1
+spin K1 36
+wait 300
+said 9,_place_6
+tap SEL
+wait 3500
+expect stitle1_DUSK_9 1
+# the reader: naming said on opening, a letter as it's turned, the result by its name
+tap SAVE
+wait 300
+tapkey b6
+tapkey w0
+wait 400
+said Naming_3.1:_D_U_S_K_space_9
+spin K1 1
+wait 400
+said A
+tapkey b9
+wait 400
+said D_U_S_K_space_9
+tap SEL
+wait 600
+said Named_DUSK_9
+wait 3500
+# the Presets' bank: G#4 dark and does nothing
+bank 1
+tap SAVE
+wait 300
+tapkey b6
+wait 100
+expect savemap 1
+tap SAVE
+wait 300
+

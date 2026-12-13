@@ -1370,18 +1370,21 @@ int main(void)
                                                          !scene_title(0, 3, nm));
         {
             static const char *const T[][2] = {{"NIAGARA", "NIAGARA2"}, {"DREAMHOUSE", "DREAMHOUS2"},
-                                               {"TAPE 9", "TAPE 10"}, {"WAS 1.1", "WAS 1.1 2"}, {"DUSK", "DUSK"}};
+                                               {"TAPE 9", "TAPE 10"}, {"WAS 1.1", "WAS 1.1 2"}, {"ABCDEFG1.5", "ABCDEFG1 2"},
+                                               {"DUSK", "DUSK"}};
             int k, ok = 1;
             scene_title_set(0, 3, "TAPE 9");
-            for (k = 0; k < 5; k++) {
-                if (k == 4)
+            scene_put(0, 5);
+            scene_title_set(0, 5, "ABCDEFG1.5");
+            for (k = 0; k < 6; k++) {
+                if (k == 5)
                     scene_title_set(0, 3, "");
                 scene_put(1, 1);
                 ok &= scene_title_unique(1, 1, T[k][0]) == 0 && scene_title(1, 1, nm) && strcmp(nm, T[k][1]) == 0;
                 if (!ok)
                     printf("      (%s -> %s)\n", T[k][0], nm);
             }
-            check("a taken name gets the next free number (NIAGARA2, DREAMHOUS2, TAPE 10, WAS 1.1 2), a free one kept", ok);
+            check("a taken name gets the next free number (NIAGARA2, DREAMHOUS2, TAPE 10, WAS 1.1 2, ABCDEFG1 2: its space kept), a free one kept", ok);
         }
         scene_title_set(BANK_D, 2, "DREAMHOUSE");
         check("a move to a free key: values, name and signature go with it, the old key free",
