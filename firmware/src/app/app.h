@@ -132,6 +132,8 @@ int scene_put(int bank, int n);         /* the sound now into scene n of a bank 
 #define SCENE_NAME_LEN 10                /* a scene's name, characters (Evan, 2026-12-12: DREAMHOUSE's ten) */
 int scene_copy(int sb, int sn, int db, int dn);   /* scene sn of bank sb, exactly, into dn of db (yours); 0 ok */
 int scene_del(int bank, int n);                 /* a scene of yours deleted: its key free; 0 ok */
+int scene_move(int sb, int sn, int db, int dn); /* a scene of yours moved to dn of db (yours): 0 moved, 1 swapped
+                                                 * with the scene there, -1 not done */
 int scene_title(int bank, int n, char *out);   /* a scene of yours: its name into out (SCENE_NAME_LEN + 1); 1 = named */
 int scene_title_set(int bank, int n, const char *s);   /* ... named (0 or "": none); 0 ok, -1 not a scene of yours */
 void project_apply(void);                /* every value to the engine (boot, load) */

@@ -132,6 +132,19 @@ static void lk_sound_at(void)
     snd_at_put(lk_at >= 0 ? (uint8_t)(lk_at + 1) : 0u);   /* (saved with the sound's next save) */
     proj.snd_chg = lk_chg;
 }
+static void lk_moved(int16_t from, int16_t to, int swap)   /* the save map moved a scene: the sound's follows it */
+{
+    if (lk_at == from)
+        lk_at = to;
+    else if (swap && lk_at == to)
+        lk_at = from;
+    else
+        return;
+    ui.scene_at = !lk_chg && lk_at >> 4 == proj.bank ? (int8_t)(lk_at & 15) : -1;
+    lk_prev = ui.scene_at;                     /* (not a change: the same sound, on another key) */
+    lk_prev_bank = proj.bank;
+    snd_at_put((uint8_t)(lk_at + 1));
+}
 
 
 /* the gesture to show: the one last pressed of those held or moving, or arrived under 2 s ago (-1 none). A latched
@@ -335,7 +348,7 @@ static void lk_bar(void)
     const int peek = ui.hold_btn >= 0 && !ui.hold_cycle && (ui.hold_turned || now - ui.hold_t >= HOLD_MS);
     float line = -1.0f;                      /* the line under the header, 0..1 (a glide's or the fade's), or none */
     uint32_t h;
-    char name[20], half[6] = "", rec[12] = "REC ", gname[20], key[10] = "", back[28] = "let go: ";
+    char name[20], half[6] = "", rec[12] = "REC ", gname[20], key[10] = "", back[28] = "let go: ", word[SCENE_NAME_LEN + 1];
     const char *badge[6], *sound = 0, *state, *st_short, *chg = 0, *sw = 0, *sw_short = 0;
     uint16_t bcol[6], st_col = LK_LABEL, name_col = LK_WHITE, key_col = LK_LABEL, sw_col = LK_LABEL;
     int nb = 0, swell = -1, gb = -1, lpb = -1, glen = 0, gtrim = 0, gsmall = 0, show_half, show_chg, show_name;
@@ -419,8 +432,7 @@ static void lk_bar(void)
     st_short = !ui.playing && fade_q() == 0 ? "[PLAY]" : "FADING";
     if (lk_at >= 0) {
         scene_name(key, lk_at >> 4, lk_at & 15);
-        sound = BANK_IS_PRESETS(lk_at >> 4)
-                    ? preset_name((lk_at & 15) + (lk_at >> 4 == BANK_PRESETS2 ? NPLAY : 0)) : 0;
+        sound = scene_word(lk_at >> 4, lk_at & 15, word);   /* a Preset's name or yours ("3.1 WAS 1.1") */
         if (lk_chg)                            /* changed: an asterisk after the name, or the key once the name has
                                                 * given way ("1.1 DREAMHOUSE*"; Evan, 2026-12-12, row 212: the word
                                                 * "changed" went, and a changed Preset keeps its name) */
@@ -433,7 +445,7 @@ static void lk_bar(void)
             scopy(q, "back");
         else
             scene_name(q, gbank, glide);
-        sound = BANK_IS_PRESETS(gbank) && glide >= 0 ? preset_name(glide + (gbank == BANK_PRESETS2 ? NPLAY : 0)) : 0;
+        sound = glide >= 0 ? scene_word(gbank, glide, word) : 0;
         chg = 0;
         key_col = LK_GOLD;
     }
@@ -4021,9 +4033,8 @@ static void lk_km_draw(int32_t oy)              /* the map, its band from y oy (
             const char *t = 0;
             const int cur = lk_km_cur(n), gold = proj.bank == KEY_BANK[n];
             int32_t w;
-            if (BANK_IS_PRESETS(proj.bank))
-                t = preset_name(n + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
-            else if (scene_has(proj.bank, n)) {
+            t = scene_word(proj.bank, n, nm);  /* its name ("WAS 1.1"), else its number */
+            if (!t && scene_has(proj.bank, n)) {
                 scene_name(nm, proj.bank, n);
                 t = nm;
             }
@@ -4073,7 +4084,8 @@ static uint32_t lk_sm_sig(void)
     int red, i;
     uint32_t h = hash(2166136261u, 0x534Du | (uint32_t)proj.bank << 16 | (uint32_t)ui.sm << 20 | (uint32_t)ui.sm_held << 24);
     const char *p = sm_prompt(t, &red);
-    h = hash(h, (uint32_t)(uint8_t)ui.sm_k | (uint32_t)ui.sm_sb << 8 | (uint32_t)(uint8_t)ui.sm_sk << 16);
+    h = hash(h, (uint32_t)(uint8_t)ui.sm_k | (uint32_t)ui.sm_sb << 8 | (uint32_t)(uint8_t)ui.sm_sk << 16 |
+                    (uint32_t)ui.sm_mv << 24);
     while (*p)
         h = hash(h, (uint8_t)*p++);
     for (p = sm_hint(t); *p; )
@@ -4099,7 +4111,7 @@ static void lk_sm_draw(int32_t oy)
      * scenes, two columns of four */
     const felucca_font_t *f = &FONT_B;
     const int32_t top = SM_TOP_SCENES - oy, pitch = SM_PITCH, bh = SM_PITCH - 2, cw = 117;
-    const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
+    const int copy = ui.sm == SM_COPY || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK, mv = copy && ui.sm_mv,
               del = ui.sm == SM_DEL || ui.sm == SM_DEL_ASK, fixed = BANK_IS_PRESETS(proj.bank),
               done = ui.sm == SM_DONE,
               to = ui.sm == SM_SAVE || ui.sm == SM_ASK || ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK,
@@ -4118,16 +4130,18 @@ static void lk_sm_draw(int32_t oy)
         cv_text(4, y, &FONT_B, ln, red ? LK_RED : LK_GOLD);
         y += 24;
         if (sm_ask()) {                        /* its two answers; cancel goes back to choosing a key */
-            const int32_t x = lk_ktext(4, y, &LK_F_SMALL, ui.sm == SM_DEL_ASK ? "[SEL] delete" : "[SEL] replace",
-                                       LK_WHITE) + 16;   /* (the button names its action: the reviews) */
+            const int32_t x = lk_ktext(4, y, &LK_F_SMALL, ui.sm == SM_DEL_ASK ? "[SEL] delete" : mv ? "[SEL] swap"
+                                       : "[SEL] replace", LK_WHITE) + 16;   /* (the button names its action: the reviews) */
             lk_ktext(x, y, &LK_F_SMALL, "[F#5] cancel", LK_WHITE);
         }
     } else {
-        static const char *const ACT[3] = {"SAVE", "COPY", "DELETE"};
+        static const char *const ACT[4] = {"SAVE", "COPY", "DELETE", "MOVE"};
         char a[12] = "COPY ";
-        const char *w = ACT[copy ? 1 : del ? 2 : 0];
+        const char *w = ACT[mv ? 3 : copy ? 1 : del ? 2 : 0];
         int32_t x;
         if (ui.sm == SM_COPY_TO) {
+            if (mv)
+                a[0] = 'M', a[1] = 'O', a[2] = 'V', a[3] = 'E';
             scene_name(a + 5, ui.sm_sb, ui.sm_sk);
             w = a;
         }
@@ -4148,13 +4162,20 @@ static void lk_sm_draw(int32_t oy)
             lk_sm_join(ln, p);
             cv_text(4, y, &LK_F_SMALL, ln, LK_GOLD);
         } else if ((copy || del) && !ui.sm_held) /* the way back to save, where copy and delete were */
-            lk_ktext(4, y, &LK_F_SMALL, copy ? "[C#5] back" : "[D#5] back", LK_LABEL);
+            lk_ktext(4, y, &LK_F_SMALL, mv ? "[A#4] back" : copy ? "[C#5] back" : "[D#5] back", LK_LABEL);
         (void)x;
     }
     if (ui.sm == SM_SAVE && !note && !ui.sm_held) {   /* the other actions, on one line, keys first */
-        const int32_t x = lk_ktext(4, y, &LK_F_SMALL, "[C#5] copy", LK_LABEL) + 14;
+        int32_t x = 4;                         /* (move and delete not on the Presets' banks; the three squeezed a
+                                                * pixel a letter to fit the line) */
+        const int32_t gap = fixed ? 12 : 8;
+        cv_track = fixed ? 0 : -1;
+        if (!fixed)
+            x = lk_ktext(x, y, &LK_F_SMALL, "[A#4] move", LK_LABEL) + gap;
+        x = lk_ktext(x, y, &LK_F_SMALL, "[C#5] copy", LK_LABEL) + gap;
         if (!fixed)
             lk_ktext(x, y, &LK_F_SMALL, "[D#5] delete", LK_LABEL);
+        cv_track = 0;
     }
     {
         int32_t x;
@@ -4162,7 +4183,7 @@ static void lk_sm_draw(int32_t oy)
         x = cv_text(4, yb, &LK_F_SMALL, ln, LK_WHITE);
         if (pick) {
             x = cv_text(x + 6, yb, &LK_F_SMALL, "-", LK_LABEL);
-            lk_ktext(x + 6, yb, &LK_F_SMALL, "[SEL] + key to switch", fixed && (to || del) ? LK_WHITE : LK_LABEL);
+            lk_ktext(x + 6, yb, &LK_F_SMALL, "[SEL] + key to switch", fixed && (to || del || mv) ? LK_WHITE : LK_LABEL);
         }
     }
     /* the scenes */
@@ -4174,9 +4195,8 @@ static void lk_sm_draw(int32_t oy)
                   src = (ui.sm == SM_COPY_TO || ui.sm == SM_COPY_ASK) && ui.sm_sb == proj.bank && ui.sm_sk == i;
         const char *s = 0;
         int32_t nx = x + 30;
-        if (fixed)
-            s = preset_name(i + (proj.bank == BANK_PRESETS2 ? NPLAY : 0));
-        else if (has) {
+        s = scene_word(proj.bank, i, nm);      /* its name ("WAS 1.1"), else its number */
+        if (!s && has) {
             scene_name(nm, proj.bank, i);
             s = nm;
         }
@@ -4187,7 +4207,7 @@ static void lk_sm_draw(int32_t oy)
             lk_box(x + 1, yy + 1, cw - 2, bh - 2, cc);
         }
         if (s)
-            lk_km_bar(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, cur, fixed && (to || del) ? LK_LABEL : LK_GOLD);
+            lk_km_bar(nx - 4, yy + 2, cw - (nx - 4 - x) - 2, bh - 4, cur, fixed && (to || del || mv) ? LK_LABEL : LK_GOLD);
         if (!s)
             s = "empty";
         cv_track = 0;                          /* (a long name squeezed a pixel a letter, or two) */
@@ -4195,7 +4215,7 @@ static void lk_sm_draw(int32_t oy)
             cv_track--;
         cv_text(nx, ty, f, s, (has || fixed) && lk_km_ink(cur, 0) == LK_BG
                 ? LK_BG : !has && !fixed ? LK_LABEL
-                : src ? LK_WHITE : fixed && (to || del) ? LK_LABEL : LK_GOLD);
+                : src ? LK_WHITE : fixed && (to || del || mv) ? LK_LABEL : LK_GOLD);
         cv_track = 0;
         ln[0] = (char)('1' + i), ln[1] = 0;
         cv_text(x + 14 - text_w(f, ln) / 2, ty, f, ln, LK_WHITE);

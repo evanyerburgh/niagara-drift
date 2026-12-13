@@ -610,6 +610,7 @@ static int expect(const char *what, const char *val)
 
 #ifndef OM_WEB
 void lk_host_reboot(void);
+void om_from_042(void);
 int main(int argc, char **argv)
 {
     FILE *sc;
@@ -827,6 +828,9 @@ int main(int argc, char **argv)
             memset(&proj, 0, sizeof proj);
             lk_host_reboot();
             boot();
+        } else if (!strcmp(cmd, "from042")) {   /* the scenes as from 0.4.2: no names or signatures, then the
+                                                 * load's check ("WAS 1.1") */
+            om_from_042();
         } else if (!strcmp(cmd, "plainstart")) {
             /* read before the boot */
         } else if (!strcmp(cmd, "echo"))

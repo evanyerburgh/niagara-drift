@@ -335,3 +335,65 @@ expect savemap 8
 wait 1500
 expect stitle3_FROM_3.7 1
 expect scenes 79
+# move ([A#4], Evan 2026-12-13): 3.7 onto the free 3.8, its name with it; then 3.2 onto 3.3: a swap, asked first
+tap SAVE
+wait 300
+shot 13-save-move-key.png
+tapkey b7
+wait 300
+expect savemap 3
+tapkey w6
+wait 300
+expect savemap 4
+shot 14-move-to.png
+tapkey w7
+wait 300
+expect savemap 8
+shot 15-moved.png
+wait 1500
+expect scenes 143
+tap SAVE
+wait 300
+tapkey b7
+wait 300
+tapkey w1
+wait 300
+tapkey w2
+wait 300
+expect savemap 5
+shot 16-swap-ask.png
+tap SEL
+wait 300
+expect savemap 8
+shot 17-swapped.png
+wait 1500
+expect stitle2_FROM_3.7 1
+expect stitle3_NIAGARA 1
+expect scenes 143
+# the Presets can't be moved: on their bank [A#4] isn't there; picked on yours, a Preset tapped says so, the move waits
+tap SAVE
+wait 300
+press SEL
+tapkey w0
+release SEL
+wait 300
+tapkey b7
+wait 300
+expect savemap 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+tapkey b7
+wait 300
+press SEL
+tapkey w0
+release SEL
+wait 300
+tapkey w1
+wait 300
+expect savemap 3
+shot 18-move-preset.png
+tap SAVE
+wait 300
+expect savemap 0

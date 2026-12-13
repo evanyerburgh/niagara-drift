@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# scenes saved before 0.5 are named by their old number (Evan, 2026-12-12, ledger 144: "3.1 WAS 1.1"; 0.4's bank 1 is
+# 3 since 0.5): the header, the maps and the screen reader say the name; saving over a scene clears it ("3.1").
+# "from042" stands for an update from 0.4.2: the scenes with no names or signatures, then the load's check
+notips
+listen
+tap PLAY
+wait 2000
+press SEL
+tapkey w2
+release SEL
+wait 300
+press SAVE
+tapkey w0
+release SAVE
+wait 2000
+press SAVE
+tapkey w4
+release SAVE
+wait 2000
+expect stitle1 -1
+from042
+expect stitle1_WAS_1.1 1
+expect stitle5_WAS_1.5 1
+tapkey w0
+wait 4000
+where
+wait 100
+said Playing,_bank_3_key_1_WAS_1.1
+shot header.png
+tap SAVE
+wait 500
+shot savemap.png
+tapkey w0
+wait 300
+expect savemap 2
+tap SEL
+wait 2500
+expect stitle1 -1
+expect stitle5_WAS_1.5 1
+reboot
+wait 300
+expect stitle5_WAS_1.5 1
+expect stitle1 -1
