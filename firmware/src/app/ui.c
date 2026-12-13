@@ -1613,7 +1613,7 @@ static void save_run(void)                             /* each look at the input
  * shortcut: the same map while held, the same ask; let go with no key, nothing. A knob turned or a page asked for
  * closes it (the hand went back to playing) */
 enum { SM_OFF, SM_SAVE, SM_ASK, SM_COPY, SM_COPY_TO, SM_COPY_ASK, SM_DEL, SM_DEL_ASK, SM_DONE };
-#define SM_IDLE_MS 4000u               /* (Evan, 2026-12-12: 8 s "stays up too long") */
+#define SM_IDLE_MS 5000u               /* (Evan: 8 s "stays up too long", 2026-12-12; 4 s "a little too short", 2026-12-13) */
 #define SM_NOTE_MS 1500u
 #define SM_DONE_MS 1500u               /* a save, copy or delete shown in the map before it goes (the subtitle rule) */
 #define SM_COPY_KEY 8                  /* the black keys in the map: C#5 copy, D#5 delete (LK_BKEY's order) */

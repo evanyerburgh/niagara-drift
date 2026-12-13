@@ -109,9 +109,9 @@ release SEL
 wait 300
 expect savemap 0
 expect store_writes 4
-# the wait: 4 s untouched closes it
+# the wait: 5 s untouched closes it
 tap SAVE
-wait 3500
+wait 4500
 expect savemap 1
 wait 1000
 expect savemap 0
