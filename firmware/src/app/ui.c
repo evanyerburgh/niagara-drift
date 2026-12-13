@@ -259,10 +259,6 @@ static struct {
     uint8_t sm_res;                    /* ... SM_DONE's result: 0 stored, 1 copied, 2 deleted */
     uint8_t sm_wr;                     /* ... its write still to come (the result shown once it's in the flash) */
     uint8_t sm_fail;                   /* ... the write failed: NOT SAVED in its place */
-    uint8_t sm_auto;                   /* ... opened on your bank from a Preset's (sm_b0, sm_at0 back if nothing's done) */
-    uint8_t sm_b0;
-    int8_t sm_at0;
-    uint8_t own_bank;                  /* the last bank of yours played (the save map opens there from a Preset) */
     uint8_t jack;                      /* the headphone jack as last read (1: in), and since when */
     uint32_t jack_t;
     uint32_t rst_t;                    /* when the LFO reset key went down (a hold locks the LFO to the pulse) */
@@ -1632,15 +1628,9 @@ static void sm_open(int held)
     ui.sm_k = -1;
     ui.sm_note = 0;
     ui.sm_t = plat_ms();
-    ui.sm_auto = 0;
-    ui.sm_acted = 0;
-    if (BANK_IS_PRESETS(proj.bank)) {          /* a Preset can't be saved over: your bank at once (one step fewer) */
-        ui.sm_auto = 1;
-        ui.sm_b0 = proj.bank;
-        ui.sm_at0 = ui.scene_at;
-        proj.bank = ui.own_bank;
-        ui.scene_at = -1;
-    }
+    ui.sm_acted = 0;                           /* on the bank you're on, as the SEL map (Evan, 2026-12-13: from the
+                                                * Presets it had opened on your last bank, "it made me wonder where I
+                                                * was"); [SEL] + a key picks the bank to save to */
 }
 static void sm_close(void)
 {
@@ -1648,20 +1638,11 @@ static void sm_close(void)
         return;
     if (!ui.sm_acted)                          /* closed with nothing done: say so (the reviews, 2026-12-12) */
         say("NOT SAVED", 0);
-    if (ui.sm_auto) {                          /* nothing done: back on the Presets' bank */
-        proj.bank = ui.sm_b0;
-        ui.scene_at = ui.sm_at0;
-        ui.sm_auto = 0;
-    }
     ui.sm = SM_OFF;
     ui.sm_held = 0;
 }
 static void sm_done(int n, int res)            /* the result shown on the map, SM_DONE_MS */
 {
-    if (ui.sm_auto) {
-        ui.sm_auto = 0;
-        mark_dirty();                          /* (the bank stays: the sound is in it now) */
-    }
     ui.sm = SM_DONE;
     ui.sm_acted = 1;
     ui.sm_k = (int8_t)n;
@@ -1853,8 +1834,6 @@ static const char *sm_hint(char *t)            /* what to tap, small, under the 
 static int sm_keys(uint32_t ch, uint32_t keys)
 {
     uint32_t i;
-    if (!BANK_IS_PRESETS(proj.bank))
-        ui.own_bank = proj.bank;
     if (!ui.sm)
         return 0;
     if (ui.sm == SM_DONE) {                    /* the result shown: a while, or until the next key */
@@ -1897,7 +1876,6 @@ static int sm_keys(uint32_t ch, uint32_t keys)
             if (proj.bank != KEY_BANK[i]) {
                 proj.bank = KEY_BANK[i];
                 ui.scene_at = -1;
-                ui.sm_auto = 0;                /* (a bank picked: it stays) */
                 mark_dirty();
                 sm_back();                     /* (delete stays delete on the Presets: a tap says why not) */
             }

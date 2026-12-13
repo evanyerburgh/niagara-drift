@@ -726,7 +726,8 @@ expect scenes 33
 tapkey w12
 expect bank 1
 # the Presets: eight on keys 1-8 (v0.3: 9-12 are gestures), fixed: none can be saved over (and picking the bank
-# doesn't play G5's gesture); SAVE there opens on your last bank (0.5), so SAVE held + key 8 stores 4.8
+# doesn't play G5's gesture); SAVE there opens on the Presets' bank, as the SEL map (Evan, 2026-12-13), so SAVE held +
+# key 8 saves nothing (a Preset can't be saved over)
 press SEL
 tapkey w0
 release SEL
@@ -737,8 +738,8 @@ press SAVE
 tapkey w7
 release SAVE
 wait 2000
-expect bank 1
-expect bscenes 132
+expect bank 3
+expect bscenes 255
 press SEL
 tapkey w0
 release SEL
@@ -817,7 +818,7 @@ wait 300
 press SEL
 tapkey w3
 release SEL
-expect bscenes 132
+expect bscenes 4
 # a black key during a scene change is the hand's: the scene leaves it alone (2026-10-25: the Sub key showed its next
 # step but held until the scene landed)
 set 71 45

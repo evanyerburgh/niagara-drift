@@ -269,7 +269,8 @@ wait 100
 expect savemap 1
 release SAVE
 expect savemap 0
-# from a Preset: SAVE opens on your last bank (3); nothing done, back on the Presets; a save, the bank stays
+# from a Preset: SAVE opens on the Presets' bank, as the SEL map (Evan, 2026-12-13); a Preset tapped says it can't be
+# saved over; [SEL] + a key picks your bank, and a save there, the bank stays
 press SEL
 tapkey w0
 release SEL
@@ -279,15 +280,20 @@ expect bank 3
 expect scene_at 1
 tap SAVE
 wait 300
-expect bank 0
-expect savemap 1
-shot 12-from-preset.png
-tap SAVE
-wait 300
 expect bank 3
 expect scene_at 1
-tap SAVE
+expect savemap 1
+shot 12-from-preset.png
+tapkey w2
 wait 300
+expect bank 3
+expect savemap 1
+press SEL
+tapkey w2
+release SEL
+wait 300
+expect bank 0
+expect savemap 1
 tapkey w6
 wait 300
 expect savemap 8
