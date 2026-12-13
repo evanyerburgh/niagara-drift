@@ -60,20 +60,20 @@ TAB_ICON = {"sounds": "waveform", "gestures": "hand-pointing", "scenes": "floppy
             "performing": "faders", "scratch": "plant"}
 JA = MAN / "ja"                                    # the Japanese pages (Help 2026-11-17, the rest 2026-11-18)
 MENU = [("", "Play it", "the emulator, and the first steps under it"),
+        ("manual/changes/", "What's new", "what changed in each version"),
         ("manual/recipes/sounds/", "Recipes", "how to get a sound or a move"),
         ("manual/reference/", "Reference", "every page, knob and key"),
         ("manual/reference/shortcuts/", "Shortcuts", "every combination, hold and tap"),
         ("cheatsheet/niagara-drift-cheatsheet.pdf", "Cheat sheet", "one page to print and keep by the FM-1"),
-        ("manual/changes/", "What's new", "what changed in each version"),
         ("manual/help/", "Help", "installing, going back, problems, feedback"),
         ("manual/about/", "About", "what it does, the details, where it came from")]
 # Japanese: a page not translated goes to the English one, marked 英語 (ja_href; docs/translations/ja-glossary.md)
 MENU_JA = [("ja/", "Play it", "弾いてみる", "エミュレーターと、その下の最初の一歩"),
+           ("manual/changes/", "What's new", "更新情報", "各バージョンで変わったこと"),
            ("manual/recipes/sounds/", "Recipes", "レシピ", "音や動きの作り方"),
            ("manual/reference/", "Reference", "リファレンス", "すべてのページ、ノブ、キー"),
            ("manual/reference/shortcuts/", "Shortcuts", "ショートカット", "キーの組み合わせ、長押しとタップ"),
            ("cheatsheet/niagara-drift-cheatsheet.pdf", "Cheat sheet", "チートシート", "印刷してFM-1のそばに置く1ページ"),
-           ("manual/changes/", "What's new", "更新情報", "各バージョンで変わったこと"),
            ("ja/manual/help/", "Help", "ヘルプ", "インストール、元に戻す、トラブル、フィードバック"),
            ("manual/about/", "About", "概要", "できること、詳細、成り立ち")]
 
