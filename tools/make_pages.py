@@ -85,7 +85,7 @@ def main(pkg, version, out):
             raise SystemExit(f"web/emu/index.html must contain {mark} once")
     acts = ACTIONS.replace("__PKG__", name).replace("__REPO__", REPO).replace("__VERSION__", html.escape(label))
     news = f'<a class="ver" href="manual/changes/" aria-label="{html.escape(label)}: what’s new">{html.escape(label)}<span class="wn"> · What’s new</span></a>'   # CHANGELOG.md, as the manual's page
-    news_j = f'<a class="ver" href="ja/manual/changes/" aria-label="{html.escape(label)}：変更履歴">{html.escape(label)}<span class="wn"> · 変更履歴</span></a>'   # (the page's base is ../)
+    news_j = f'<a class="ver" href="ja/manual/changes/" aria-label="{html.escape(label)}：更新情報">{html.escape(label)}<span class="wn"> · 更新情報</span></a>'   # (the page's base is ../)
     front = front.replace("<!--NAV-->", news)     # beside Install and Source, top right
     (out / "index.html").write_text(front.replace("<!--ACTIONS-->", acts), encoding="utf-8")
     acts_j = ACTIONS_JA.replace("__PKG__", name).replace("__REPO__", REPO).replace("__VERSION__", html.escape(label))
@@ -110,6 +110,7 @@ def main(pkg, version, out):
     # the install page in Japanese (ja/install/): the same page a folder deeper, its words from its TEXT.ja
     ja = (SRC / "web" / "installer.html").read_text(encoding="utf-8").replace('"../', '"../../')
     ja = ja.replace('"../../manual/help/', '"../manual/help/')                 # Help is in Japanese
+    ja = ja.replace('"../../manual/changes/', '"../manual/changes/')           # ... and What's new
     meta_j = json.dumps({"version": label, "product": product, "pkg": "../../firmware/" + name})
     top_j = banner_html("../../", "インストール", f"Niagara Drift {label}をFM-1に。ChromeまたはEdgeから、USBで", current="",
                         lang="ja", other="install/")

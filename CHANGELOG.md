@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.5 (2026-12)
+
+Saving, made clear: SAVE shows the bank and where your sound goes, scenes have names you type on the FM-1, and the
+banks are numbered from the left. An update from 0.4.2 keeps your sound and scenes, and 0.4.2 still reads a sound saved
+on 0.5 (going back and forth keeps the names).
+
+- **[Saving](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#save-a-scene):** tap SAVE and the screen shows the bank you're on, a row for each scene key; tap a key to save
+  there. A key that holds a scene asks first ("REPLACE 3.5?"), and SEL replaces it. Holding SAVE and tapping a key still
+  saves in one move, with the same question. SEL + a scene key while the map is up picks another bank to save into.
+- **[Names](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#name-a-scene):** tap G#4 right after saving, or in the save map, to name a scene: KNOB 1 the letter, KNOB 2
+  the cursor, D#5 erases, SEL when done. Up to 10 letters, shown in the header, the maps and by the screen reader.
+  Saving over a named scene keeps its name; a new one is named by its number ("3.5").
+- **[Copy, move and delete](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#copy-a-scene)** from the save map: A#4, C#5 and D#5. A copy is exact and keeps its name with the
+  next free number (DUSK2); moving onto a scene asks to swap the two. The Presets can be copied, not changed.
+- **[Banks from the left](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#pick-a-bank):** hold SEL and tap a scene key for the bank of that number: 1 and 2 the
+  Presets, 3 to 8 yours. 0.4's banks 1-6 are now 3-8, their scenes on the same keys. SEL + a gesture key is free.
+- **[Your scenes from 0.4](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#from-0-4)** are named by their old number the first time 0.5 starts ("3.1 WAS 1.1"); scenes from 0.2
+  as 0.2 showed them ("WAS A1").
+- **[The Presets](https://evanyerburgh.github.io/niagara-drift/manual/reference/presets/)** are named by bank and key, 1.1 to 2.8 (no more P1-P16). Bare is 1.1 (was P16), Niagara 1.2
+  (was P1), Embers 2.8 (was P2); the rest kept their keys. HOME + F3 plays Bare at once from any bank.
+- **[The SEL map](https://evanyerburgh.github.io/niagara-drift/manual/reference/scenes/#map):** hold SEL a moment and the screen shows the bank's scenes, the gestures and the battery.
+- **The battery:** its bars on the SEL map, and "batt low" or "batt empty" in red in the header when it runs down.
+- **The header:** a changed sound shows an asterisk ("1.2 NIAGARA*") instead of the word "changed". Undo says UNDONE,
+  and REDONE.
+- **The scene keys' lights:** the scene you're on is lit, dim once you change it, the others dark; during a glide or a
+  press each key's light follows its share of the sound.
+- **Fixes:** turning a Setup 1 knob (Scene time, Fade, Morph) while a scene was on its way stopped the sound between
+  the two scenes; the glide now goes on. Turning an empty knob (Setup 1's KNOB 4) marked the sound changed.
+- **The site:** [What's new](https://evanyerburgh.github.io/niagara-drift/manual/changes/) is a page of its own, what you need to know about each version, and the
+  install page links to it once an install is done; this changelog keeps every detail. The
+  [cheat sheet](https://evanyerburgh.github.io/niagara-drift/cheatsheet/niagara-drift-cheatsheet.pdf) is redone for 0.5, with a box on saving.
+
 ## 0.4.2 (2026-12)
 
 Recordings over USB keep their bass, Filtered noise stays clean on low notes, and the FM-1's screen shows an install as
