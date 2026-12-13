@@ -3322,9 +3322,10 @@ static int32_t echo_shift(int ty, int k)
     return ty == 4 ? JIT[k & 7] : ty == 5 ? (int32_t)(k * k) / 3 : 0;
 }
 
-#define KEYMAP_MS 250u                 /* (Evan, 2026-12-12, on the FM-1: 0.4 s "a little long") */
-#define KEYMAP_JOB_MS 1500u
-static int keymap_on(void)              /* the SEL map (look.c): SEL held 0.25 s (1.5 s on a page with a SEL job), nothing
+#define KEYMAP_MS 1000u                /* SEL held this long (Evan, 2026-12-13, after test builds of 0.6 s and 1.5 s:
+                                         * SEL + SAVE's undo never flashes the map; it was 0.25 s) */
+#define KEYMAP_JOB_MS 1500u            /* ... on a page with a SEL job (SEL + a knob) */
+static int keymap_on(void)              /* the SEL map (look.c): SEL held 1 s (1.5 s on a page with a SEL job), nothing
                                          * else asked of it; up at once while banks are picked */
 {
     uint32_t white = 0, i, wait = page_jobs(ui.view) ? KEYMAP_JOB_MS : KEYMAP_MS;
