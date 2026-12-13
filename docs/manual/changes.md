@@ -8,7 +8,7 @@ description: "What's new in Niagara Drift: what to know about each version, newe
 
 ## What's new {#whats-new}
 
-If you skipped a version, read down to the one you had. Every change, in detail: [the changelog](../../CHANGELOG.md).
+For every change in detail, see [the changelog](../../CHANGELOG.md) on GitHub.
 
 ## 0.5 {#v05}
 
