@@ -88,19 +88,22 @@ tapkey w2
 release SEL
 wait 300
 expect klvlw0 255
-# SEL + SAVE: undo, then redo, the banner saying which and the keys to flip back (2026-12-13)
+# SEL + SAVE: undo, then redo, the banner saying which (2026-12-13), the first undo's tip saying how to redo
+# (once the tips' 20 s gap from the last, KEEP IT, is over: within it a tip waits for its next trigger)
 listen
 tapkey w1
-wait 2500
+wait 20000
 press SEL
 tap SAVE
 release SEL
-wait 2500
+wait 300
+said UNDONE
+wait 2200
 expect scene_at -1
-said UNDO_SEL+SAVE:_REDO
+said SEL+SAVE:_REDO
 press SEL
 tap SAVE
 release SEL
 wait 2500
 expect scene_at 1
-said REDO_SEL+SAVE:_UNDO
+said REDONE

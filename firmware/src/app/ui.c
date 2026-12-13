@@ -368,7 +368,7 @@ static void mark_dirty(void) { ui.dirty = 1; ui.chg_t = plat_ms(); }
 /* ONE-TIME TIPS (v0.3): the first time a player does a thing, a line on what's next to it, once (the project keeps
  * what's been seen, the player's, as the Gesture time is). A tip waits for the screen: after any message */
 enum { TIP_BLEND, TIP_NAMES, TIP_GEST, TIP_FX, TIP_INTO, TIP_XMOD, TIP_CLOCK, TIP_UNDO, TIP_KN_LIFE, TIP_KN_MODS,
-       TIP_KN_SETUP2, TIP_KEEP, TIP_KN_DRONES, TIP_KN_SPACE, TIP_PLOCK, NTIPS };
+       TIP_KN_SETUP2, TIP_KEEP, TIP_KN_DRONES, TIP_KN_SPACE, TIP_PLOCK, TIP_REDO, NTIPS };
 static const char *const TIP_TEXT[NTIPS] = {   /* one line, the banner's width (~23) */
     "PRESS HARDER: BLEND", "HOLD [SEL]: KEY NAMES" /* unused since the key map went (0.4): kept, the seen bits after it stay */, "HOLD: IN · TAP: LATCH", "TAP [FX]: TIME, TYPES",
     "[SEL]+KNOB 4: INTO REV", "[F#5]: PITCH, SNARL", "SWELL KNOB 1: DIVISION", "[SEL] + [SAVE]: UNDO",
@@ -376,7 +376,9 @@ static const char *const TIP_TEXT[NTIPS] = {   /* one line, the banner's width (
     "FEEDBACK NOW KNOB 1", "X-MOD NOW KNOB 4", "TUNE NOW KNOB 2",
     "TAP [SEL]: KEEP IT",                      /* SEL glowing while a blend or a gesture can be kept */
     "PITCH: TAP [HOME] AGAIN", "DRIVE, TIME: TAP [FX]",   /* the pages 0.3 rearranged (2026-11-08), as the knobs */
-    "PITCH LOCKED: [C#4]"};   /* the first scene or Preset tapped with the lock on (0.4: since #85 the knobs tune
+    "PITCH LOCKED: [C#4]",
+    "[SEL]+[SAVE]: REDO"};         /* ("... AGAIN: REDO" ran off the screen beside the TIP badge) */   /* the first undo (Evan, 2026-12-13: the banner says UNDONE alone, "Same, plus a
+                                    * one-time tip"); the last of seen's 16 bits */   /* the first scene or Preset tapped with the lock on (0.4: since #85 the knobs tune
                                 * through the lock and nothing said it was on; Evan 2026-11-29: "There's not really a
                                 * way for people to discover pitch lock ... the first time a person taps a scene") */
 /* (a button or key in [ ]: the new look draws it in a box, the spec's rule 19; the old screen drops the brackets) */
@@ -1963,12 +1965,12 @@ static void scene_undo(void)
     ui.morph_t0 = plat_ms();
     ui.morph_ms = (uint32_t)(scene_s() * 1000.0f);
     blend_fast = 0.0f;
-    ui.undo_redo ^= 1;                                 /* what this one was, and the keys to flip back (Evan,
-                                                        * 2026-12-13: "AGAIN: REDO" on every press confused) */
+    ui.undo_redo ^= 1;                                 /* what just happened, in the past tense, as a confirmation
+                                                        * (Evan, 2026-12-13: "AGAIN: REDO" on every press confused);
+                                                        * the same combo redoes: a tip says so once */
+    say_c(ui.undo_redo ? "UNDONE" : "REDONE", 0, K_GOLD);
     if (ui.undo_redo)
-        say_c("UNDO", "[SEL]+[SAVE]: REDO", K_GOLD);
-    else
-        say_c("REDO", "[SEL]+[SAVE]: UNDO", K_GOLD);
+        tip(TIP_REDO);
 }
 
 /* the sound already is this scene, at rest: every value a scene's glide would move is the scene's (the same rules as
