@@ -129,6 +129,10 @@ static dly_type_t dly_c = {1.00f, 0.39f, 0.51f, 30.0f, 0.0f, 1.00f, 0.0f, 0.0f};
 #define DLY_XSTEP (1.0f / (0.05f * DR_SR))
 static uint8_t dly_pt = DT_TAPE, dly_qt = DT_TAPE;   /* the type read now, and the one it's coming from */
 static float dly_xf = 1.0f;                          /* that crossfade, 0..1 (1: done) */
+/* ... and a stereo type (Wide, Ping-pong) to a mono one (Clean, Tape, ...): the right's echoes glide over to the left's
+ * in 50 ms before it settles on reading the left (the 0.5 QA: the right had jumped to the left's echoes at once, a
+ * tick on that side, as loud as the two sides' echoes differed) */
+static float dly_mf = 1.0f;                          /* 0..1 (1: the right is the left's) */
 /* ... but Grain's and Self's moves of the time ease in and out over a second (Evan, 2026-10-25: a loud Self moves it
  * by milliseconds, and switched in or out within 50 ms that sang as a swoop) */
 #define DLY_MSTEP (1.0f / (1.0f * DR_SR))
@@ -769,6 +773,7 @@ static void fx_clear(void)
     dly_c = DLY_TYPE[(unsigned)par[P_DLY_TYPE] < DT_NTYPES ? par[P_DLY_TYPE] : DT_TAPE];
     dly_pt = dly_qt = (uint8_t)((unsigned)par[P_DLY_TYPE] < DT_NTYPES ? par[P_DLY_TYPE] : DT_TAPE);
     dly_xf = 1.0f;
+    dly_mf = 1.0f;
     dly_ga = DLY_TYPE[dly_pt].grain;
     dly_sa = DLY_TYPE[dly_pt].self;
     rt_snap();
@@ -785,6 +790,7 @@ static void fx_rest(void)
     dly_c = DLY_TYPE[(unsigned)par[P_DLY_TYPE] < DT_NTYPES ? par[P_DLY_TYPE] : DT_TAPE];
     dly_pt = dly_qt = (uint8_t)((unsigned)par[P_DLY_TYPE] < DT_NTYPES ? par[P_DLY_TYPE] : DT_TAPE);
     dly_xf = 1.0f;
+    dly_mf = 1.0f;
     dly_ga = DLY_TYPE[dly_pt].grain;
     dly_sa = DLY_TYPE[dly_pt].self;
     rt_snap();
@@ -873,10 +879,12 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
     dly_c.ping += (dt->ping - dly_c.ping) * ease;
     dly_c.gain += (dt->gain - dly_c.gain) * ease;
     dgain = dly_c.gain;
-    if (pa->spread >= 1.0f && pa->ping <= 0.0f && dly_xf >= 1.0f && dly_c.ping < 0.0005f) {
+    const int to_mono = pa->spread >= 1.0f && pa->ping <= 0.0f && dly_c.ping < 0.0005f;
+    if (to_mono && dly_xf >= 1.0f && dly_mf >= 1.0f) {
         dly_c.ping = 0.0f;               /* settled on a mono type */
         mono = 1;
-    }
+    } else if (!to_mono)
+        dly_mf = 0.0f;
     DR_FAR(rv_coefs)(ease);
     dr_dly_ms = dly_t * (1000.0f / DR_SR);
     /* DELAY */
@@ -958,6 +966,10 @@ static DR_RAM_CODE void fx_run(float *l, float *r, uint32_t n)
             if (dly_xf < 1.0f) {
                 float yq = dly_read(dly_buf[1], fm_clampf(dly_t * qa->spread + wq + qa->wow, 8.0f, DLY_DMAX));
                 yr = yq + (yr - yq) * dly_xf;
+            }
+            if (to_mono && dly_xf >= 1.0f) {   /* on its way to mono: over to the left's */
+                dly_mf = fm_minf(dly_mf + DLY_XSTEP, 1.0f);
+                yr += (yl - yr) * dly_mf;
             }
             dly_olp[1] += (yr - dly_olp[1]) * dly_c.out;
             dly_lp[1] += (sat(yr * fbg) - dly_lp[1]) * dly_c.tone;

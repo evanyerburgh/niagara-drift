@@ -30,7 +30,8 @@ on 0.5 (going back and forth keeps the names).
   the two scenes; the glide now goes on. Turning an empty knob (Setup 1's KNOB 4) marked the sound changed. Undo
   after a Preset tapped from another bank left the keys on the Presets and the header naming a Preset; it now goes back
   to your scene's bank too. A one-time tip stayed over the next page; it now goes when you leave its page, and Space's
-  says "[FX] AGAIN: TIME, TYPES".
+  says "[FX] AGAIN: TIME, TYPES". The delay going from Wide or Ping-pong to a type with both sides the same
+  (a Preset tapped, Sibyl to Dreamhouse) ticked on the right; the right now glides over.
 - **The site:** [What's new](https://evanyerburgh.github.io/niagara-drift/manual/changes/) is a page of its own, what you need to know about each version, and the
   install page links to it once an install is done; this changelog keeps every detail. The
   [cheat sheet](https://evanyerburgh.github.io/niagara-drift/cheatsheet/niagara-drift-cheatsheet.pdf) is redone for 0.5, with a box on saving.
