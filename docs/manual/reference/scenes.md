@@ -113,8 +113,8 @@ the scenes the same way.
 
 ### Playing scenes
 
-- **The change** takes the Scene time (Setup 1). Turn a knob to stop it part way. A press follows your finger instead,
-  at its own speed.
+- **The change** takes the Scene time (Setup 1). Turn a knob to stop it part way (Setup 1's knobs don't stop it). A
+  press follows your finger instead, at its own speed.
 - **The switches** (a black key's setting, a type, the Tuning) change one after another through the middle of the
   change, not all at once, each fading over a third of the change (or the Morph, if that's longer). An engine or a
   noise source crossfades from half way.
@@ -142,3 +142,5 @@ the scenes the same way.
   doesn't keep (Eerie, Glass, Tanpura, Whistle, Cathedral, Metal) are in bank 8, keys 1–6 (8.1 to 8.6); Heaven is now Sibyl, Clean
   is Bare. Feedback moved to KNOB 1 on Life, Cross-mod to KNOB 4 on Mods, Tune to KNOB 2 on Setup 2; HOME opens
   Drones, FX opens Space.
+- Updating straight from 0.2 to 0.5, your scenes are named as 0.2 showed them ("WAS A1"), a moved one by the key it
+  was on ("WAS A10"), and 0.2's presets by their names (EERIE to METAL).

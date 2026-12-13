@@ -214,3 +214,20 @@ tapkey w3
 release SEL
 wait 300
 expect kmcur2 2
+# a room setting turned on the way (Scene time on Setup 1): the glide goes on and arrives, unchanged (Evan,
+# 2026-12-13: global settings don't count as a change to the scene)
+press SEL
+tapkey w2
+release SEL
+wait 300
+set 71 31
+tapkey w0
+wait 800
+page 10
+wait 100
+spin K3 1
+wait 300
+expect kmcur1 >300
+expect kmcur1 <399
+wait 5000
+expect kmcur1 1

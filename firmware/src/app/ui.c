@@ -3178,10 +3178,12 @@ static void input(void)
             if (kp < 0 || !scene_room(kp)) {           /* the sound is no longer the scene's; a room setting (Fade, */
                 touched();                             /* Stereo ...) isn't the sound's: no "changed" (the 0.3 review) */
                 ui.keep_dim = 1;                       /* (a kept blend's keys dim) */
+                ui.morph = -1;                         /* a hand on a knob: the morph stops where it is */
+                ui.visit = -1;                         /* ... and a visit held becomes a stay (no way back) */
+                ui.press = -1;                         /* ... a crossfade too, where it is. A room setting (Scene time,
+                                                        * Fade) leaves them going (Evan, 2026-12-13: "changing global
+                                                        * settings shouldn't count ... as affecting a scene change") */
             }
-            ui.morph = -1;                             /* a hand on a knob: the morph stops where it is */
-            ui.visit = -1;                             /* ... and a visit held becomes a stay (no way back) */
-            ui.press = -1;                             /* ... a crossfade too, where it is */
             if (ui.hold_btn >= 0)
                 ui.hold_turned = 1;                    /* a peek: let go of the button, back to the page */
             ui.touch_t[i] = plat_ms() + 1200u;
