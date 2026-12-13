@@ -13,7 +13,7 @@ Three times on **Setup 1** ([[GLO]]): Fade (KNOB 1), Morph (KNOB 2) and Scene ti
 
 *Scene time, from 0.1 s to 5 minutes*
 
-1. Start from **Niagara** (P1): hold [[SEL]], tap [[F5]], then white key 1.
+1. Start from **Niagara** (1.2): hold [[SEL]], tap [[F3]], then white key 2.
 2. Tap [[GLO]] for **Setup 1**.
 3. Turn **Scene time** (KNOB 3) all the way left.
 4. Tap a different scene key: the sound cuts straight to it.
@@ -27,16 +27,16 @@ Three times on **Setup 1** ([[GLO]]): Fade (KNOB 1), Morph (KNOB 2) and Scene ti
 
 **Listen** (`t-cuts`)
 
-- 0:00 P1 Niagara, Scene time 0.1 s
-- 0:01 P5 Abyss tapped: a cut
-- 0:04 P1 tapped: a cut back
-- 0:06 Scene time 8 s, P5 tapped: a slow change
+- 0:00 1.2 Niagara, Scene time 0.1 s
+- 0:01 1.5 Abyss tapped: a cut
+- 0:04 1.2 tapped: a cut back
+- 0:06 Scene time 8 s, 1.5 tapped: a slow change
 
 ### Make a switch move slowly {#morph}
 
 *Morph: a black key over seconds*
 
-1. Start from **Ethership** (P3): hold [[SEL]], tap [[F5]], then white key 3.
+1. Start from **Ethership** (1.3): hold [[SEL]], tap [[F3]], then white key 3.
 2. Tap [[GLO]] for **Setup 1**.
 3. Turn **Morph** (KNOB 2) to about **8 s**.
 4. Tap [[A#3]], drone I's filter, twice (the first tap shows its list): the filter's change comes in over 8 seconds.
@@ -47,7 +47,7 @@ Three times on **Setup 1** ([[GLO]]): Fade (KNOB 1), Morph (KNOB 2) and Scene ti
 
 **Listen** (`t-morph`)
 
-- 0:00 P3 Ethership, Morph 0.02 s
+- 0:00 1.3 Ethership, Morph 0.02 s
 - 0:01 [[A#3]] tapped: thin and bright, at once
 - 0:04 Morph 8 s, tapped again: the body comes back slowly
 - 0:12 Again: it thins as slowly
@@ -68,5 +68,5 @@ Three times on **Setup 1** ([[GLO]]): Fade (KNOB 1), Morph (KNOB 2) and Scene ti
 
 **Listen** (`t-fade`)
 
-- 0:00 P13 Enigma, Fade 10 s, PLAY tapped: in over 10 s
+- 0:00 2.5 Enigma, Fade 10 s, PLAY tapped: in over 10 s
 - 0:12 SEL + PLAY: drone II fades out

@@ -33,7 +33,7 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-press`)
 
-- 0:00 P3 Ethership
+- 0:00 1.3 Ethership
 - 0:01 Chordを軽く押す：ドローンが動き始めます
 - 0:04 さらに強く：和音がすべて鳴ります
 - 0:08 力を抜く：始まりのほうへ戻ります
@@ -56,7 +56,7 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-hold`)
 
-- 0:00 P1 Niagara
+- 0:00 1.2 Niagara
 - 0:01 Washを4秒長押し：リバーブが大きくなります
 - 0:05 離す：4秒かけて消えていきます
 
@@ -71,7 +71,7 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-speed`)
 
-- 0:00 P13 Enigma、Gesture timeは速め
+- 0:00 2.5 Enigma、Gesture timeは速め
 - 0:01 Washを2秒長押し：すばやく入ります
 - 0:03 離して、PRESETSを左に回す：ゆっくりフェード
 
@@ -92,7 +92,7 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-keep`)
 
-- 0:00 P2 Embers
+- 0:00 2.8 Embers
 - 0:01 Chordをタップ：いっぱいまで入り、ラッチ
 - 0:05 もう一度タップ：解放されます
 - 0:09 55%まで押してSELをタップ：その深さでラッチ
@@ -108,7 +108,7 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-stack`)
 
-- 0:00 P6 Seance
+- 0:00 1.6 Seance
 - 0:01 Snarlを押す：グロウル
 - 0:05 その上でWashを長押し：クライマックス
 - 0:10 両方を離す：Snarlはすぐに抜け、Washは約5秒かけて抜けていきます
@@ -125,5 +125,5 @@ AIで翻訳したページです。英語版：[Gestures](../../recipes/gestures
 
 **聴いてみる** (`g-minute`)
 
-- 0:00 P12 Ashram、Gesture timeは約10倍遅く
+- 0:00 2.4 Ashram、Gesture timeは約10倍遅く
 - 0:01 Weightをタップ：ひとりでに入ってきます

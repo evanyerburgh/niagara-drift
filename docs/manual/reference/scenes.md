@@ -170,7 +170,7 @@ the scenes the same way.
 
 ### From 0.2
 
-- Scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then banks 6 and 7 if needed (the screen says how many); none is written over. 0.2's presets that 0.3
+- Scenes on keys 9–12 moved to empty keys 1–8, their own bank's first, then your other banks if needed (the screen says how many); none is written over. 0.2's presets that 0.3
   doesn't keep (Eerie, Glass, Tanpura, Whistle, Cathedral, Metal) are in bank 8, keys 1–6 (8.1 to 8.6); Heaven is now Sibyl, Clean
   is Bare. Feedback moved to KNOB 1 on Life, Cross-mod to KNOB 4 on Mods, Tune to KNOB 2 on Setup 2; HOME opens
   Drones, FX opens Space.

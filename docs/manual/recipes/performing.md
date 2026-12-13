@@ -22,7 +22,7 @@ image: p-retune-1.png
 
 **Listen** (`p-retune`)
 
-- 0:00 P8 Sibyl, Fade 3 s
+- 0:00 1.8 Sibyl, Fade 3 s
 - 0:01 SEL + PLAY: drone II fades out
 - 0:05 Retuned in the silence
 - 0:07 SEL + PLAY: back in on a minor chord
@@ -40,7 +40,7 @@ image: p-retune-1.png
 
 **Listen** (`p-loop`)
 
-- 0:00 P14 Thrum
+- 0:00 2.6 Thrum
 - 0:01 REC: drone I's cutoff down and back up
 - 0:06 REC again: the move loops
 
@@ -73,7 +73,7 @@ image: p-retune-1.png
 
 **Listen** (`p-keys`)
 
-- 0:00 P1 Niagara: drone I on D3, drone II on A3
+- 0:00 1.2 Niagara: drone I on D3, drone II on A3
 - 0:03 A2, below the split: drone I goes down to it and stays
 - 0:08 E4, from the split up: drone II goes up to it
 - 0:13 F2 and C5 together: a new chord, nothing held
@@ -93,7 +93,7 @@ image: p-retune-1.png
 
 **Listen** (`p-clock`)
 
-- 0:00 P10 Cistern, a clock at 80 BPM: a breath a beat
+- 0:00 2.2 Cistern, a clock at 80 BPM: a breath a beat
 - 0:05 The clock at 140 BPM: faster
 
 ### Record into a computer {#record}

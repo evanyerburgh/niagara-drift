@@ -161,12 +161,10 @@ def panel(play_png):
     kw = pitch * .78
     wy, wh, by, bh = y0 + h * .46, h * .49, y0 + h * .05, h * .31
     def left(i): return x0 + 12 + i * pitch + (pitch - kw) / 2
-    for i in range(16):                                        # 12 scenes; 4 gestures, each with SEL a bank
+    for i in range(16):                                        # 8 scenes (with SEL, banks 1-8); 8 gestures
         rect(left(i), wy, kw, wh, kw / 2, KEY_W)
         kx = left(i) + kw / 2
         text(kx, wy + wh - 14, str(i + 1) if i < 8 else ("Tick", "Chord", "Snarl", "Stutter", "Weight", "Shift", "Clean", "Wash")[i - 8], 14 if i < 8 else 12.5, INK)
-        if i >= 8:                                             # SEL + each gesture key picks a bank (since #81)
-            text(kx, wy + 22, ("1", "2", "3", "4", "5", "6", "P1–8", "P9–16")[i - 8], 10.5, MUTED_KEY, "SemiBold")
     for k, a in enumerate(BLACK_AFTER):
         cx = x0 + 12 + (a + 1) * pitch
         words, col = BLACK[k]
@@ -175,9 +173,9 @@ def panel(play_png):
             rect(cx - 9, by + 9, 18, 5, 2.5, col)
         for j, wd in enumerate(words):
             text(cx, by + 52 + (j - (len(words) - 1) / 2) * 14 + 4.5, wd, 12.5, INK)
-    bracket(left(0), left(7) + kw, 451, "Presets & scenes · tap: go · SAVE + tap: store", LEGEND, 11.5, 4)
-    bracket(left(8), left(11) + kw, 451, "Gestures · press · SEL: bank", LEGEND, 11.5, 4)
-    bracket(left(12), left(15) + kw, 451, "Gestures · hold · SEL: bank", LEGEND, 11.5, 4)
+    bracket(left(0), left(7) + kw, 451, "Presets & scenes · tap: go · with SEL: bank", LEGEND, 11.5, 4)
+    bracket(left(8), left(11) + kw, 451, "Gestures · press", LEGEND, 11.5, 4)
+    bracket(left(12), left(15) + kw, 451, "Gestures · hold", LEGEND, 11.5, 4)
     return img
 
 

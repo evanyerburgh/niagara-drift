@@ -17,7 +17,7 @@ A journey on headphones, alone or with other instruments. Lyra vibes, made for t
 *Your FM-1 with Niagara Drift installed: what each knob, button and key now does. Amber is drone I,
 teal drone II, lilac the LFO. The black keys are switches (lit = on; on the LFO pages they set the
 LFO's routing, and cross-mod lets drone I move drone II's filter, or the drones and their sound bend each other's pitch); white keys 1–8 hold scenes, in
-eight banks you pick with SEL and the gesture keys; keys 9–12 and the top four are gestures. The page buttons' pages, each tap the next: HOME
+eight banks you pick with SEL and the same keys; keys 9–12 and the top four are gestures. The page buttons' pages, each tap the next: HOME
 Drones, Pitch · ENV Noise, Noise setup, Life · EDIT Osc, Sub · Drive · SEQ Partner, Pitch moves · LFO LFO sends, FX LFO, Mods · ARP Swell ·
 FX Space, Details, Strings · GLO Setup 1, 2, MIDI.*
 

@@ -49,9 +49,31 @@ Every combination of keys, and every hold and tap, in one place.
 
 | Do | What it does |
 |---|---|
-| Hold [[SAVE]], tap a white key | Save the sound on that key (not into the presets); over a scene, [[SEL]] replaces it |
+| Hold [[SAVE]], tap a white key | Save the sound on that key in one move (not into the presets); over a scene, [[SEL]] replaces it |
 | Press a white key harder | A crossfade into its scene, as far as you press |
 | Press a white key all the way, a moment | The scene is taken: letting go keeps it |
+
+### Saving
+
+| Do | What it does |
+|---|---|
+| Tap [[SAVE]] | The save map: the bank's scenes, a row for each key ([Save a scene](scenes.md#save-a-scene)) |
+| Then a white key | Saves the sound there; over a scene, [[SEL]] replaces it |
+| Then [[SEL]] + a white key | Another bank to save into |
+| Then [[G#4]], a scene | Names it ([Name a scene](scenes.md#name-a-scene)); right after a save, [[G#4]] alone |
+| Then [[A#4]], [[C#5]] or [[D#5]] | Copy, move or delete a scene |
+| [[F#5]] | Cancels a question |
+
+### Naming a scene
+
+| Do | What it does |
+|---|---|
+| KNOB 1 | The letter under the cursor |
+| KNOB 2 | Moves the cursor; one place past the end adds a letter |
+| [[D#5]] | Erases a letter |
+| [[SEL]] + [[D#5]] | Clears the name |
+| [[SEL]] + [[SAVE]] | Undo; again, redo |
+| [[SEL]] or [[SAVE]] | Done |
 
 ### Gesture keys
 

@@ -40,8 +40,8 @@ White keys 1–8 are scenes: the presets in banks 1 and 2, and 6 banks of 8 (3 t
 
 **Listen** (`s-blend`)
 
-- 0:00 1.1: P2 Embers (a darker version on 1.2)
-- 0:01 1.2 pressed slowly harder
+- 0:00 3.1: Embers (a darker version on 3.2)
+- 0:01 3.2 pressed slowly harder
 - 0:05 SEL tapped, then let go: the blend stays
 
 ### Undo a scene change {#back}

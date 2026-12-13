@@ -10,8 +10,6 @@ description: Niagara Driftの更新情報：各バージョンで知っておき
 AIで翻訳したページです。英語版：[What's new](../changes.md)
 <!-- /github -->
 
-## 更新情報 {#whats-new}
-
 すべての変更の詳細は、GitHubの[変更履歴](../../../CHANGELOG.md)（英語）にあります。
 
 ## 0.5 {#v05}
@@ -36,7 +34,7 @@ AIで翻訳したページです。英語版：[What's new](../changes.md)
 |---|---|---|
 | 自分のバンク | [[SEL]] + 右側のジェスチャー・キー（TickからShift）、バンク1〜6 | [[SEL]] + 左側の白鍵3〜8（[[A3]]〜[[F4]]）、バンク3〜8 |
 | プリセットのバンク | [[SEL]] + CleanかWash（最後の2つのキー） | [[SEL]] + 白鍵1か2（最初の2つのキー、[[F3]]、[[G3]]） |
-| Bare | P16、[[SEL]] + そのキー | 1.1、どのバンクからでも[[HOME]] + [[F3]] |
+| Bare | P16、[[SEL]] + そのキー | [1.1](reference/presets.md#bank-1)、どのバンクからでも[[HOME]] + [[F3]] |
 | Niagara、Embers | P1、P2 | 1.2、2.8 |
 | ほかのプリセット | P3〜P15 | 同じキーのまま：1.3〜2.7 |
 | 保存 | [[SAVE]]を押したままキーをタップ | [[SAVE]]をタップしてからキー（押したままの方法も使えます） |
@@ -57,6 +55,7 @@ AIで翻訳したページです。英語版：[What's new](../changes.md)
 - **シーンのコピー、移動、削除：**[[SAVE]]をタップしてから、[[A#4]]、[[C#5]]、[[D#5]]。[シーンをコピーする](reference/scenes.md#copy-a-scene)
 - **SELのマップ：**[[SEL]]を少し押したままにすると、バンクのシーン、ジェスチャー、バッテリーが表示されます。[マップ](reference/scenes.md#map)
 - **シーン・キーのライト：**今のシーンのキーが点灯し、サウンドを変えると暗くなります。
+- **バッテリー：**SELのマップに目盛りが出て、残りが少なくなるとヘッダーに赤で「batt low」か「batt empty」と表示されます。
 
 ## 0.4.2 {#v042}
 
@@ -87,7 +86,7 @@ USBでの録音は、FM-1がスピーカーで鳴っているときも低音を�
 
 - **16のプリセット**が2つのバンクに入り、0.2の12のプリセットと入れ替わりました。0.3に残らなかった0.2のプリセット（Eerie、Glass、Tanpura、Whistle、Cathedral、Metal）は自分のバンク6（今のバンク8）にあります。[プリセット](reference/presets.md)
 - **8つのジェスチャー：**白鍵9〜12にTick、Chord、Snarl、Stutter（押す強さで深くなります）、13〜16にWeight、Shift、Clean、Wash。シーンはキー1〜8になり、キー9〜12のシーンは空いているキーに移りました。[ジェスチャー](reference/gestures.md)
-- **バンクは文字から番号に：**バンクAは1（0.5からは3）、Bは2、Cは3です。
+- **バンクは文字から番号に：**バンクA、B、Cは1、2、3です（0.5からは3、4、5）。
 - **ページ：**[[HOME]]でDrones（レベルとカットオフ）、[[FX]]でSpaceが開きます。FeedbackはLifeのKNOB 1、Cross-modはModsのKNOB 4、TuneはSetup 2のKNOB 2に移りました。
 - **11のTuning**がSetup 2に。ピッチのノブはTuningの音に止まります。[Tuning](reference/setup.md#tunings)
 - **インストーラー**はインストールの前にサウンドとシーンを保存します。

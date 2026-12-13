@@ -53,11 +53,11 @@ PAIRS = [
     ('The drones wait for <kbd>PLAY</kbd>, and the white keys hold sounds, not notes.',
      'ドローンは<kbd>PLAY</kbd>を押すまで待っています。白鍵が呼び出すのは音程ではなく、サウンドです。', 1),
     ("<li>Tap <kbd>PLAY</kbd> and the drones fade in</li>", "<li><kbd>PLAY</kbd>をタップすると、ドローンがフェード・インします</li>", 1),
-    ("<li>Tap white keys 1–8. There's a preset on each</li>", "<li>白鍵1–8をタップします。それぞれにプリセットが入っています</li>", 1),
+    ("<li>Tap white keys 2–8. There's a preset on each</li>", "<li>白鍵2–8をタップします。それぞれにプリセットが入っています</li>", 1),
     ("<li>Hold a gesture key (the top eight white keys), then let go</li>", "<li>ジェスチャー・キー（上の8つの白鍵）を長押しして、離します</li>", 1),
     ("<li>Turn KNOB 1–4 to change each drone's level and cutoff</li>", "<li>KNOB 1–4を回して、各ドローンのレベルとカットオフを変えます</li>", 1),
-    ("<li>To keep your sound, hold <kbd>SEL</kbd> and tap one of your banks (Tick to Shift), then hold <kbd>SAVE</kbd> and tap a white key 1–8 to save it there</li>",
-     "<li>サウンドを残すには、<kbd>SEL</kbd>を押しながら自分のバンク（TickからShiftまで）のどれかをタップし、次に<kbd>SAVE</kbd>を押しながら白鍵1–8をタップして、そこに保存します</li>", 1),
+    ("<li>To keep your sound, hold <kbd>SEL</kbd> and tap one of your banks (white keys 3–8), then tap <kbd>SAVE</kbd> and a white key 1–8 to save it there</li>",
+     "<li>サウンドを残すには、<kbd>SEL</kbd>を押しながら自分のバンク（白鍵3–8）のどれかをタップし、次に<kbd>SAVE</kbd>をタップしてから白鍵1–8をタップして、そこに保存します</li>", 1),
     ("""<b>Or build it up yourself:</b> start from one drone with everything off, and add a control
         at a time. <a href="manual/recipes/scratch/">Build a sound from scratch →</a>""",
      """<b>自分で組み立てることもできます：</b>すべてオフのドローン1つから始めて、コントロールを1つずつ加えます。

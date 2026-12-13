@@ -6,8 +6,6 @@ description: "What's new in Niagara Drift: what to know about each version, newe
 
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-## What's new {#whats-new}
-
 For every change in detail, see [the changelog](../../CHANGELOG.md) on GitHub.
 
 ## 0.5 {#v05}
@@ -35,7 +33,7 @@ Everything that's in a new place:
 |---|---|---|
 | Your banks | [[SEL]] + a gesture key on the right (Tick to Shift), banks 1–6 | [[SEL]] + white key 3–8 on the left ([[A3]] to [[F4]]), banks 3–8 |
 | The presets' banks | [[SEL]] + Clean or Wash, the last two keys | [[SEL]] + white key 1 or 2, the first two keys ([[F3]], [[G3]]) |
-| Bare | P16, [[SEL]] + its key | 1.1, [[HOME]] + [[F3]] from any bank |
+| Bare | P16, [[SEL]] + its key | [1.1](reference/presets.md#bank-1), [[HOME]] + [[F3]] from any bank |
 | Niagara, Embers | P1, P2 | 1.2, 2.8 |
 | The other presets | P3 to P15 | The same keys: 1.3 to 2.7 |
 | Saving | Hold [[SAVE]], tap a key | Tap [[SAVE]], then a key (holding still works) |
@@ -60,6 +58,7 @@ Up to 10 letters, shown in the header. Saving over a named scene keeps its name.
 - **Copy, move and delete** a scene: tap [[SAVE]], then [[A#4]], [[C#5]] or [[D#5]]. [Copy a scene](reference/scenes.md#copy-a-scene)
 - **The SEL map:** hold [[SEL]] a moment to see the bank's scenes, the gestures and the battery. [The map](reference/scenes.md#map)
 - **The scene keys' lights:** the scene you're on is lit, and dims once you change the sound.
+- **The battery:** its bars on the SEL map, and "batt low" or "batt empty" in red in the header when it runs down.
 
 ## 0.4.2 {#v042}
 
@@ -95,7 +94,7 @@ A new look on every page, and much moved. If you're coming from 0.2:
   Tanpura, Whistle, Cathedral, Metal) are in your bank 6, now bank 8. [Presets](reference/presets.md)
 - **Eight gestures:** Tick, Chord, Snarl and Stutter on white keys 9–12, as deep as you press, beside Weight, Shift,
   Clean and Wash on 13–16. Scenes are on keys 1–8, and your scenes from keys 9–12 moved to empty keys. [Gestures](reference/gestures.md)
-- **Banks by number** instead of letters: your bank A is 1 (since 0.5, 3), B is 2, C is 3.
+- **Banks by number** instead of letters: your banks A, B and C are 1, 2 and 3 (since 0.5, 3, 4 and 5).
 - **Pages:** [[HOME]] opens Drones, the levels and cutoffs, and [[FX]] opens Space. Feedback moved to KNOB 1 on Life,
   Cross-mod to KNOB 4 on Mods, Tune to KNOB 2 on Setup 2.
 - **Eleven Tunings** on Setup 2: the pitch knobs land on the Tuning's notes. [Tunings](reference/setup.md#tunings)
