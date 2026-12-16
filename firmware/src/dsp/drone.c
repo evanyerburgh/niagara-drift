@@ -1072,7 +1072,8 @@ void dr_init(void)
 
 /* THE MACROS (v0.2, option D; two performer reviews; staged 2026-10-18 after the macro research). The four gesture
  * keys (D5-G5) play Weight, Shift, Clean, Wash, always the same (Evan, 2026-10-18: you learn where they are), by the
- * UI's swell (gam) times the gesture's full depth (DR_GEST_DEPTH); while one is in, the LFOs ease off what it moves.
+ * UI's swell (gam) times the gesture's full depth (DR_GEST_DEPTH); while one is in, the LFOs ease off what it moves
+ * (not Weight's: it moves the cutoffs under them, WEIGHT_RUNS).
  * Two slow states on knobs: AGE (Life) and WANDER (Moves).
  * The sound's own values (base) stay as they are; what's heard is base + the sum, clamped to each value's range.
  * Each move comes in over its own part of the macro's way in (in0 .. in1 of the amount, eased) and goes over
@@ -1102,21 +1103,21 @@ const uint8_t DR_GEST_DEPTH[DR_NGTYPE] = {70, 100, 100, 70, 100, 100, 100, 100};
 const uint8_t DR_GEST_TIME[DR_NGTYPE] = {30, 40, 35, 35, 55, 55, 55, 55};   /* 0..100 = 1 .. 30 s: 2.8 s, 3.9 s, 3.3 s, 3.3 s;
                                                                           * the pressure keys' 6.5 s (as tried on the FM-1) */
 static const move_t MACRO_MV[DR_NGTYPE][MV_N] DR_RAM_DATA = {   /* (in RAM, as PARAMS) */
-    /* WEIGHT: a full, warm bass (Evan, 2026-10-18): the sub comes up through most of the swell (a little: the main
-     * oscillator's fundamental is the low-mids a small speaker plays), the drones come up, the resonance and the
-     * noise give way and the cutoffs ease down a little (warm, not dark), then drive and the vintage character
-     * round it off. 2026-10-20 (review 3: it was 2.4 dB quieter on the speaker, the sub crossfading the low-mids
-     * away): now +1 dB there, +2 on headphones. 2026-12-16 (the 0.5 QA, Evan picked 20 of 40 / 20 / 0): the drones'
-     * level +20, not +40; on Niagara Weight had added ~6 dB (to +10) and its crests went into the output's clip
-     * (up to 9 % of the time at half MASTER; now 2-4 %), the bass nearly as full. Let go: the brightness comes back
-     * first, the sub lingers */
-    {{DR_GP(0, GP_MIX), MK_ADD, 15, 0, 70, 0, 60}, {DR_GP(1, GP_MIX), MK_ADD, 15, 0, 70, 0, 60},
-     {DR_GP(0, GP_CUTOFF), MK_ADD, -10, 0, 50, 40, 100}, {DR_GP(1, GP_CUTOFF), MK_ADD, -10, 0, 50, 40, 100},
+    /* WEIGHT: a full, warm bass (Evan, 2026-10-18): the sub comes up through most of the swell, the drones come up,
+     * the resonance and the noise give way and the cutoffs come down an octave, then drive and the vintage
+     * character round it off. 2026-12-16 (the 0.5 QA; Evan picked "octave down, fuller" of four across Sibyl,
+     * Niagara, Ethership, Dreamhouse): cutoffs -100 (was -10, "warm, not dark", 2026-10-20), sub +45 (was +15) and
+     * the drones +40, and the LFOs keep moving under it (WEIGHT_RUNS): held still, Sibyl's deep filter sweep stopped
+     * near its open cutoff (Weight brighter, +9 dB above 2 kHz) and Niagara's dips filled (+6 dB, its crests in the
+     * output's clip). Now on headphones, with it in: Sibyl +23 dB under 150 Hz, Ethership +17, the treble 0 to -3 dB;
+     * under 1 % in the clip. Let go: the brightness comes back first, the sub lingers */
+    {{DR_GP(0, GP_MIX), MK_ADD, 45, 0, 70, 0, 60}, {DR_GP(1, GP_MIX), MK_ADD, 45, 0, 70, 0, 60},
+     {DR_GP(0, GP_CUTOFF), MK_ADD, -100, 0, 50, 40, 100}, {DR_GP(1, GP_CUTOFF), MK_ADD, -100, 0, 50, 40, 100},
      {DR_GP(0, GP_RESO), MK_ADD, -40, 0, 50, 40, 100}, {DR_GP(1, GP_RESO), MK_ADD, -40, 0, 50, 40, 100},
      {DR_GP(0, GP_DRIVE), MK_ADD, 25, 20, 100, 20, 100}, {DR_GP(1, GP_DRIVE), MK_ADD, 25, 20, 100, 20, 100},
      {P_CHAR, MK_ADD, 17, 30, 100, 30, 100}, {DR_GP(0, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100},
-     {DR_GP(1, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100}, {DR_GP(0, GP_LEVEL), MK_ADD, 20, 20, 100, 0, 60},
-     {DR_GP(1, GP_LEVEL), MK_ADD, 20, 20, 100, 0, 60}},
+     {DR_GP(1, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100}, {DR_GP(0, GP_LEVEL), MK_ADD, 40, 20, 100, 0, 60},
+     {DR_GP(1, GP_LEVEL), MK_ADD, 40, 20, 100, 0, 60}},
     /* SHIFT: a new chord, a voice at a time (the Lyra-8 manual's chord changes): drone I glides there first, drone
      * II follows; let go, drone I comes back first. Its move: P_SHIFT_MOVE */
     {{0, MK_SHIFT, 0, 0, 60, 40, 100}, {1, MK_SHIFT, 0, 40, 100, 0, 60}},
@@ -1433,7 +1434,8 @@ static void macro_apply(uint32_t n)              /* the offsets again, n samples
             }
             if (*l > 0.0f) {
                 mv_add(v, *l, off, on, pm, &flags);
-                calm_note(v, fm_maxf(*l, gam[m]), co, cf, &cd);   /* all off with the gesture all the way in */
+                if (m != DR_G_WEIGHT)            /* WEIGHT_RUNS: Weight moves the cutoffs under the LFOs */
+                    calm_note(v, fm_maxf(*l, gam[m]), co, cf, &cd);   /* all off with the gesture all the way in */
             }
         }
     }
