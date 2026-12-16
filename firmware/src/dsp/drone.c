@@ -3104,11 +3104,13 @@ int dr_rec_took(void)                         /* the last block went to dr_rec_s
 void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     /* MASTER: a volume up to 4/5 of its turn (there as loud as the old full turn); past that it drives the
-     * soft clip harder (up to 5x) at about the same loudness, as the DS-2's volume knobs push into overdrive: the
-     * output comes down by the drive^0.72 (QA 2026-10-20: 1/(1 + 0.6 x) left the top fifth 3-8 dB louder; now the
-     * six presets measured are within +-2.3 dB, 0 on average) */
+     * soft clip harder, up to 2x at full, as the DS-2's volume knobs push into overdrive, and the output comes down
+     * by the drive^0.25, so full is never quieter than 4/5 (Evan, 2026-12-16: "is it better for the master at max to
+     * be the loudest it gets?"; 0.5's 5x drive and ^0.72 made the loud Presets 1-7 dB quieter at full, Dreamhouse
+     * 7). Measured on four Presets, full against 4/5: Dreamhouse +0.2 dB (it gains least from the drive), Embers
+     * +2.2, Niagara +3.3, Ethership +3.8; at the clip 0.4-15 % of the time (was 10-39 %) */
     const float m = (float)gain_q12 * (1.0f / 4096.0f), over = fm_maxf((m - 0.8f) * 5.0f, 0.0f);
-    const float gain = fm_minf(m, 0.8f) * 1.78f * (1.0f + 4.0f * over), mout = fm_exp2f(-0.72f * fm_log2f(1.0f + 4.0f * over));
+    const float gain = fm_minf(m, 0.8f) * 1.78f * (1.0f + over), mout = fm_exp2f(-0.25f * fm_log2f(1.0f + over));
     static float gain_was = -1.0f, mout_was;     /* the last block's MASTER: this one glides from it */
     float gain0, mout0;
     if (gain_was < 0.0f) {

@@ -1463,7 +1463,7 @@ int main(void)
         }
         dr_phones = 1;
     }
-    {   /* MASTER past 4/5: it drives (more harmonics) at about the same loudness, inside full scale */
+    {   /* MASTER past 4/5: it drives (more harmonics), never quieter than 4/5, inside full scale (Evan, 2026-12-16) */
         float r8 = 0.0f, r10 = 0.0f, p10 = 0.0f;
         int b, i2;
         dry_init();
@@ -1485,10 +1485,10 @@ int main(void)
             }
         }
         printf("    MASTER 4/5 vs full: RMS ratio %.2f, peak at full %.3f\n", (double)sqrtf(r10 / r8), (double)p10);
-        /* this sound already clips at 4/5, the hardest case: within 6 dB (QA 2026-10-20: on six presets the top fifth
-         * is within +-2.3 dB, 0 on average; it was 3-8 dB louder) */
-        check("MASTER's top drives at about the same loudness (within 6 dB here), inside full scale",
-              sqrtf(r10 / r8) > 0.5f && sqrtf(r10 / r8) < 1.42f && p10 < 1.0f);
+        /* full at least as loud as 4/5 and under 6 dB louder (0.5's ^0.72 left it 2.4 dB quieter here; 2x drive and
+         * ^0.25: +3.3 dB) */
+        check("MASTER's top drives, never quieter than 4/5 and under 6 dB louder, inside full scale",
+              sqrtf(r10 / r8) >= 1.0f && sqrtf(r10 / r8) < 2.0f && p10 < 1.0f);
     }
 
     {   /* MOVEMENT: every LFO depth scaled together. The filter LFO at depth 80 swings the sound; at Movement
