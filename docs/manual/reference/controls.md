@@ -17,7 +17,7 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 
 | Knob | What it does |
 |---|---|
-| **MASTER** | The volume. Past about four-fifths it overdrives: thicker, at about the same loudness |
+| **MASTER** | The volume. Past about four-fifths it overdrives: thicker and a little louder, loudest at full |
 | **SELECT** | The LFO's rate. With a gesture key held, the gesture's amount |
 | **ALGORITHM** | Movement: how much the LFO moves the sound |
 | **PRESETS** | Gesture time: how fast the gestures move |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12)
+
+- **Fixes:** MASTER past four-fifths made loud sounds quieter, up to 7 dB at full. Its drive is lighter now (half as
+  much clipping or less) and full is the loudest it gets.
+
 ## 0.5 (2026-12)
 
 Saving, made clear: SAVE shows the bank and where your sound goes, scenes have names you type on the FM-1, and the
