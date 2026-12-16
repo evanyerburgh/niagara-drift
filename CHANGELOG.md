@@ -6,6 +6,8 @@
   much clipping or less) and full is the loudest it gets. Letting go of Tick on a sound with the Strings (Niagara)
   swelled them into the output's clip, gritty even at half MASTER; the swell stays, out of the clip.
   Pitch lock (C#4) no longer marks your sound as changed: it's a room setting, as Scene time is.
+  Weight (D5) brought the drones up so far that loud sounds (Niagara's crests) went gritty while it was in; it's
+  a little gentler now, the bass nearly as full.
 
 ## 0.5 (2026-12)
 

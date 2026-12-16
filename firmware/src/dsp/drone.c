@@ -1106,14 +1106,17 @@ static const move_t MACRO_MV[DR_NGTYPE][MV_N] DR_RAM_DATA = {   /* (in RAM, as P
      * oscillator's fundamental is the low-mids a small speaker plays), the drones come up, the resonance and the
      * noise give way and the cutoffs ease down a little (warm, not dark), then drive and the vintage character
      * round it off. 2026-10-20 (review 3: it was 2.4 dB quieter on the speaker, the sub crossfading the low-mids
-     * away): now +1 dB there, +2 on headphones. Let go: the brightness comes back first, the sub lingers */
+     * away): now +1 dB there, +2 on headphones. 2026-12-16 (the 0.5 QA, Evan picked 20 of 40 / 20 / 0): the drones'
+     * level +20, not +40; on Niagara Weight had added ~6 dB (to +10) and its crests went into the output's clip
+     * (up to 9 % of the time at half MASTER; now 2-4 %), the bass nearly as full. Let go: the brightness comes back
+     * first, the sub lingers */
     {{DR_GP(0, GP_MIX), MK_ADD, 15, 0, 70, 0, 60}, {DR_GP(1, GP_MIX), MK_ADD, 15, 0, 70, 0, 60},
      {DR_GP(0, GP_CUTOFF), MK_ADD, -10, 0, 50, 40, 100}, {DR_GP(1, GP_CUTOFF), MK_ADD, -10, 0, 50, 40, 100},
      {DR_GP(0, GP_RESO), MK_ADD, -40, 0, 50, 40, 100}, {DR_GP(1, GP_RESO), MK_ADD, -40, 0, 50, 40, 100},
      {DR_GP(0, GP_DRIVE), MK_ADD, 25, 20, 100, 20, 100}, {DR_GP(1, GP_DRIVE), MK_ADD, 25, 20, 100, 20, 100},
      {P_CHAR, MK_ADD, 17, 30, 100, 30, 100}, {DR_GP(0, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100},
-     {DR_GP(1, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100}, {DR_GP(0, GP_LEVEL), MK_ADD, 40, 20, 100, 0, 60},
-     {DR_GP(1, GP_LEVEL), MK_ADD, 40, 20, 100, 0, 60}},
+     {DR_GP(1, GP_NOISE), MK_ADD, -20, 0, 50, 50, 100}, {DR_GP(0, GP_LEVEL), MK_ADD, 20, 20, 100, 0, 60},
+     {DR_GP(1, GP_LEVEL), MK_ADD, 20, 20, 100, 0, 60}},
     /* SHIFT: a new chord, a voice at a time (the Lyra-8 manual's chord changes): drone I glides there first, drone
      * II follows; let go, drone I comes back first. Its move: P_SHIFT_MOVE */
     {{0, MK_SHIFT, 0, 0, 60, 40, 100}, {1, MK_SHIFT, 0, 40, 100, 0, 60}},
