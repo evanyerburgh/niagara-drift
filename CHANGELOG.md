@@ -5,6 +5,7 @@
 - **Fixes:** MASTER past four-fifths made loud sounds quieter, up to 7 dB at full. Its drive is lighter now (half as
   much clipping or less) and full is the loudest it gets. Letting go of Tick on a sound with the Strings (Niagara)
   swelled them into the output's clip, gritty even at half MASTER; the swell stays, out of the clip.
+  Pitch lock (C#4) no longer marks your sound as changed: it's a room setting, as Scene time is.
 
 ## 0.5 (2026-12)
 
