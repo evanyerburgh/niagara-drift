@@ -95,6 +95,15 @@ static float st_env;                       /* CPU0's: the drones' power, smoothe
 #define ST_TAIL_K 0.995f
 static float st_tl[2], st_last[2];         /* CPU0's: the tail now; the last sample the strings added */
 static float st_lvl_s, st_hold;            /* ... the level glided a sample; the level held while Mix is 0 (washing out) */
+/* THE CEILING (0.5.1, Evan 2026-12-16, the 0.5 QA's Tick on Niagara): the follow can raise the strings to 4x (+12 dB); after
+ * Tick lets go, the sub's deep beats read as much louder drones, so it did, and the strings' bloom put 12-16 % of the
+ * sound into the output's clip at half MASTER. A ceiling on what the strings add, alone: a peak that rises within ~1 ms
+ * and falls over ~0.5 s; under it nothing changes (13 of 14 Presets the same sample for sample). The bloom stays,
+ * 1.5-3.5 dB lower at its top, out of the clip */
+#define ST_CEIL 1.0f                       /* the most the strings add, a side (full scale before MASTER) */
+#define ST_CEIL_UP 0.02f                   /* the peak's rise a sample (~1 ms) */
+#define ST_CEIL_DN 0.00005f                /* ... its fall (~0.5 s) */
+static float st_ce;                        /* CPU0's: the strings' peak, as added */
 static int st_two;                         /* this block: 1 the job is out (wait), 2 it ran here, 0 none */
 static uint32_t st_clears;                 /* CPU0's count for st_job_in.clear */
 volatile uint8_t dr_st_avail = 1;          /* the platform: 0 the second core can't run them (none, or retired) */
@@ -205,7 +214,7 @@ static void st_init(void)                  /* dr_init (no job is out) */
     st_publish_knobs();
     st_reset();
     st_js.cleared = st_job_in.clear = st_clears = 0;
-    st_ramp = st_lvl_s = st_hold = st_env = 0.0f;
+    st_ramp = st_lvl_s = st_hold = st_env = st_ce = 0.0f;
     st_tl[0] = st_tl[1] = st_last[0] = st_last[1] = 0.0f;
     st_two = 0;
     dr_st_failed = dr_st_poison = 0;
@@ -511,7 +520,7 @@ static void st_off(void)                   /* (CPU0, no job out) silent: the nex
     st_tl[0] += st_last[0];                /* what was heard dies away (the tail), not a jump */
     st_tl[1] += st_last[1];
     st_last[0] = st_last[1] = 0.0f;
-    st_ramp = st_lvl_s = st_hold = st_env = 0.0f;
+    st_ramp = st_lvl_s = st_hold = st_env = st_ce = 0.0f;
     st_job_in.k = 0;
     st_job_in.clear = ++st_clears;
 }
@@ -559,10 +568,20 @@ static void st_mix_in(float *l, float *r, uint32_t k)   /* st_mix's work, before
         if (j < n) {
             st_last[0] = st_out[0][j] * g;
             st_last[1] = st_out[1][j] * g;
+            {                              /* the ceiling */
+                const float a = fm_maxf(fm_fabsf(st_last[0]), fm_fabsf(st_last[1]));
+                st_ce += (a > st_ce ? ST_CEIL_UP : ST_CEIL_DN) * (a - st_ce);
+                if (st_ce > ST_CEIL) {
+                    const float cg = ST_CEIL / st_ce;
+                    st_last[0] *= cg;
+                    st_last[1] *= cg;
+                }
+            }
             l[j] += st_last[0];
             r[j] += st_last[1];
         }
     }
+    st_ce = fm_flush(st_ce);
     if (!on && st_ramp <= 0.0f) {          /* faded out: no more jobs (and no tail: this block already had them) */
         st_last[0] = st_last[1] = 0.0f;
         st_off();
