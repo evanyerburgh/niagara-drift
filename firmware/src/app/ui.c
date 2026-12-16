@@ -3289,7 +3289,8 @@ static void input(void)
         }
         if ((ch & keys) >> BLACK_K[i] & 1u) {
             sw_toggle(w);                              /* LFO reset: at once, on the press */
-            if (w.s != S_LFORESET)
+            if (w.s != S_LFORESET && w.s != S_PLOCK)  /* Pitch lock is the room's, not the sound's: no "changed" (the
+                                                        * 0.5 QA: "1.8 SIBYL*" and SAVE lit after C#4), as Scene time */
                 touched();
             if (w.s == S_LFORESET) {
                 ui.rst_t = plat_ms();
