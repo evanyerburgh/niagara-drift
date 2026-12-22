@@ -9,6 +9,7 @@
   Weight (D5) made some sounds brighter instead of heavier (Sibyl) and others gritty (Niagara's crests): it held
   their filter sweeps still. Now the sweeps keep moving under it, its cutoffs come down an octave and the sub comes
   up more, so it's heavier, not brighter.
+  Snarl (B4) made some sounds step back as it came in (Dreamhouse, by 6 dB): the drones come up a little with it now.
 
 ## 0.5 (2026-12)
 

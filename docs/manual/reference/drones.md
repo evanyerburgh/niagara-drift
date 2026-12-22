@@ -45,7 +45,7 @@ Low-pass (LP), band-pass (BP) or high-pass (HP), on a black key: [[A#3]] for dro
 | Knob | What it does |
 |---|---|
 | **Pitch** | 1.6 kHz down to 2 Hz, a note of the Tuning a click. With [[SEL]] held, a cent a click turned slowly, up to 40 cents a click turned quickly: a free glide between the notes |
-| **Resonance** | Boosts the filter at its cutoff. The last dot is red: there it rings on its own (self-oscillates) |
+| **Resonance** | Boosts the filter at its cutoff. The last dot is red: there it rings (self-oscillates), on the drone's own harmonics while it plays |
 
 ### Pitch link
 

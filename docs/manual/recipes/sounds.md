@@ -336,7 +336,9 @@ play over the frozen chord.
 2. Tap [[FX]] for **Space**. Turn KNOB 4, the reverb's Mix, up, then KNOB 3, Length, all the way: **Inf**, "freeze"
    in blue.
 3. Tap [[HOME]] twice for **Pitch**, and turn KNOB 1 and KNOB 3 to new notes: the drones play over the frozen chord.
-4. Turn Length back down to let it go, or stop with [[PLAY]].
+4. For the frozen chord alone, fade the drones out: [[SEL]] + [[PLAY]] for drone II, [[HOME]] + [[PLAY]] for drone I.
+5. Bring either one back over it the same way.
+6. Turn Length back down to let it go, or stop with [[PLAY]].
 
 > **Good to know.** On Details, [[SEL]] + KNOB 4 picks what goes into the reverb: **Drones** freezes the drones and
 > keeps the echoes dry on top. Damp is out at Inf, so the freeze holds what's in it.
