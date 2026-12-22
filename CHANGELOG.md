@@ -8,7 +8,7 @@
   Pitch lock (C#4) no longer marks your sound as changed: it's a room setting, as Scene time is.
   Weight (D5) made some sounds brighter instead of heavier (Sibyl) and others gritty (Niagara's crests): it held
   their filter sweeps still. Now the sweeps keep moving under it, its cutoffs come down an octave and the sub comes
-  up more: heavier, never brighter.
+  up more, so it's heavier, not brighter.
 
 ## 0.5 (2026-12)
 
