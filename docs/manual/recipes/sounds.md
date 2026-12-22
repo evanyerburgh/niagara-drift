@@ -357,6 +357,11 @@ play over the frozen chord.
 - 0:00 2.2 Cistern as it starts
 - 0:01 Reverb Mix up, then Length to the top: the chord freezes and holds
 - 0:08 New notes for both drones: they play over the frozen chord
+- 0:14 Both drones fade out: the chord holds alone
+- 0:20 Drone I comes back in on a new note, F3
+- 0:26 Drone I out again: the F stays in the chord
+- 0:31 The same with G3: the chord grows
+- 0:42 Length one click down: the chord dies away by itself
 
 ### Shimmer on echoes {#shimmer}
 
