@@ -1163,10 +1163,13 @@ static const move_t MACRO_MV[DR_NGTYPE][MV_N] DR_RAM_DATA = {   /* (in RAM, as P
      {DR_GP(0, GP_CUTOFF), MK_ADD, 40, 30, 100, 30, 100}, {DR_GP(1, GP_CUTOFF), MK_ADD, 40, 50, 100, 50, 100}},
     /* SNARL (B4): a slight unease first (drone II detuned), then Snarl comes in (its mode crossfades in at the sound's
      * own amount) and grows, the drive bites, Feedback sings at the top. Let go: Feedback and drive first, the
-     * snarl after, the unease last */
+     * snarl after, the unease last. The drones come up a little with it (2026-12-22, the 0.5 QA; Evan's pick
+     * by ear): bent, driven and fed back they lost up to 6 dB of loudness (Dreamhouse; Niagara 4); with it every
+     * Preset stays within -2 .. +3 dB of itself. Their level only, after the filter and drive: the snarl's tone as it was */
     {{DR_GP(1, GP_DETUNE), MK_ADD, 20, 0, 40, 0, 50}, {P_XMOD, MK_SW, 0, 15, 16, 10, 11},
      {P_XMOD_AMT, MK_TO, 85, 20, 80, 15, 75}, {DR_GP(0, GP_DRIVE), MK_ADD, 30, 50, 100, 40, 100},
-     {DR_GP(1, GP_DRIVE), MK_ADD, 30, 50, 100, 40, 100}, {P_FEEDBACK, MK_TO, 45, 70, 100, 60, 100}},
+     {DR_GP(1, GP_DRIVE), MK_ADD, 30, 50, 100, 40, 100}, {P_FEEDBACK, MK_TO, 45, 70, 100, 60, 100},
+     {DR_GP(0, GP_LEVEL), MK_ADD, 12, 20, 80, 15, 75}, {DR_GP(1, GP_LEVEL), MK_ADD, 12, 20, 80, 15, 75}},
     /* STUTTER (C5): the Swell switches on and chops quickly from the first touch, gently; pressing on, the chop
      * deepens, then hardens into a gate, and at the top the rate's two moves add up to its fastest (16 a second, as
      * heard and kept on the FM-1, 2026-10-28). Let go: it softens first, then slows, then lets go */

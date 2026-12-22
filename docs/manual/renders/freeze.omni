@@ -28,4 +28,41 @@ turn K1 -5 60
 turn K3 3 60
 wait 4500
 shot freeze-1.png
+# @ Both drones fade out: the frozen chord alone
+press SEL
+tap PLAY
+release SEL
+wait 500
+press HOME
+tap PLAY
+release HOME
+wait 5000
+# @ Drone I, turned to F3 while it was out, comes in over the chord
+turn K1 8 60
+wait 300
+press HOME
+tap PLAY
+release HOME
+wait 6000
+# @ Drone I out again: the F stays in the chord
+press HOME
+tap PLAY
+release HOME
+wait 4500
+# @ The same with G3
+turn K1 2 60
+wait 300
+press HOME
+tap PLAY
+release HOME
+wait 6000
+press HOME
+tap PLAY
+release HOME
+wait 4500
+# @ Length one click down from Inf: the chord dies away by itself
+tap FX
+wait 300
+turn K3 -1 60
+wait 28000
 wavstop

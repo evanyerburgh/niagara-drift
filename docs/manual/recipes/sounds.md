@@ -336,10 +336,18 @@ play over the frozen chord.
 2. Tap [[FX]] for **Space**. Turn KNOB 4, the reverb's Mix, up, then KNOB 3, Length, all the way: **Inf**, "freeze"
    in blue.
 3. Tap [[HOME]] twice for **Pitch**, and turn KNOB 1 and KNOB 3 to new notes: the drones play over the frozen chord.
-4. Turn Length back down to let it go, or stop with [[PLAY]].
+4. For the frozen chord alone, fade the drones out: [[SEL]] + [[PLAY]] for drone II, [[HOME]] + [[PLAY]] for drone I.
+5. While drone I is out, turn KNOB 1 to a new note.
+6. [[HOME]] + [[PLAY]] again brings it in over the chord, and the freeze takes in the new note too. Fade it out, change
+   the note and repeat: the chord grows a note at a time.
+7. To end on the chord alone, fade the drones out again, tap [[FX]] and turn Length one click down from Inf: it
+   dies away by itself over about half a minute. Further down, it goes sooner.
 
 > **Good to know.** On Details, [[SEL]] + KNOB 4 picks what goes into the reverb: **Drones** freezes the drones and
 > keeps the echoes dry on top. Damp is out at Inf, so the freeze holds what's in it.
+>
+> [[PLAY]] to stop lets the freeze go too, over about twice the **Fade** ([Setup 1](../reference/setup.md)): a short
+> Fade ends it quickly, a long one slowly. With both drones out, [[PLAY]] brings them back in instead.
 
 ![Space, Length Inf, freeze](../media/freeze-0.png "Length Inf: freeze")
 ![Pitch, new notes over the freeze](../media/freeze-1.png "new notes over it")
@@ -349,6 +357,11 @@ play over the frozen chord.
 - 0:00 2.2 Cistern as it starts
 - 0:01 Reverb Mix up, then Length to the top: the chord freezes and holds
 - 0:08 New notes for both drones: they play over the frozen chord
+- 0:14 Both drones fade out: the chord holds alone
+- 0:20 Drone I comes back in on a new note, F3
+- 0:26 Drone I out again: the F stays in the chord
+- 0:31 The same with G3: the chord grows
+- 0:42 Length one click down: the chord dies away by itself
 
 ### Shimmer on echoes {#shimmer}
 
