@@ -35,7 +35,7 @@ The longer you hold, the further in. Let go and it leaves.
 
 | Key | Gesture | What it does |
 |---|---|---|
-| [[D5]] | **Weight** | A full, warm bass: the drones and the sub come up, the cutoffs ease down, each drone's drive rounds it off |
+| [[D5]] | **Weight** | A full, warm bass: the drones and the sub come up, the cutoffs come down an octave while their LFOs keep moving, each drone's drive rounds it off |
 | [[E5]] | **Shift** | A new chord, a voice at a time: drone I glides by Shift's move (Pitch moves), drone II follows |
 | [[F5]] | **Clean** | A clean sound with your notes kept: the grit goes, then the movement, then the effects |
 | [[G5]] | **Wash** | The delay, then a reverb growing toward a freeze, the dry sound breathing in and out of it |

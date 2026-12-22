@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the same-samples check (tools/same_samples.py): the strings' ceiling (0.5.1): Niagara as a new FM-1 plays it,
+# headphones, half MASTER; Tick latched 12 s, then let go: the sub's deep beats turn the strings' follow up to its 4x,
+# and their bloom (0:20-0:26) put 12-16 % of the sound into the output's clip; under the ceiling it stays out of it.
+# Not a test of its own (no expectations).
+notips
+phones 1
+tap PLAY
+wait 6000
+pressure w8 0
+wav strings-ceiling.wav
+wait 6000
+tapkey w8
+wait 12000
+tapkey w8
+wait 22000
+wavstop

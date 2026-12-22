@@ -64,7 +64,8 @@ The FM-1's knobs and buttons, and the screen header at the top of the screen.
 - **SAVE** opens the save map ([Save a scene](scenes.md#save-a-scene)); a save is written at once (the sound dips for about 50 ms while playing). SAVE glows dimly while something isn't saved.
 - **SEL** gives a pitch knob single cents, cutoff and resonance tenths. It glows when it can keep what you're holding.
 - **REC:** tap to record, tap to loop, tap to stop (knobs, gestures, scenes and notes from a MIDI keyboard); up to 5 minutes, the time in the header. See
-  [the recipe](../recipes/performing.md#loop).
+  [the recipe](../recipes/performing.md#loop). A loop plays the values you recorded: tap another scene over it, and from
+  the loop's next pass the knobs in the loop go back to theirs; the rest stays the scene's.
 - **OCT− / OCT+:** tap for the next shape; [[SEL]] + OCT for the one before. The shapes show as a list, and the LFO
   takes the one you stop on. Each light pulses with its wave.
 
