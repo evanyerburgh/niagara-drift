@@ -338,10 +338,14 @@ play over the frozen chord.
 3. Tap [[HOME]] twice for **Pitch**, and turn KNOB 1 and KNOB 3 to new notes: the drones play over the frozen chord.
 4. For the frozen chord alone, fade the drones out: [[SEL]] + [[PLAY]] for drone II, [[HOME]] + [[PLAY]] for drone I.
 5. Bring either one back over it the same way.
-6. Turn Length back down to let it go, or stop with [[PLAY]].
+6. To end on the chord alone, fade the drones out again, tap [[FX]] and turn Length one click down from Inf: it
+   dies away by itself over about half a minute. Further down, it goes sooner.
 
 > **Good to know.** On Details, [[SEL]] + KNOB 4 picks what goes into the reverb: **Drones** freezes the drones and
 > keeps the echoes dry on top. Damp is out at Inf, so the freeze holds what's in it.
+>
+> [[PLAY]] to stop lets the freeze go too, over about twice the **Fade** ([Setup 1](../reference/setup.md)): a short
+> Fade ends it quickly, a long one slowly. With both drones out, [[PLAY]] brings them back in instead.
 
 ![Space, Length Inf, freeze](../media/freeze-0.png "Length Inf: freeze")
 ![Pitch, new notes over the freeze](../media/freeze-1.png "new notes over it")
