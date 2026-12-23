@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the same-samples check (tools/same_samples.py): Shift (E5) on the Pitch page. The knobs keep their own notes, unlit;
+# by each wave the note heard, on its way, then how far and to where ("+5th", an arrow, "A3"); KNOB 1 turned meanwhile;
+# 19-tone's and Partch's own terms; the link on. No expectations.
+plainstart
+notips
+set 74 0
+set 71 0
+tap PLAY
+wait 1500
+page 1
+tapkey w13
+wait 1500
+shot shift-bend-arriving.png
+wait 9000
+shot shift-bend-there.png
+spin K1 1
+wait 400
+shot shift-bend-turning.png
+wait 3000
+set 0 5000
+set 110 2
+set 80 1395
+wait 2500
+shot shift-bend-19.png
+set 110 10
+set 0 4417
+set 21 7533
+set 80 1402
+wait 2500
+shot shift-bend-partch.png
+set 110 0
+set 80 200
+set 45 1
+wait 2500
+shot shift-bend-link-down.png
+tapkey w13
+wait 12000
+shot shift-bend-gone.png
