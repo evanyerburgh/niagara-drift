@@ -1604,23 +1604,28 @@ static const char *scene_word(int bank, int n, char *buf)
 
 #define SAVE_AUTO (-3)                                 /* save_now / save_ask: the autosave (no banner) */
 #define SAVE_QUIET (-4)                                /* ... the save map's copy and delete (their own banner) */
-/* into the flash now: n = -1 the sound (SAVE), SAVE_AUTO the autosave, else scene n (just stored) */
-static void save_now(int n)
+static uint32_t ui_save_ms;                            /* the last save's time from here till it's in the flash (query 0x6D) */
+static void lk_sound_at(void);                         /* look.c: the scene the sound is, kept with it for a power-on */
+/* the sound, the scenes changed, into the flash: 0 there, read back */
+static int save_write(void)
+{
+    /* the combos are for now (row 131): the sound is saved with its drones as the last scene or Preset set
+     * them, not as a combo left them (Evan's FM-1, 2026-11-27: the autosave stored drone I out by hand, and it
+     * came back out after a restart). A scene stored meanwhile keeps what's playing (scene_put, before) */
+    const int16_t ii = proj.par[P_II_OUT];
+    const uint32_t t = plat_ms();
+    int rc;
+    lk_sound_at();                                     /* a scene just stored, before its frame: a quick save is written at
+                                                        * once, and the header named the one before it after a power-off */
+    proj.par[P_II_OUT] = (int16_t)((ii & ~3) | ui.snd_out);
+    rc = project_save();
+    proj.par[P_II_OUT] = ii;
+    ui_save_ms = plat_ms() - t;
+    return rc;
+}
+static void save_told(int n, int ok)                   /* what it came to */
 {
     char t[12] = "SCENE ";
-    int ok;
-    if (plat_store_held()) {                           /* a restore from USB is coming: it restarts after */
-        say_c("NOT SAVED", "RESTORING FROM USB", K_GOLD);
-        return;
-    }
-    {   /* the combos are for now (row 131): the sound is saved with its drones as the last scene or Preset set
-         * them, not as a combo left them (Evan's FM-1, 2026-11-27: the autosave stored drone I out by hand, and it
-         * came back out after a restart). A scene stored meanwhile keeps what's playing (scene_put, before) */
-        const int16_t ii = proj.par[P_II_OUT];
-        proj.par[P_II_OUT] = (int16_t)((ii & ~3) | ui.snd_out);
-        ok = project_save() == 0;
-        proj.par[P_II_OUT] = ii;
-    }
     if (ok)
         ui.dirty = 0;
     if (n == SAVE_AUTO) {                              /* the autosave: no banner */
@@ -1636,16 +1641,36 @@ static void save_now(int n)
         say(t, ok ? "STORED" : "NOT STORED");
     }
 }
+/* into the flash now: n = -1 the sound (SAVE), SAVE_AUTO the autosave, else scene n (just stored) */
+static void save_now(int n)
+{
+    if (plat_store_held()) {                           /* a restore from USB is coming: it restarts after */
+        say_c("NOT SAVED", "RESTORING FROM USB", K_GOLD);
+        return;
+    }
+    save_told(n, save_write() == 0);
+}
 
-/* a save: while anything sounds (the drones, or the effects' tails ringing on after PLAY), the output dips out
- * first (the erase stops the audio for a few ms, measured on the FM-1: under one 5.8 ms block; cut in a tail it
- * popped, Evan 2026-11-07), then comes back; Evan, 2026-10-14: no more waiting for PLAY to stop */
+/* a save: while anything sounds (the drones, or the effects' tails ringing on after PLAY), only what changed is written,
+ * at once and unheard (0.5.1, storage.c's QUICK NOTES; Evan, 2026-12-22: no dip, and safe if it's switched off a second
+ * later). When that can't be (its room full: some 40 saves without a stop), as it was: the output dips out first (the erase
+ * stops the audio for some ms; cut in a tail it popped, Evan 2026-11-07), then comes back */
 #define TAIL_HEARD 1e-4f                               /* the effects' peak over -80 dB: a cut there is heard */
 static void save_ask(int n)
 {
     if (!ui.playing && dr_fade <= 0.0f && dr_tail < TAIL_HEARD) {
         save_now(n);
         return;
+    }
+    if (ui.save_q == -2 && !plat_store_held()) {
+        int rc;
+        plat_store_quick(1);
+        rc = save_write();
+        plat_store_quick(0);
+        if (!rc) {
+            save_told(n, 1);
+            return;
+        }
     }
     if (ui.save_q != -2)                               /* one waiting already: it covers this one too */
         n = ui.save_q >= 0 ? ui.save_q : n;
@@ -3877,7 +3902,7 @@ static void leds(void)
                                                 * the reverb 40 s, the strings ~40 s, a freeze lets go with Fade; it
                                                 * was 15 s from the last touch, so after a long Fade the save cut into
                                                 * the strings' tail at once: Evan 2026-11-20, "wait for silence") */
-static void autosave(void)
+static __attribute__((noinline)) void autosave(void)
 {
     uint32_t now = plat_ms();
     if (ui.playing || dr_fade > 0.0f)
@@ -3889,7 +3914,15 @@ static void autosave(void)
                                                                         * them popped, Evan 2026-11-07) */
         return;
     ui.saved_t = now;
-    save_ask(SAVE_AUTO);                       /* (still heard: with the dip) */
+    save_ask(SAVE_AUTO);                       /* (still heard: a quick one) */
+}
+/* the quick saves made whole and their room emptied for the next time: stopped, silent, the hands off a moment; a step a
+ * frame (each an erase, some tens of ms). (Both out of line: ui_frame's stack is under every picture's) */
+static __attribute__((noinline)) void save_tidy(void)
+{
+    if (!ui.playing && dr_fade <= 0.0f && dr_tail < TAIL_HEARD && !ui.btn && !ui.keys && ui.save_q == -2 &&
+        ui.morph < 0 && ui.press < 0 && plat_ms() - ui.act_t >= 1500u)
+        plat_store_tidy();
 }
 
 void ui_init(void)
@@ -5039,6 +5072,7 @@ void ui_frame(void)
 #endif
     list_commit(0);
     autosave();
+    save_tidy();
     if (!ui.splash_done) {
         uint32_t t = plat_ms() - ui.splash_t0;
         if (ui.btn || ui.keys || t >= SPLASH_MS) {                    /* over, or a hand on the FM-1 */

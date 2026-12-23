@@ -244,9 +244,29 @@ void *plat_store_buf(void) { return st_buf; }
 _Static_assert(sizeof st_buf >= PLAT_STORE_MAX, "plat_store_buf: an object fits the store's buffer");
 static uint8_t st_hold;                         /* a restore staged (main_fm1.c): no saves till it's done (they'd
                                                  * write over the staged copies) */
+static uint8_t st_quick;
+static struct { uint32_t us, n[3], folds; } st_stat;   /* query 0x6D: the last quick save's time in the store, us; quick
+                                                 * saves, refused ones, whole ones; the tidying's steps */
 int plat_store_save(uint32_t obj, const void *src, uint32_t len)
 {
-    return !flash_ok ? -9 : st_hold ? -10 : st_save(obj, src, len);
+    uint32_t t = fm1_ticks();
+    int rc = !flash_ok ? -9 : st_hold ? -10 : st_quick ? st_note(obj, src, len) : st_save(obj, src, len);
+    st_stat.us += (fm1_ticks() - t) / FM1_TICKS_PER_US;
+    st_stat.n[st_quick ? rc ? 1 : 0 : 2]++;
+    return rc;
+}
+_Static_assert(ST_FULL == PLAT_STORE_FULL, "storage.c's and plat.h's");
+void plat_store_quick(int on)
+{
+    if (on && !st_quick)
+        st_stat.us = st_us_read = st_us_prog = 0;
+    st_quick = (uint8_t)on;
+}
+int plat_store_tidy(void)
+{
+    int more = flash_ok && !st_hold ? st_fold() : 0;
+    st_stat.folds += (uint32_t)more;
+    return more;
 }
 int plat_store_held(void) { return st_hold; }
 
