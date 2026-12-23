@@ -1,0 +1,31 @@
+# A scene saved, then the power off at once: at power-on the header names the scene saved last, not the one before it
+# (a quick save writes before the next frame: 0.5.1). Playing, then stopped and silent.
+notips
+set 71 0
+bank 7
+tap PLAY
+wait 1500
+press SAVE
+tapkey w0
+wait 700
+tapkey w1
+wait 700
+tapkey w7
+release SAVE
+wait 100
+expect scene_at 7
+reboot
+wait 300
+expect scene_at 7
+# stopped, silent: the whole save, at once too
+wait 300
+press SAVE
+tapkey w2
+wait 700
+tapkey w4
+release SAVE
+wait 100
+expect scene_at 4
+reboot
+wait 300
+expect scene_at 4

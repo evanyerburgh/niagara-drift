@@ -159,14 +159,19 @@ int plat_store_load(uint32_t obj, void *dst, uint32_t max)
     return n;
 }
 int plat_store_held(void) { return 0; }
+static int store_quick, store_room = 1;   /* a quick save (plat.h): no cut; "notes 0": no room for one */
+void plat_store_quick(int on) { store_quick = on; }
+int plat_store_tidy(void) { return 0; }
 int plat_store_save(uint32_t obj, const void *src, uint32_t len)
 {
     if (obj >= OBJ_NOBJ || len > PLAT_STORE_MAX)
         return -1;
+    if (store_quick && !store_room)
+        return PLAT_STORE_FULL;
     memcpy(store[obj], src, len);
     store_len[obj] = (int)len;
     store_writes++;
-    if (save_cut)
+    if (save_cut && !store_quick)
         save_cut_due = 1;
     return 0;
 }
@@ -742,6 +747,8 @@ int main(int argc, char **argv)
                 dr_set(p, v);
             }
             run_ms(1);
+        } else if (!strcmp(cmd, "notes")) {        /* notes 0: no room for a quick save, so each has the dip */
+            store_room = atoi(a);
         } else if (!strcmp(cmd, "savecut")) {      /* savecut 1: a save cuts an audio block, as on the FM-1 */
             save_cut = atoi(a);
         } else if (!strcmp(cmd, "cpu1"))           /* cpu1 0: an FM-1 whose second core can't run the strings */

@@ -474,6 +474,8 @@ static void enter_uboot(const char *why)
     fm1_audio_stop();
     lcd_fill(0, 0, 240, 240, C_BLACK);
     draw_text_box(0, 110, 240, &FONT_S, why, C_WHITE, 1);
+    while (plat_store_tidy())                       /* as ota_commit: what's installed next may not know a quick save */
+        fm1_wdt_feed();
     fm1_delay_ms(20);
     usb_detach();
     fm1_delay_ms(30);
@@ -703,6 +705,17 @@ static uint32_t stack_used(const char *lo, const char *top)   /* bytes from the 
 }
 
 
+/* query 0x6D: the saves (plat_fm1.c st_stat), and the last one's whole time, ms (out of line: not on the main loop's
+ * stack, under every picture) */
+static __attribute__((noinline)) void dbg_saves(void)
+{
+    const uint32_t w[8] = {st_stat.us, st_stat.n[0], st_stat.n[1], st_stat.n[2], st_stat.folds, ui_save_ms, st_us_read, st_us_prog};
+    uint8_t b[32];
+    uint32_t i;
+    for (i = 0; i < 32u; i++)
+        b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
+    ota_send_msg(0x6D, b, sizeof b);
+}
 static void dbg_service(void)
 {
     uint32_t d = ota_take();
@@ -718,6 +731,8 @@ static void dbg_service(void)
         for (i = 0; i < 32u; i++)
             b[i] = (uint8_t)(w[i / 4u] >> (8u * (i % 4u)));
         ota_send_msg(0x7C, b, sizeof b);
+    } else if (d == 7u && ota_dec[2] == 0x6D) {
+        dbg_saves();
     } else if (d == 7u && ota_dec[2] == 0x7E) {
         const uint32_t w[8] = {om_dbg.cpu_q8, om_dbg.max_us, HALF_FRAMES * 1000000u / FS, om_dbg.late,
                                om_dbg.halves, om_dbg.nested, om_dbg.boots, om_dbg.last_us};
@@ -800,6 +815,8 @@ static void fm1_main(void)
         flash_ok = (uint8_t)fl_id_ok(FL_FAR(fl_jedec_ram)());   /* a known 1 MiB part, else RAM only */
         irq_restore(f);
         if (flash_ok) {
+            fl_plain_window_init();                 /* the store's area read in place (main.c st_peek), as fm1-base's */
+            st_window = 1;
             rs_boot();                              /* a restore's commit cut short by a power loss: finished (before
                                                      * the cleanup, as fm1-base's) */
             ota_boot_cleanup();
@@ -836,6 +853,8 @@ static void fm1_main(void)
     led_pos_init();
     plat_pressure_init();                           /* the scan tick owns the converter from here */
     dr_init();
+    while (plat_store_tidy())                       /* quick saves the power went off on: made whole, before any sound */
+        fm1_wdt_feed();
     project_load();                                 /* defaults when nothing (or another format) is saved */
     project_apply();
 #if OM_CPU2
