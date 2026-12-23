@@ -122,14 +122,36 @@ static int st_erase(uint32_t off)
     audio_silence();
     return fl_erase4k(off, &took);
 }
+static uint32_t st_us_prog;
 static int st_prog(uint32_t off, const void *src, uint32_t n)
 {
+    const uint32_t t = fm1_ticks();
+    int rc;
     if (!FL_STORE_OK(off, n))
         return -8;
     if (fl_cpu1_busy())
         return -21;
-    return fl_write(off, src, n);
+    rc = fl_write(off, src, n);
+    st_us_prog += (fm1_ticks() - t) / FM1_TICKS_PER_US;
+    return rc;
 }
+/* the store's area read in place, through the cache (fl_plain_window_init, at the start), as fm1-base's plat_data: no
+ * interrupts off, and much quicker than the driver's own read, a byte at a time. Only where a CRC checks what came */
+static uint8_t st_window;
+static uint32_t st_us_read;                   /* (query 0x6D, with st_us_prog) */
+static int st_peek(uint32_t off, void *dst, uint32_t n)
+{
+    const uint32_t t = fm1_ticks();
+    const uint8_t *p = (const uint8_t *)FL_XIP(off);
+    uint32_t i;
+    if (!st_window || !FL_STORE_OK(off, n))
+        return st_read(off, dst, n);
+    for (i = 0; i < n; i++)
+        ((uint8_t *)dst)[i] = p[i];
+    st_us_read += (fm1_ticks() - t) / FM1_TICKS_PER_US;
+    return 0;
+}
+#define ST_PEEK st_peek
 #include "storage.c"
 
 struct bootguard_s { uint32_t magic, failed, pending; };
@@ -178,6 +200,9 @@ static void ota_show(uint32_t step, int32_t code)
 }
 static void ota_commit(const uint8_t *parm)
 {
+    while (plat_store_tidy())                           /* the quick saves made whole first: another firmware, or an
+                                                         * older one, doesn't know them */
+        fm1_wdt_feed();
     bootguard.pending = 0;                              /* intentional reset */
     bootguard.failed = 0;                               /* a new install starts with a clean slate */
     usb_detach();

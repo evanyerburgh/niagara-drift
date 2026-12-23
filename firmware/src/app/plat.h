@@ -48,6 +48,11 @@ void plat_midi_out(uint32_t pkt);      /* queue one (audio ISR or main loop) */
 /* persistent storage (Felucca storage.c objects: A/B sectors, CRC, torn-write safe) */
 int plat_store_load(uint32_t obj, void *dst, uint32_t max);   /* bytes loaded, < 0 = none / bad */
 int plat_store_save(uint32_t obj, const void *src, uint32_t len);   /* 0 = ok; -10 held (a restore coming) */
+#define PLAT_STORE_FULL (-20)          /* a quick save that can't be: save it whole */
+void plat_store_quick(int on);         /* the saves from here on: 1 while a sound plays, only what changed, no erase and no
+                                        * cut (storage.c, QUICK NOTES), or PLAT_STORE_FULL; 0 whole */
+int plat_store_tidy(void);             /* all quiet: one step of making the quick ones whole (an erase, the audio cut);
+                                        * 1 more may be left, 0 nothing to do */
 int plat_store_held(void);             /* 1: a restore from USB is staged, saves wait (it restarts after) */
 #define PLAT_STORE_MAX 3840u           /* bytes per object */
 void *plat_store_buf(void);            /* the store's own buffer, PLAT_STORE_MAX bytes, 4-aligned: a load into it is in

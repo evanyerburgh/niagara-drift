@@ -10,6 +10,8 @@
   their filter sweeps still. Now the sweeps keep moving under it, its cutoffs come down an octave and the sub comes
   up more, so it's heavier, not brighter.
   Snarl (B4) made some sounds step back as it came in (Dreamhouse, by 6 dB): the drones come up a little with it now.
+  Saving while you play no longer dips the sound. A scene saved while stopped, just before switching off, is the one
+  the header names when the FM-1 is back on (it had named the one before).
 
 ## 0.5 (2026-12)
 
