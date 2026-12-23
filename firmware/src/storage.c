@@ -173,10 +173,15 @@ static int nq_blank(uint32_t off, uint32_t end)
     }
     return 1;
 }
-static int nq_head(uint32_t at, nq_hdr_t *h)   /* a committed note there: 0 */
+static int nq_good(uint32_t at, const nq_hdr_t *h)   /* a note's header, read from at: committed, whole */
 {
-    return st_read(nq_flash(at), h, sizeof *h) || h->magic != NQ_MAGIC || h->type >= OBJ_NOBJ || h->len > ST_PAYLOAD_MAX ||
-           h->size > NQ_ROOM - at - sizeof *h || h->hcrc != st_crc32(h, sizeof *h - 4u) ? -1 : 0;
+    return h->magic == NQ_MAGIC && h->type < OBJ_NOBJ && h->len <= ST_PAYLOAD_MAX && h->size <= NQ_ROOM - at - sizeof *h &&
+           h->hcrc == st_crc32(h, sizeof *h - 4u);
+}
+static int nq_head(uint32_t at, nq_hdr_t *h)   /* a committed note there: 0. The quick read: a save goes past every note
+                                                * before it, more of them the fuller the room */
+{
+    return ST_PEEK(nq_flash(at), h, sizeof *h) || !nq_good(at, h) ? -1 : 0;
 }
 static uint32_t nq_next(uint32_t at, uint32_t size)   /* where a note of that size ends */
 {
@@ -499,7 +504,7 @@ static int st_note(uint32_t obj, const void *src, uint32_t len)
         return -7;
     if ((rc = st_prog(nq_flash(at), &q, sizeof q)) != 0)
         return rc;
-    if (nq_head(at, &r) || r.hcrc != q.hcrc)
+    if (st_read(nq_flash(at), &r, sizeof r) || !nq_good(at, &r) || r.hcrc != q.hcrc)   /* (from the flash itself) */
         return -7;
     nq_at[obj] = (uint16_t)(at + 1u);
     nq_top = nq_next(at, q.size);
