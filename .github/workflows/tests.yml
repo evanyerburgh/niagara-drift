@@ -2,8 +2,8 @@
 # The host tests and the emulator on Linux, and what the engine costs against main. Only when the code changes: the
 # sound and screen check against main, which also reruns when a label changes, is same-samples.yml (ledger 13h,
 # 2026-11-08: one workflow for both showed host and cost as "skipped" on a label's run, over their pass).
-# The firmware itself can't build here (the JieLi SDK isn't redistributable): that stays ./build.sh on
-# the Mac, with tools/budget.py for the PR's budget line.
+# The firmware isn't built here: that stays ./build.sh on the Mac, with tools/budget.py for the PR's budget line
+# (firmware-build.yml builds it on Linux, as a release does, when the build itself changes).
 name: Tests
 
 on:

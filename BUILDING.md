@@ -41,8 +41,15 @@ The build makes three files in `build/`:
 ## Prerequisites (macOS)
 
 - Python 3 with Pillow: `pip3 install Pillow`
-- Docker Desktop. The JieLi toolchain is Linux x86-64 only; the build runs each tool in a
-  `linux/amd64` `debian:bookworm-slim` container (Rosetta on Apple silicon). Keep the source
+- The app's compiler: [pi32v2-llvm](https://github.com/jvitkauskas/pi32v2-llvm), an open LLVM for the FM-1's chip
+  (Apache-2.0 with LLVM exceptions), one fixed release, its SHA-256 checked. It runs natively, on a Mac or Linux:
+
+  ```
+  tools/get_open_toolchain.sh       # installs to ~/.pi32v2-llvm
+  ```
+
+- Docker Desktop. The update loader is built with JieLi's toolchain, which is Linux x86-64 only; the build runs each of
+  its tools in a `linux/amd64` `debian:bookworm-slim` container (Rosetta on Apple silicon). Keep the source
   tree in a folder Docker can share, e.g. under `/Users`.
 - The JieLi Linux toolchain (clang 4.0.1 for pi32v2, from JieLi's package server):
 
@@ -77,11 +84,15 @@ On macOS with podman instead of Docker, put a `docker` script that runs `exec po
 on your PATH. `OM_JOBS` (default 4) limits parallel compiles: a podman machine drops
 connections when many containers start at once.
 
+`OM_TOOLCHAIN=jieli ./build.sh` builds the app with JieLi's compiler instead, to compare. The sound is the same from both;
+the open one's image is about 13 KB smaller and the audio takes about 3 % less time.
+
 Build option: `OM_CDC=1` adds Felucca's USB serial function (off by default: one plain
 MIDI interface).
 
 The build also generates `build/gen/` (the font). It fails if a soft-double routine is linked
-(a `double` crept in) and checks the image, RAM and pool sizes.
+(a `double` crept in), if code that runs with the flash off reads the flash, or if a 64-bit multiply sits beside a load
+(a fault of the chip: felucca-bsp's `docs/CPU.md`), and checks the image, RAM, pool and stack sizes.
 
 ## Tests
 
@@ -118,7 +129,8 @@ is; so does [M-Flasher](https://github.com/jvitkauskas/m-flasher) (Windows too).
 1. The release's last PR merged on `main` (its CHANGELOG entry and version).
 2. Tag that commit `vX.Y` (or `vX.Y.Z`) and push the tag: `.github/workflows/release.yml` builds
    `./build.sh --release X.Y` on GitHub (identity FM-1_8XXYYZZ, what the installer checks and what the FM-1 reports
-   after an install), signs it and makes the release of that tag with `niagara-drift-X.Y.fwsc`.
+   after an install) with the compiler `tools/get_open_toolchain.sh` names, signs it and makes the release of that tag
+   with `niagara-drift-X.Y.fwsc`.
 3. `gh release download vX.Y -D build` for that same package, then, with the tag checked out,
    `tools/publish_pages.sh X.Y`: builds the emulator with that version, then the site with `tools/make_pages.py` (the
    emulator page as the front page, with Install / Download / Full manual / Source; the web installer at `install/`;

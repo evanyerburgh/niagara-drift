@@ -2,6 +2,8 @@
 
 ## 0.5.1 (2026-12)
 
+- **The screen keeps up better on the heaviest sounds** (the Strings with an engine on both drones). The firmware is
+  built with a newer compiler, which leaves the FM-1 more room. The sound is the same.
 - **Fixes:** MASTER past four-fifths made loud sounds quieter, up to 7 dB at full. Its drive is lighter now (half as
   much clipping or less) and full is the loudest it gets. Letting go of Tick on a sound with the Strings (Niagara)
   swelled them into the output's clip, gritty even at half MASTER; the swell stays, out of the clip.

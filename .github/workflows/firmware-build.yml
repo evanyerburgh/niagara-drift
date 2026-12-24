@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The firmware built on Linux as release.yml builds it, on a PR that changes the build itself (the compiler, the build
+# script, the release's workflow): so a release that wouldn't build is seen before its tag. Its SHA-256 is the one
+# `./build.sh --release 0.0-check` gives on the Mac from the same commit. The same steps as the shared builder's
+# (zvenson/fm1-build, MIT, build.yml at v1); nothing is signed or published.
+name: Firmware build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - build.sh
+      - tools/build.py
+      - tools/fm1pkg_make.py
+      - tools/get_open_toolchain.sh
+      - tools/stack_depth.py
+      - tools/stack_ir.py
+      - .github/workflows/release.yml
+      - .github/workflows/firmware-build.yml
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install Pillow
+      - name: JieLi's toolchain (the update loader) and the AC79 SDK
+        run: |
+          sh tools/get_toolchain.sh
+          for i in 1 2 3; do                     # (gitee.com drops a clone now and then: try again)
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            rm -rf ~/fw-AC79_AIoT_SDK
+            sleep 20
+          done
+          test -d ~/fw-AC79_AIoT_SDK
+      - name: The release's build
+        run: sh tools/get_open_toolchain.sh && ./build.sh --release 0.0-check
+      - run: sha256sum build/niagara-drift-0.0-check.fwsc | tee -a "$GITHUB_STEP_SUMMARY"

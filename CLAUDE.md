@@ -9,7 +9,7 @@ GitHub Actions. Personal notes go in `CLAUDE.local.md` (ignored).
 ```
 sh tests/run_tests.sh        # every host test, the scenarios, and the emulator if emcc is there
 sh host/build_host.sh        # the host simulator: build/host/omni_host SCRIPT.omni OUTDIR (WAVs, PNGs)
-./build.sh                   # the firmware (Docker, the JieLi toolchain and SDK): build/omni.fwsc
+./build.sh                   # the firmware (tools/get_open_toolchain.sh's compiler; Docker and JieLi's for the loader)
 sh web/emu/build.sh          # the browser emulator into build/emu
 tools/budget.py              # after ./build.sh: the PR's budget line against main
 tools/same_samples.py        # this tree's sounds and screens against main's: the same, or listen
@@ -46,6 +46,10 @@ Every firmware PR body carries `tools/budget.py`'s line, so a change's cost is s
 - `.ram_text` (code that runs with the flash off) makes no calls.
 - Registers are touched only in `firmware/hal/`.
 - `-ffp-contract=off` everywhere, so the host, the emulator and the device give the same samples.
+- Code that runs with the flash off reads nothing from it (a constant or a switch's table the compiler left there), and
+  no 64-bit multiply sits beside a load (a fault of the chip): move it to a `noinline` function.
+- The compiler is one fixed version (`tools/get_open_toolchain.sh`). A new one is a change to the firmware: the same
+  samples as the old one's in an emulator of the FM-1, then the heavy test on the device, before it's taken.
 
 ## Conventions
 
