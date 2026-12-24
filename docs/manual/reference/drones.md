@@ -17,7 +17,7 @@ The page you play from: each drone's level and cutoff; then its pitch and resona
 
 ## Drones
 
-<img class="shot" src="../../img/screen-play.png" width="240" alt="The Drones page: each drone's filter curve with its level in dB, its filter and key, and its note">
+<img class="shot" src="../../img/screen-play.png" width="240" alt="The Drones page: each drone's note over its filter curve; under it its level in dB, and its filter type and key">
 
 | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|
@@ -62,9 +62,10 @@ Low-pass (LP), band-pass (BP) or high-pass (HP), on a black key: [[A#3]] for dro
   fine offset.
 - **A fine offset stays** (with SEL, +3 cents stays +3 from note to note) until you change the Tuning; "fine +3" shows
   it.
-- **The pictures:** on Drones, each filter's curve, its level in dB under it, its note at the right; a drone that's out
-  or silent is a thin gray curve, and a quiet one dims. Every page that draws the drones does the same. On Pitch, drone I's wave above drone II's on one time line, so you
-  see their pitches side by side: at a fifth drone II runs three cycles to drone I's two, at an octave four.
+- **The pictures:** on Drones, the note you hear over each filter's curve; under it, the level in dB over Level, and the
+  filter type with its key over Cutoff. A drone that's out or silent is a thin gray curve, and a quiet one dims. Every
+  page that draws the drones does the same. On Pitch, drone I's wave above drone II's on one time line, so you see
+  their pitches side by side: at a fifth drone II runs three cycles to drone I's two, at an octave four.
 - **The ticks** above and below the waves mark where each cycle starts: drone I's under its wave, drone II's over
   its own, so the two rows face each other. Count them to see the interval (two of drone I's to three of drone II's
   is a fifth); in unison they line up.
@@ -72,7 +73,8 @@ Low-pass (LP), band-pass (BP) or high-pass (HP), on a black key: [[A#3]] for dro
   cents off a pure interval, drone II's wave slides slowly against drone I's, faster the further off; in tune, it
   stands still.
 - **With Shift** ([[E5]]) the knobs keep their own notes, as a key does under a pitch bend wheel. The note you hear is at
-  the right, by each drone's wave: the note on its way, then how far it moved and to where ("+5th → A2").
+  the right, by each drone's wave: the note on its way, then how far it moved and to where ("+5th → A2"). Drones
+  shows the note you hear too.
 - **Resonance and filter type on Pitch:** while you turn a resonance, or for a moment after you tap a filter key,
   that drone's filter curve grows to fill the picture, the other drone fading out under it, and the wave rides on
   it, rising over the resonance's peak; a white tick under it marks the cutoff. Let go and it slides back down to

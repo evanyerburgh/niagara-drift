@@ -16,6 +16,8 @@
   the header names when the FM-1 is back on (it had named the one before).
   Shift (E5) outlined both Pitch knobs on the Pitch page, as if a hand were on them, and showed the notes heard in
   their place. The knobs keep their own notes now, and the note heard is by each drone's wave ("+5th → A2").
+  The Drones page kept the knobs' notes while Shift moved the drones: it shows the notes heard now, alone over each
+  curve. The filter type and its key are under the curve, over Cutoff, so a key's name no longer sits beside a note.
   At a short delay Time with many repeats, the echoes' picture on Space and Details filled into a block of color; it
   stays separate lines.
 
