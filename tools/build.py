@@ -8,8 +8,9 @@
 Outputs in build/: omni.bin (app), loader/ota.bin (update loader, Felucca's, unchanged),
 omni.fwsc (package). See BUILDING.md for the toolchain and the SDK.
 
-The JieLi toolchain is Linux x86-64 only. JIELI_TOOLCHAIN points at it; on
-macOS (or with JIELI_DOCKER=1) each tool runs in a linux/amd64 container.
+The app is built with the open pi32v2 LLVM (tools/get_open_toolchain.sh), run natively; OM_TOOLCHAIN=jieli builds it with
+JieLi's compiler, to compare. The update loader is always built with JieLi's toolchain, which is Linux x86-64 only:
+JIELI_TOOLCHAIN points at it; on macOS (or with JIELI_DOCKER=1) each of its tools runs in a linux/amd64 container.
 """
 import argparse
 import hashlib
@@ -65,6 +66,100 @@ def toolchain():
     return Path(tc).resolve()
 
 
+# The app's compiler: the open pi32v2 LLVM (github.com/jvitkauskas/pi32v2-llvm), the release tools/get_open_toolchain.sh
+# names, run natively; OM_OPEN_TC: another one's bin/, to try it. OM_TOOLCHAIN=jieli: JieLi's, to compare. The same samples
+# from both (2026-12-23, in fm1-emu), for less CPU and flash. The update loader stays with JieLi's: it rewrites the flash,
+# and it's proven. After fm1-base's build.py (Charles Vestal, MPL-2.0; LICENSING.md).
+TOOLCHAIN = os.environ.get("OM_TOOLCHAIN", "open")
+OPEN = TOOLCHAIN == "open"
+OPEN_VERSION = re.search(r"^VERSION=(\S+)$", (SRC / "tools" / "get_open_toolchain.sh").read_text(), re.M).group(1)
+OPEN_CFLAGS = "-mllvm -unroll-threshold=100"     # its own unrolling overflows the RAM code (.ram_text) by 180 B
+
+
+def open_tc():
+    plat = {"Darwin": "macos", "Linux": "linux"}.get(platform.system(), platform.system())
+    arch = "arm64" if platform.machine() in ("arm64", "aarch64") else "x64"
+    d = Path(os.environ.get("OM_OPEN_TC") or
+             Path.home() / ".pi32v2-llvm" / f"pi32v2-llvm-{OPEN_VERSION}-{plat}-{arch}" / "bin").expanduser()
+    if not (d / "clang").exists() or not (d / "ld.lld").exists():
+        raise SystemExit(f"build: no compiler at {d} (run tools/get_open_toolchain.sh)")
+    return d.resolve()
+
+
+def open_dis(text, syms):
+    """llvm-objdump -d's text as JieLi's objdump prints it, for the checks that read it (check,
+    stack_depth.py): a function's label "name:" alone on its line (llvm-objdump:
+    "02000120 <name>:"), the address without leading zeros, and the annotations JieLi's gives:
+      - a branch "call N <name+0x4 : 2000124 >" (llvm-objdump: "<name+0x4>"; the target is the instruction's address +
+        its length + N, as JieLi's: checked against every branch to a symbol of one name in LOOM-8, 23,078 of them);
+      - a constant loaded by a long form (4 or 6 bytes) "r1 = 29392640 <name+0x2418 : 1c07f00 >": the nearest symbol at
+        or below it (llvm-objdump gives none; romref.py reads a load by its "<").
+    The compiler's local labels inside a function (.LBB*: a jump table's targets, .Ljta*: the table, ".L0 ": an if
+    block's) are no function's start: their label lines go, and a branch to one is named by the function it is in (as
+    JieLi's text: "<fn+0x5e8 : ...>"); a table's words then read as stack_depth.py reads them (word_table_end)"""
+    import bisect
+    tab = sorted({(int(m[1], 16), m[2]) for m in re.finditer(r"^([0-9a-f]+) [^\n]*?\t[0-9a-f]+ ([^\s]+)$", syms, re.M)
+                  if not m[2].startswith(".L")})
+    at = [a for a, _ in tab]
+    fns = sorted((int(m[1], 16), int(m[2], 16)) for m in re.finditer(r"^([0-9a-f]+) .{6}F \S+\t([0-9a-f]+) ", syms, re.M))
+    fn_at = [a for a, _ in fns]
+
+    def inside(a):                               # (strictly inside a function: not its start)
+        i = bisect.bisect_right(fn_at, a) - 1
+        return i >= 0 and fns[i][0] < a < fns[i][0] + fns[i][1]
+
+    def near(v):
+        i = bisect.bisect_right(at, v) - 1
+        if i < 0:
+            return f"0 : {v:x}"
+        return f"{tab[i][1]}+{v - tab[i][0]:#X} : {v:x}".replace("0X", "0x").replace("+0x0 :", " :")
+    out = []
+    label = re.compile(r"^([0-9a-f]+) <([^>]+)>:$")
+    line = re.compile(r"^\s*([0-9a-f]+):\s((?:[0-9a-f]{2} )+)\s*\t+(.*)$")
+    branch = re.compile(r"\b(?:call|goto) (-?\d+) <([^<>]+)>$")
+    load = re.compile(r"^(\w+) = (-?\d+)$")
+    for ln in text.splitlines():
+        m = label.match(ln)
+        if m:
+            if not (m[2].startswith(".L") and inside(int(m[1], 16))):
+                out += ["", f"{m[2]}:"]
+            continue
+        m = line.match(ln)
+        if not m:
+            out.append(ln)
+            continue
+        addr, raw, ins = int(m[1], 16), m[2], m[3]
+        size = len(raw.split())
+        b, ld = branch.search(ins), load.match(ins)
+        if b:
+            to = (addr + size + int(b[1])) & 0xFFFFFFFF
+            ins = ins[:b.start(2) - 1] + f"<{near(to)} >"
+        elif ld and size >= 4:
+            ins += f" <{near(int(ld[2]) & 0xFFFFFFFF)} >"
+        out.append(f" {addr:x}:    {raw:<18}\t{ins}")
+    return "\n".join(out) + "\n"
+
+
+def open_cflags():
+    return os.environ.get("OM_OPEN_CFLAGS", OPEN_CFLAGS)
+
+
+def open_tool(tool, rel):
+    """JieLi's tool and arguments -> the open toolchain's command"""
+    b = open_tc()
+    name = tool.rsplit("/", 1)[-1]
+    if tool in ("cc", "cxx"):       # (-mfprev1: JieLi's name for the FPU's revision, which the open one's r3 is)
+        return [str(b / ("clang" if tool == "cc" else "clang++")), "-target", "pi32v2",
+                *[a for a in rel if a != "-mfprev1" and not (a == "-c" and "-S" in rel)], *open_cflags().split()]
+    if name == "ld":
+        return [str(b / "ld.lld"), *rel]
+    if name == "objcopy":
+        return [str(b / "llvm-objcopy"), *rel]
+    if name == "objdump":
+        return [str(b / "llvm-objdump"), *[("--" + a[1:]) if a.startswith("-mcpu=") else a for a in rel]]
+    raise SystemExit(f"build: the open toolchain has no stand-in for JieLi's {tool}")
+
+
 def use_docker():
     native = platform.system() == "Linux" and platform.machine() in ("x86_64", "AMD64")
     return os.environ.get("JIELI_DOCKER", "0" if native else "1") == "1"
@@ -102,9 +197,11 @@ def _builder_start():
     return name
 
 
-def tc(tool, *args):
+def tc(tool, *args, app=False):
     """run a toolchain binary (pi32v2/bin/..., common/bin/...) with cwd SRC; paths relative to SRC"""
     rel = [str(Path(a).resolve().relative_to(SRC)) if isinstance(a, Path) else a for a in args]
+    if app and OPEN:
+        return run_tool(tool, open_tool(tool, rel))
     if tool == "cc":                # the toolchain's cc wrapper needs python3; call clang directly
         tool, rel = "pi32v2/bin/clang", ["-target", "pi32v2", *rel]
     elif tool == "cxx":             # C++ (the engines: Mutable Instruments' code)
@@ -113,6 +210,10 @@ def tc(tool, *args):
         cmd = ["docker", "exec", "-w", "/work", builder(), f"/opt/jieli/{tool}", *rel]
     else:
         cmd = [str(toolchain() / tool), *rel]
+    return run_tool(tool, cmd)
+
+
+def run_tool(tool, cmd):
     r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout + r.stderr)
@@ -122,10 +223,10 @@ def tc(tool, *args):
     return r.stdout
 
 
-def tc_all(*cmds):
+def tc_all(*cmds, app=False):
     # at most 4 at once: a podman machine drops concurrent container connections (ssh EOF)
     with ThreadPoolExecutor(min(len(cmds), int(os.environ.get("OM_JOBS", "4")))) as ex:
-        return list(ex.map(lambda c: tc(*c), cmds))
+        return list(ex.map(lambda c: tc(*c, app=app), cmds))
 
 
 def tools_py(name):
@@ -219,7 +320,7 @@ def source_id(flags):
     """the second core's build ID (main_fm1.c c2_start): a hash of the sources and the switches, so the same tree builds
     the same bytes (a release compares byte for byte with GitHub's) and any change to the code gives a new ID (the crash
     bar's only need)"""
-    h = hashlib.sha256(" ".join(map(str, flags)).encode())
+    h = hashlib.sha256(" ".join(map(str, [*flags, *([OPEN_VERSION, open_cflags()] if OPEN else [])])).encode())
     for f in sorted(fw_files()) + sorted(p for p in GEN.rglob("*") if p.is_file()):
         h.update(str(f.relative_to(SRC)).encode() + b"\0" + f.read_bytes())
     return h.hexdigest()[:8]
@@ -289,11 +390,11 @@ def build_app():
             ir = Path(str(u[-1])).with_suffix(".opt.ll")
             units.append((u[0], "-S", "-emit-llvm", *u[1:-1], ir))
             IR_FILES.append(ir)
-    tc_all(*units)
+    tc_all(*units, app=True)
     elf = OUT / "omni.elf"
     # unreferenced functions (each in its own section: -ffunction-sections) are dropped: the DSP keeps
     # mono reference paths for the host tests that the firmware no longer calls
-    tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", "-T", FW / "app.ld", *objs, "-o", elf)
+    tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", "-T", FW / "app.ld", *objs, "-o", elf, app=True)
     for sect in ("text.bin", "data.bin", "ramtext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt, r3 = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
@@ -302,8 +403,10 @@ def build_app():
                                    ("common/bin/objdump", "-t", elf),
                                    ("common/bin/objdump", "-d", elf),
                                    ("common/bin/objdump", "-d", "-j", ".ram_text", elf),
-                                   ("common/bin/objdump", "-d", "-mcpu=r3", elf))   # (the stack check's: r3 decodes
-    (OUT / "omni.dis").write_text(dis)                                            # the FPU's and the tables' ends)
+                                   ("common/bin/objdump", "-d", "-mcpu=r3", elf), app=True)   # (the stack check's: r3
+    if OPEN:                                                                      # decodes the FPU's and the tables' ends)
+        dis, rt, r3 = open_dis(dis, syms), open_dis(rt, syms), open_dis(r3, syms)
+    (OUT / "omni.dis").write_text(dis)
     (OUT / "omni_r3.dis").write_text(r3)
 
     def symv(name):
@@ -328,6 +431,39 @@ def build_app():
 def symv_safe(syms, name):
     m = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
     return int(m.group(1), 16) if m else 0
+
+
+def mul64_near_loads(dis, window=4):
+    """functions with a load in flight beside a 32x32->64-bit multiply (rN_rM = rA * rB): one up to two instructions
+    before it, or one after it before its product is used. On the FM-1 such code now and then leaves a register a bit off
+    (felucca-bsp docs/CPU.md); a multiply in a helper of its own (noinline) is clear of it. fm1-base's (MPL-2.0)"""
+    found, fn, body = [], "", []
+
+    def scan():
+        for i, ins in enumerate(body):
+            m = re.match(r"(r\d+)_(r\d+) [+-]?= r\d+ \* r\d+", ins)
+            if not m:
+                continue
+            if any(re.search(r"= [hbd]?\[", b) for b in body[max(0, i - 2):i] if not re.search(r"\bcall\b", b)):
+                return True
+            for b in body[i + 1:i + 1 + window]:
+                if any(re.search(r"(?<![A-Za-z0-9])" + r + r"(?![0-9])", b) for r in m.groups()):
+                    break                       # the product used: the multiply has finished
+                if re.search(r"= [hbd]?\[", b):
+                    return True
+        return False
+
+    for ln in dis.splitlines() + ["end:"]:
+        mm = LINE.match(ln)
+        if mm:
+            body.append(mm.group(3))
+            continue
+        m2 = re.match(r"^([A-Za-z_.$][\w.$]*):$", ln.strip())
+        if m2 and not m2.group(1).startswith(".GJT"):   # (a jump table's piece: still the function before it)
+            if scan():
+                found.append(fn)
+            fn, body = m2.group(1), []
+    return found
 
 
 def check(img, syms, dis, rt):
@@ -366,6 +502,21 @@ def check(img, syms, dis, rt):
     else:
         notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls outside "
                      f".app_ram ({ar[1] - ar[0]} B of RAM code for speed)")
+    # and it reads nothing there: a constant or a switch's table the compiler left in the flash would be read with it off
+    flash = []
+    for ln in rt.splitlines():
+        mm = LINE.match(ln)
+        if mm and not ar[0] <= int(mm.group(1), 16) < ar[1] and not in_c1(ln):
+            flash += [ln.strip() for v in re.findall(r"(?<![\w.])(0x[0-9a-f]+|-?\d{7,})", re.sub(r"<[^>]*>", "", mm.group(3)))
+                      if 0x02000000 <= int(v, 0) & 0xFFFFFFFF < 0x02100000]
+    if flash:
+        errors.append(f".ram_text reads the flash it runs without: {flash[:3]}")
+    mul64 = mul64_near_loads(dis)
+    if mul64:
+        errors.append(f"64-bit multiplies beside loads (felucca-bsp docs/CPU.md: a register a bit off now and then; move "
+                      f"each to a noinline function): {', '.join(mul64[:8])}")
+    if not flash and not mul64:
+        notes.append("no flash read in code that runs without it, no 64-bit multiply beside a load")
     if symv_safe(syms, "_rt_end") - 0x01C00000 > RT_LEN:
         errors.append(f"RAM code past its {RT_LEN // 1024} KB region")
     if os.environ.get("OM_PLAITS", "1") == "1" and os.environ.get("OM_RAM_CODE", "1") == "1":
@@ -503,6 +654,9 @@ def main():
     ap.add_argument("--release", metavar="X.Y[.Z]", help="release build: identity FM-1_8XXYYZZ, version string X.Y[.Z]")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
+    if TOOLCHAIN not in ("open", "jieli"):
+        raise SystemExit(f"OM_TOOLCHAIN={TOOLCHAIN}: open (the default) or jieli")
+    print("compiler:", open_tc().parent.name if OPEN else "JieLi's")
     name = "omni.fwsc"
     if a.release:
         # identity FM-1_8 + major, minor, patch as two digits each (0.1 -> FM-1_8000100): FM-1 is the

@@ -3,7 +3,8 @@
 # Firmware Hub's shared builder (zvenson/fm1-build, MIT; at v1, the tag the hub has reviewed), as Melodee and Shine On
 # do. The hub shows "Built by GitHub Actions from <commit>, signed" only for packages this workflow attested.
 # Push a tag vX.Y (on main, after the release PR): it builds ./build.sh --release X.Y on Linux (JieLi's toolchain, the
-# AC79 SDK at AC79NN_SDK_V1.2.1_2023-12-13, as BUILDING.md), attests the package and makes the release of that tag;
+# AC79 SDK at AC79NN_SDK_V1.2.1_2023-12-13, as BUILDING.md; the app's compiler from tools/get_open_toolchain.sh, a fixed
+# version, its SHA-256 checked: the shared builder brings JieLi's only), attests the package and makes the release of that tag;
 # then the release skill gives the release its title and notes and publishes the site from that same file.
 # Check a package: gh attestation verify niagara-drift-X.Y.fwsc --repo evanyerburgh/niagara-drift
 #   --signer-workflow zvenson/fm1-build/.github/workflows/build.yml
@@ -19,5 +20,5 @@ jobs:
       id-token: write
       attestations: write
     with:
-      build: ./build.sh --release "${GITHUB_REF_NAME#v}"
+      build: sh tools/get_open_toolchain.sh && ./build.sh --release "${GITHUB_REF_NAME#v}"
       packages: build/niagara-drift-*.fwsc
