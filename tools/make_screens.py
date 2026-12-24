@@ -4,7 +4,8 @@
 # show something) and puts each button's page, or its two pages side by side, in docs/img/page-<name>.png, and each
 # page alone in docs/img/screen-<shot>.png (the manual's Reference, a picture in each page's section);
 # and draws the FM-1 itself (the emulator's geometry, the Drones page on its screen) with what every knob,
-# button and key does in Niagara Drift written on it: docs/img/panel.png.
+# button and key does in Niagara Drift written on it: docs/img/panel.png; the same FM-1 on the link preview's poster
+# (web/emu/og.png).
 #   sh host/build_host.sh && python3 tools/make_screens.py
 import os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -72,6 +73,7 @@ def main():
     dst = os.path.join(ROOT, "docs", "img", "panel.png")
     pm.save(dst, optimize=True)
     print("panel:", os.path.relpath(dst, ROOT), pm.size)
+    link_preview(pm)
     for part, box in PARTS.items():                            # its sections, for the manual's Reference
         dst = os.path.join(ROOT, "docs", "img", "panel-%s.png" % part)
         pm.crop(tuple(int(round(v * 2.6)) for v in box)).save(dst, optimize=True)
@@ -97,6 +99,23 @@ BLACK = [(["Partner"], AMBER), (["Sub"], AMBER), (["Filter"], AMBER), (["Pitch",
 
 
 PARTS = {"buttons": (560, 154, 978, 312), "knobs": (560, 46, 978, 154), "left": (44, 52, 290, 324), "keys": (30, 334, 970, 616)}   # in panel units
+
+
+def link_preview(pm):
+    """The FM-1 on the poster shared links show, 484 x 308 at (665, 159): only what the panel covers whole is drawn, so
+    the poster, the shadow and the edge stay, and a second run changes nothing. (Drawn by hand until 0.5, it still
+    showed 0.2's panel.)"""
+    dst, at, size = os.path.join(ROOT, "web", "emu", "og.png"), (665, 159), (484, 308)
+    fm1 = pm.crop(pm.getchannel("A").getbbox())
+    flat = Image.new("RGB", fm1.size, fm1.getpixel((fm1.width // 2, 20))[:3])
+    flat.paste(fm1, mask=fm1.getchannel("A"))
+    old = Image.open(dst).convert("RGB")
+    new = old.copy()
+    new.paste(flat.resize(size, Image.LANCZOS), at,
+              fm1.getchannel("A").resize(size, Image.BOX).point(lambda a: 255 if a == 255 else 0))
+    if new.tobytes() != old.tobytes():
+        new.save(dst, optimize=True)
+    print("link preview:", os.path.relpath(dst, ROOT))
 
 
 def panel(play_png):
