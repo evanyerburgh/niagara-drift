@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the same-samples check (tools/same_samples.py): the Drones page: the note heard alone over each curve, Shift (E5)
+# moving it, on its way and there; under the curve the level over Level, the filter and its key over Cutoff. The widest
+# notes, band-pass and high-pass, a pitch in Hz, a Tuning's note, drone II out, stopped. No expectations.
+plainstart
+notips
+set 74 0
+set 71 0
+tap PLAY
+wait 2500
+shot drones-note.png
+tapkey w13
+wait 1500
+shot drones-note-arriving.png
+wait 9000
+shot drones-note-there.png
+set 0 5400
+set 21 6100
+tapkey b2
+tapkey b2
+tapkey b7
+tapkey b7
+tapkey b7
+wait 2500
+shot drones-note-wide.png
+set 110 2
+wait 2500
+shot drones-note-19.png
+set 110 0
+tapkey w13
+wait 12000
+set 0 -2600
+set 72 1
+wait 6000
+shot drones-note-hz-out.png
+tap PLAY
+wait 9000
+shot drones-note-stopped.png
