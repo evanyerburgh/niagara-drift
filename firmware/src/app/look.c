@@ -1012,8 +1012,8 @@ static void lk_pic_drones1(void)
 
 /* -------------------------------- Drones' picture (Drones 2's until v0.3) --- */
 /* each drone's filter curve (its resonance's peak growing) as six strands, the last six pictures' cutoffs (an LFO or
- * Drift on it fans them), in place at any level, closing up and dimming toward silence (Evan, 2026-11-02); its
- * level in dB under it */
+ * Drift on it fans them), in place at any level, closing up and dimming toward silence (Evan, 2026-11-02); the note
+ * heard over it, its level in dB and the filter's mode and key under it */
 
 /* one drone's filter curve, five strands of the last pictures' cutoffs, closing up and dimming toward silence; silent,
  * one thin gray line where it was (Drones, and Pitch while a Reso knob turns) */
@@ -1066,44 +1066,43 @@ static void lk_pic_drones2(void)
     const int32_t top = 2 + (int32_t)LK_F_DRONE.h + 4, bot = LK_PIC_H - (int32_t)LK_F_SMALL.h - 6;
     int g;
     lk_halves();
-    for (g = 0; g < DR_NGROUPS; g++) {         /* the filter's mode beside the drone's name, and its key (Evan,
-                                                * 2026-11-02: the curve shows it, the key says where), as Sub · Drive;
-                                                * at the half's right its note, small, read-only (Evan, 2026-11-08: so
-                                                * the main page says where the drones are) */
+    for (g = 0; g < DR_NGROUPS; g++) {
         static const char *const MODE[3] = {"LP", "BP", "HP"};
-        const int32_t base = 2 + LK_B(LK_F_DRONE), x1 = (g ? 130 : 10) + text_w(&LK_F_DRONE, g ? "II" : "I") + 6;
+        const int32_t x0 = g ? 130 : 10, xr = g ? 232 : 112, base = 2 + LK_B(LK_F_DRONE),
+                      low = LK_PIC_H - (int32_t)LK_F_SMALL.h - 2 + LK_B(LK_F_SMALL);
+        const float l = lk_level(g), db = l > 1e-4f ? 6.0206f * fm_log2f(l) : -99.0f, gp = dr_gest_pitch(g) * 100.0f;
         const int m = gpar(g, GP_MODE);
+        const char *mode = MODE[(unsigned)m < 3u ? m : 0], *key = LK_BKEY[g ? 7 : 2];
         char t[16], *q;
-        const int32_t ke = lk_key(cv_text(x1, base - LK_B(LK_F_SMALL), &LK_F_SMALL, MODE[(unsigned)m < 3u ? m : 0],
-                                          LK_DRONE[g]) + 5, base, LK_BKEY[g ? 7 : 2]);
-        const felucca_font_t *f;
-        dr_param_text(DR_GP(g, GP_PITCH), lk_drone_pitch(g), t);
-        for (q = t; *q && *q != ' '; q++)      /* the note; its cents are the Pitch page's */
+        int32_t fx;
+        lk_curve(g, x0, top, bot);
+        /* the note heard alone over the curve, Shift's move in it (Evan, 2026-12-24; the knob's own, 2026-11-08, "so
+         * the main page says where the drones are", until then): no knob here sets it. Its cents are Pitch's */
+        dr_param_text(DR_GP(g, GP_PITCH), lk_drone_pitch(g) + (int)(gp + (gp < 0.0f ? -0.5f : 0.5f)), t);
+        for (q = t; *q && *q != ' '; q++)
             ;
         *q = 0;
-        f = (g ? 230 : 112) - text_w(&LK_F_SMALL, t) >= ke + 4 ? &LK_F_SMALL : &FONT_U2;   /* too wide for the key
-                                                * box beside it ("F#5", "2.7Hz"): the units' size (Evan's rule) */
-        cv_text((g ? 230 : 112) - text_w(f, t), base - (f == &FONT_U2 ? LK_B(FONT_U2) : LK_B(LK_F_SMALL)), f, t,
-                LK_DRONE[g]);
-    }
-    for (g = 0; g < DR_NGROUPS; g++) {
-        const int32_t x0 = g ? 130 : 10;
-        const float l = lk_level(g), db = l > 1e-4f ? 6.0206f * fm_log2f(l) : -99.0f;
-        char t[12];
-        lk_curve(g, x0, top, bot);
+        cv_text(xr - text_w(&LK_F_SMALL, t), base - LK_B(LK_F_SMALL), &LK_F_SMALL, t, LK_DRONE[g]);
+        /* under it, each over its own knob: the level heard over Level, the filter and its key over Cutoff (Evan,
+         * 2026-12-24: by the note, "A#3" and "D3" were two note names in a row). "dB" a size under its number, "stopped"
+         * two and squeezed: as big as leaves 7 px before the filter ("-15 dB", "HP [A#4]": 107 px a half; at 13 px
+         * the unit was too small on the FM-1) */
+        fx = (g ? 235 : 117) - (text_w(&LK_F_SEL, key) + 6) - 4 - text_w(&LK_F_SMALL, mode);
         if (db > -60.0f) {                     /* "-10 dB" */
-            char *q = t;
-            *q++ = '-';
-            itoa_u((uint32_t)(int)(-db + 0.5f), q);
-            while (*q)
-                q++;
-            scopy(q, " dB");
-            if (db > -0.5f)
-                scopy(t, "0 dB");
+            const uint32_t n = db > -0.5f ? 0u : (uint32_t)(int)(-db + 0.5f);
+            q = t;
+            if (n)
+                *q++ = '-';
+            itoa_u(n, q);
+            cv_text(cv_text(x0, low - LK_B(LK_F_SMALL), &LK_F_SMALL, t, LK_DRONE[g]) + 2, low - LK_B(FONT_Q17), &FONT_Q17,
+                    "dB", LK_DRONE[g]);
         } else {
-            scopy(t, ui.playing ? "silent" : "stopped");
+            const char *w = ui.playing ? "silent" : "stopped";
+            cv_track = x0 + text_w(&FONT_XS, w) + 7 > fx ? -1 : 0;
+            cv_text(x0, low - LK_B(FONT_XS), &FONT_XS, w, LK_DRONE[g]);
+            cv_track = 0;
         }
-        cv_text(x0 + 2, LK_PIC_H - (int32_t)LK_F_SMALL.h - 2, &LK_F_SMALL, t, LK_DRONE[g]);
+        lk_key(cv_text(fx, low - LK_B(LK_F_SMALL), &LK_F_SMALL, mode, LK_DRONE[g]) + 4, low, key);
     }
 }
 
