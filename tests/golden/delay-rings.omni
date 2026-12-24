@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# the same-samples check (tools/same_samples.py): the delay's rings from its shortest time to its longest, many repeats
+# (Grain, Drive up), then fewer, then Ping-pong and Wide, then runaway: lines at every time, never one block of color.
+# No expectations.
+plainstart
+notips
+page 14
+set 62 80
+set 94 4
+set 98 80
+set 61 80
+set 60 0
+wait 400
+shot delay-rings-many-0.png
+set 94 4
+set 98 80
+set 61 80
+set 60 40
+wait 400
+shot delay-rings-many-40.png
+set 94 4
+set 98 80
+set 61 80
+set 60 80
+wait 400
+shot delay-rings-many-80.png
+set 94 4
+set 98 80
+set 61 80
+set 60 163
+wait 400
+shot delay-rings-many-163.png
+set 94 0
+set 98 0
+set 61 55
+set 60 0
+wait 400
+shot delay-rings-fewer-0.png
+set 94 0
+set 98 0
+set 61 55
+set 60 40
+wait 400
+shot delay-rings-fewer-40.png
+set 94 0
+set 98 0
+set 61 55
+set 60 80
+wait 400
+shot delay-rings-fewer-80.png
+set 94 2
+set 98 0
+set 61 80
+set 60 0
+wait 400
+shot delay-rings-pingpong-0.png
+set 94 1
+set 98 0
+set 61 80
+set 60 0
+wait 400
+shot delay-rings-wide-0.png
+set 94 0
+set 98 0
+set 61 95
+set 60 0
+wait 400
+shot delay-rings-runaway-0.png

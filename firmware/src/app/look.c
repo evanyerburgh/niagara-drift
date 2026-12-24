@@ -25,6 +25,7 @@ _Static_assert(240u * LK_PIC_H <= CV_MAX && 240u * LK_VAL_H <= CV_MAX && 240u * 
 #define LK_CORAL RGB(255, 143, 115)          /* the SWELL badge */
 #define LK_FX RGB(120, 173, 255)              /* the FX blue (the Delay board's left echoes): freeze */
 #define LK_SWELL RGB(255, 169, 146)          /* the Swell page's selected knob: its outline and name */
+#define LK_GOLD888 0xFFD04Au
 #define LK_GOLD RGB(255, 208, 74)            /* scenes, Presets, blends, tips */
 #define LK_VIOLET RGB(201, 166, 255)         /* the LFO */
 #define LK_NEUTRAL RGB(232, 228, 240)        /* the global keys, the system */
@@ -2725,9 +2726,9 @@ static void lk_ring_tilt(int32_t cx, int32_t cy, float rx, float ry, int tilt, u
 /* the echoes as ripples out from the sound (a full ring, white) on a time axis that opens out near it (x 24 +
  * 29 ln(1 + t / 0.1 s): 2 s at x 112, so short and long times both read); each repeat a half-ring as big as it's still
  * loud (40 sqrt(wet fb^k), an eighth as wide), the left channel's opening up in the FX blue and the right's down in aqua,
- * each dimmer as it ages, drawn while over -26 dB; Drive thickens the lines. Wide: the right at 0.75 of the time;
- * Ping-pong: odd repeats left, even right; Grain jittered, Self stretching (as the engine). Past Repeats 85 they stop
- * shrinking: runaway, in the header, the repeats past the third drawn thinner and dimmer */
+ * each dimmer as it ages, drawn while over -26 dB; Drive thickens the lines, until they'd touch (then thin). Wide: the
+ * right at 0.75 of the time; Ping-pong: odd repeats left, even right; Grain jittered, Self stretching (as the engine).
+ * Past Repeats 85 they stop shrinking: runaway, in the header, the repeats past the third drawn thinner */
 static float lk_dly_x(float ms) { return 27.0f + 29.0f * fm_logf(1.0f + ms * 0.01f); }   /* 2 s at x 115 */
 static void lk_pic_delay(void)
 {
@@ -2746,24 +2747,32 @@ static void lk_pic_delay(void)
     cv_text(2, 92, &LK_F_SMALL, "R", LK_LABEL);
     lk_ring(26, mid, 4.0f, 40.0f, 0, w, LK_INK);   /* the sound, clear of L / R (Evan, 2026-11-17) */
     for (side = 0; side < 2; side++) {
-        float a = 1.0f;
+        float a = 1.0f, gx = -99.0f;           /* the last ring drawn, by its time alone (not Grain's jitter) */
+        int thin = 0;
         const float step = ms * (side && ty == 1 ? 0.75f : 1.0f);
         for (k = 1; k < 40; k++) {
             const int heard = ty != 2 || (k & 1) != side;   /* ping-pong: odd repeats on the left, even on the right */
             const float t = step * (float)k;
             const float x = lk_dly_x(t) + 0.5f * (float)echo_shift(ty, k);
-            float hgt, age, late;
+            const float gap = lk_dly_x(t) - gx;
+            float hgt, age;
             a *= fb;
             hgt = 40.0f * fm_sqrtf(wet * a);
             if (x > 115.0f || wet * a < 0.0025f)   /* off the axis, or under -26 dB */
                 break;
             if (!heard)
                 continue;
+            /* a short time with many repeats: thin rings from where they'd touch, at least a black line apart, so they
+             * read as lines and not one block of color (Evan's pick of three, 2026-12-23) */
+            if (gap < (float)w + 3.0f)
+                thin = 1;
+            if (thin && gap < 3.0f)
+                continue;
+            gx = lk_dly_x(t);
             age = fm_minf((float)(k - 1) * 0.1f, 1.0f);
-            late = run && k > 3 ? fm_minf((float)(k - 3) * 0.125f, 1.0f) : 0.0f;   /* runaway: past the first
-                                                                                   * three, thinner and dimmer */
-            lk_ring((int32_t)(x + 0.5f), side ? mid + 1 : mid, hgt * 0.125f, hgt, side ? 2 : 1, late > 0.0f ? w / 2 : w,
-                    lk_mix(0x07060Bu, lk_mix888(C[side][0], C[side][1], age), 1.0f - 0.4f * age - 0.35f * late));
+            lk_ring((int32_t)(x + 0.5f), side ? mid + 1 : mid, hgt * 0.125f, hgt, side ? 2 : 1,
+                    thin ? 1 : run && k > 3 ? w / 2 : w,   /* runaway: past the first three, thinner */
+                    lk_mix(0x07060Bu, lk_mix888(C[side][0], C[side][1], age), fm_maxf(1.0f - 0.4f * age, 0.8f)));
         }
     }
     /* the axis's length (2 s) isn't written on the screen: it read as the delay's Time (the 0.4 QA; Evan, 2026-12-01:
@@ -2908,6 +2917,48 @@ static void lk_pic_space(void)
 #define LK_BED_SHAPE 0.5f                       /* the filter's -24 .. 0 dB share of the bed; the resonance the rest */
 #endif
 static const uint32_t LK_DRONE888[2] = {0xFF9A1Fu, 0x1FC8FFu};   /* LK_DRONE's, 0xRRGGBB (to dim it) */
+static void lk_shift_name(int g, int ct, char *t);
+/* Shift moving drone g: the note heard, at its lane's right, on its way; once there, how far and to where, "+5th → A2".
+ * The knob keeps its own note below, as a key held while the pitch wheel bends it (Evan, 2026-12-23; until then the
+ * card took the note heard, lit as if a hand were on it). x0: the lane's words at the left end there */
+static void lk_shift_tag(int g, int32_t x0, int32_t base, uint16_t nc, float fo)
+{
+    const float gp = dr_gest_pitch(g);
+    const int ct = (int)(gp * 100.0f + (gp < 0.0f ? -0.5f : 0.5f)),
+              there = fm_fabsf(gp - dr_shift_semi(g)) < 0.005f;
+    const uint16_t gold = lk_mix(0x07060Bu, LK_GOLD888, fo);
+    const felucca_font_t *f = &LK_F_SMALL;
+    char t[24], u[16];
+    int32_t x, wt;
+    if (!ct)
+        return;
+    lk_text(DR_GP(g, GP_PITCH), lk_drone_pitch(g) + ct, t);
+    if (!there) {                              /* gliding: in one place, however wide its cents are (nothing jumps) */
+        x = 231 - text_w(f, "Bb2 +44");
+        if (x >= x0 + 6)
+            cv_text(x, base - LK_B(LK_F_SMALL), f, t, nc);
+        return;
+    }
+    lk_shift_name(g, proj.par[P_SHIFT_MOVE] - DR_SHIFT_MID, u);
+    wt = text_w(f, t);
+    x = 231 - wt - 21 - text_w(f, u);
+    if (x < x0 + 6) {                          /* beside a long interval ("2 8ve 5th"): a size down */
+        f = &FONT_XS;
+        wt = text_w(f, t);
+        x = 231 - wt - 21 - text_w(f, u);
+        if (x < x0 + 6 && (ct >= 50 || ct <= -50)) {   /* a Tuning's long ratio (Partch): the familiar name */
+            lk_interval(u + 1, ct < 0 ? -ct : ct);
+            f = &LK_F_SMALL;
+            wt = text_w(f, t);
+            x = 231 - wt - 21 - text_w(f, u);
+        }
+    }
+    cv_text(231 - wt, base - (f == &FONT_XS ? LK_B(FONT_XS) : LK_B(LK_F_SMALL)), f, t, nc);
+    if (x < x0 + 6)                            /* and still: the note alone */
+        return;
+    lk_harrow(231 - wt - 16, base - 5, 10, 1, gold);
+    cv_text(x, base - (f == &FONT_XS ? LK_B(FONT_XS) : LK_B(LK_F_SMALL)), f, u, gold);
+}
 static void lk_pitch_lanes(void)
 {
     const float p1 = dr_pitch[0] + dr_mac_pitch(0), p2 = dr_pitch[1] + dr_mac_pitch(1);
@@ -2962,8 +3013,8 @@ static void lk_pitch_lanes(void)
         x = cv_text(10, ly + 2, &LK_F_DRONE, g ? "II" : "I", nc) + 6;
         if (over[g]) {                         /* "BP [A#3]", the interval giving way meanwhile */
             const int m = gpar(g, GP_MODE);
-            lk_key(cv_text(x, base - LK_B(LK_F_SMALL), &LK_F_SMALL, MODE[(unsigned)m < 3u ? m : 0], nc) + 5,
-                   base, LK_BKEY[g ? 7 : 2]);
+            x = lk_key(cv_text(x, base - LK_B(LK_F_SMALL), &LK_F_SMALL, MODE[(unsigned)m < 3u ? m : 0], nc) + 5,
+                       base, LK_BKEY[g ? 7 : 2]);
         } else if (g) {
             char t[24];
             const int c1 = proj.par[DR_GP(0, GP_PITCH)],
@@ -2975,8 +3026,9 @@ static void lk_pitch_lanes(void)
                 lk_arrow(x, base - 1, 11, c2 > c1, nc);
                 x += 13;
             }
-            cv_text(x, base - LK_B(LK_F_SMALL), &LK_F_SMALL, t, nc);
+            x = cv_text(x, base - LK_B(LK_F_SMALL), &LK_F_SMALL, t, nc);
         }
+        lk_shift_tag(g, x, base, nc, fo);
         {   /* its Reso turning or its filter key tapped: the filter's curve as a still, thin line, a river bed, and
              * the wave flowing on it as the river, its middle following the bed (Evan, 2026-11-17: "a river bed where
              * the wave form is a moving river") */
@@ -3465,6 +3517,38 @@ static void lk_swing(char *q, float x, const char *unit)   /* "±3.6 oct", "±12
     scopy(q, unit);
 }
 
+/* Shift's move of drone g, set to ct cents over drone I: "+5th", "-m3". On a note of the Tuning its interval by name
+ * (Evan, 2026-11-07), on another Tuning in its own terms (ledger 3a: "+11\19", "+3/2"), else the nearest 12-tone
+ * name; off the notes its cents ("+503c"). On an uneven Tuning drone II's as many notes can be another interval */
+static void lk_shift_name(int g, int ct, char *t)
+{
+    const int tn = proj.par[P_TUNING], p1 = proj.par[DR_GP(0, GP_PITCH)], on = dr_shift_on(tn, p1, ct);
+    int a, n;
+    if (g && on) {
+        const float m = dr_shift_semi(g) * 100.0f;
+        ct = (int)(m + (m < 0.0f ? -0.5f : 0.5f));
+    }
+    if (!ct) {
+        scopy(t, "none");
+        return;
+    }
+    a = ct < 0 ? -ct : ct;
+    *t++ = ct < 0 ? '-' : '+';
+    if (on) {
+        n = lk_tun_note(tn, lk_drone_pitch(g));
+        if (dr_tun_name(tn, p1, n, n + ct, t))
+            return;
+        if (a >= 50) {                         /* (under a quarter tone: its cents) */
+            lk_interval(t, a);
+            return;
+        }
+    }
+    itoa_u((uint32_t)a, t);
+    while (*t)
+        t++;
+    scopy(t, "c");
+}
+
 /* on a Tuning other than 12-tone and Quarter */
 static int lk_tuned(void) { return proj.par[P_TUNING] != DR_TUN_12 && proj.par[P_TUNING] != DR_TUN_24; }
 static int lk_line2(int p, int v, char *t, char *t2)
@@ -3520,32 +3604,8 @@ static int lk_line2(int p, int v, char *t, char *t2)
         }
         return 0;
     }
-    if (p == P_SHIFT_MOVE) {                   /* plain cents, the fourths and fifths named under them */
-        const int ct = v - DR_SHIFT_MID, a = ct < 0 ? -ct : ct;
-        if (!ct) {
-            scopy(t, "none");
-            return 0;
-        }
-        q = t;
-        *q++ = ct < 0 ? '-' : '+';
-        if (dr_shift_on(proj.par[P_TUNING], proj.par[DR_GP(0, GP_PITCH)], ct)) {
-            /* on a note of the Tuning: its interval by name (Evan, 2026-11-07); on another Tuning in its own terms
-             * (ledger 3a: "+11\19", "+3/2"), else the nearest 12-tone name */
-            static const char *const N[8] = {"", "m2", "M2", "m3", "M3", "4th", "tritone", "5th"};
-            const int n = (a + 50) / 100, tn = proj.par[P_TUNING], p1 = proj.par[DR_GP(0, GP_PITCH)],
-                      g1 = lk_tun_note(tn, p1);
-            if (dr_tun_name(tn, p1, g1, g1 + ct, q))
-                return 0;
-            scopy(q, N[n < 8 ? n : 7]);
-            if (!n)                            /* under a quarter tone: its cents */
-                goto cents;
-            return 0;
-        }
-cents:
-        itoa_u((uint32_t)a, q);
-        while (*q)
-            q++;
-        scopy(q, "c");
+    if (p == P_SHIFT_MOVE) {
+        lk_shift_name(0, v - DR_SHIFT_MID, t);
         return 0;
     }
     if (p == P_WSCALE) {                       /* "Minor / pent", "5ths + / 8ves" */
@@ -3758,12 +3818,6 @@ static void lk_values(void)
     const int held = (int)(ui.btn >> B_SEL & 1u);
     uint32_t h = hash(2166136261u, 0x4C56u | ui.view << 16 | (uint32_t)(proj.par[P_PLOCK] != 0) << 21 |
                                        (uint32_t)proj.par[P_PLINK] << 22 | (uint32_t)held << 23), i;
-    int sh[G];
-    for (i = 0; i < G; i++) {                  /* Shift's move of each drone now, cents: the pitch as heard */
-        const float c = dr_gest_pitch((int)i) * 100.0f;
-        sh[i] = (int)(c + (c >= 0.0f ? 0.5f : -0.5f));
-        h = hash(h, (uint32_t)sh[i]);
-    }
     for (i = 0; i < 4; i++) {
         const int p = knob_param((int)i);
         h = hash(h, (p < 0 ? 0xFFFFu : (uint32_t)(uint16_t)proj.par[p]) | (uint32_t)lit((int)i) << 16);
@@ -3791,7 +3845,7 @@ static void lk_values(void)
     for (i = 0; i < 4; i++) {
         const int p = knob_param((int)i), second = held && sel_job(ui.view, (int)i) >= 0;
         const knob_t kn = VIEW_KNOB[ui.view][i];
-        const int g = kn.g < G ? kn.g : LK_G, is_pitch = kn.p == GP_PITCH && kn.g < G;   /* a global knob: neutral */
+        const int g = kn.g < G ? kn.g : LK_G;   /* a global knob: neutral */
         const uint16_t acc = ui.view == V_PULSE ? LK_SWELL : LK_DRONE[g];   /* the Swell's in its coral */
         const int32_t x = 8 + 56 * (int32_t)i, cx = x + 28;
         const char *why = second ? 0 : lk_unheard(p), *name;
@@ -3814,10 +3868,6 @@ static void lk_values(void)
         if (p == P_PL_ENG_0 || p == P_PL_ENG_1)   /* a pick waiting to start shows at once */
             v = pl_shown(p - P_PL_ENG_0);
 #endif
-        if (is_pitch && (p == P_PLINK_OFF ? sh[1] != sh[0] : sh[g] != 0)) {
-            v += p == P_PLINK_OFF ? sh[1] - sh[0] : sh[g];   /* Shift moving it: the pitch as heard, lit */
-            on = 1;
-        }
         lo = dr_param_info(p)->lo;
         hi = dr_param_info(p)->hi;
         if (ui.view == V_STRINGS && !dr_st_avail) {   /* an FM-1 that can't run them: the names, gray, and a line */

@@ -171,6 +171,7 @@ checked by a native speaker: corrections welcome.
 | a knob of choices (a type, a wave, a Tuning, an engine) | 選択肢のノブ | 0.4 |
 | the list (its choices shown while it turns) | リスト | |
 | glide (a pitch); a scene's change | すべる / なめらかに移る | a pitch: すべる; a scene's change (the English no longer says "glide" for a scene: it reads as a pitch glide): なめらかに移る |
+| pitch bend wheel | ピッチ・ベンド・ホイール | |
 | crossfade by pressure | 押した分だけクロスフェード | |
 | gesture key | ジェスチャー・キー | |
 | pressure gesture / held gesture | 押す強さのジェスチャー / 長押しのジェスチャー | |

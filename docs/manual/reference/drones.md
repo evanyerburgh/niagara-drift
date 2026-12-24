@@ -71,6 +71,8 @@ Low-pass (LP), band-pass (BP) or high-pass (HP), on a black key: [[A#3]] for dro
 - **The interval:** drone II's name has its interval from drone I, the arrow first ("↑ 5th"). A few
   cents off a pure interval, drone II's wave slides slowly against drone I's, faster the further off; in tune, it
   stands still.
+- **With Shift** ([[E5]]) the knobs keep their own notes, as a key does under a pitch bend wheel. The note you hear is at
+  the right, by each drone's wave: the note on its way, then how far it moved and to where ("+5th → A2").
 - **Resonance and filter type on Pitch:** while you turn a resonance, or for a moment after you tap a filter key,
   that drone's filter curve grows to fill the picture, the other drone fading out under it, and the wave rides on
   it, rising over the resonance's peak; a white tick under it marks the cutoff. Let go and it slides back down to

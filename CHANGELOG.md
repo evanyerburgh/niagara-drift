@@ -12,6 +12,10 @@
   Snarl (B4) made some sounds step back as it came in (Dreamhouse, by 6 dB): the drones come up a little with it now.
   Saving while you play no longer dips the sound. A scene saved while stopped, just before switching off, is the one
   the header names when the FM-1 is back on (it had named the one before).
+  Shift (E5) outlined both Pitch knobs on the Pitch page, as if a hand were on them, and showed the notes heard in
+  their place. The knobs keep their own notes now, and the note heard is by each drone's wave ("+5th → A2").
+  At a short delay Time with many repeats, the echoes' picture on Space and Details filled into a block of color; it
+  stays separate lines.
 
 ## 0.5 (2026-12)
 
