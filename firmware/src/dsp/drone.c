@@ -138,7 +138,7 @@ const char *const DR_ROUTE_NAME[DR_NROUTE] = {"Both", "Echoes", "Drones"};
 const char *const DR_SUBW_NAME[DR_NSUBW] = {"Square", "Sine", "Triangle", "Saw"};
 const char *const DR_NZ_NAME[DR_NNZ] = {"White-pink", "Filtered", "Particle"};
 const char *const DR_ENG_NAME[DR_NENG] = {"Wave", "Additive", "Str mach", "Analog", "Swarm", "Wavetable",
-                                          "Formant"};
+                                          "Formant", "Audio in"};
 const char *const DR_TUNING_NAME[DR_NTUNING] = {"12-tone", "Quarter", "19-tone", "31-tone", "53-tone", "Just", "Harmonics",
                                                 "LMY", "Harrison", "Shruti", "Partch"};
 /* THE TUNINGS' notes (the pitch knobs', Wander's and Chord's; Evan, 2026-10-30): equal ones by their size; the rest
@@ -216,9 +216,9 @@ const char *const DR_WSCALE_NAME[DR_NWSCALE] = {"Minor pent", "Major pent", "5th
 
 /* the Ultra LFO's shapes, after the DS-2's names; how each moves is ours (the DS-2 doesn't say) */
 const char *const DR_LFO_W1_NAME[DR_LFO_NSHAPES] = {"Off", "Triangle", "Square", "Saw", "Roundtooth",
-                                                    "2x Tri", "2x Exp", "4x Pattern", "Random", "AND 3", "OR 3"};
+                                                    "2x Tri", "2x Exp", "4x Pattern", "Random", "AND 3", "OR 3", "Audio in"};
 const char *const DR_LFO_W2_NAME[DR_LFO_NSHAPES] = {"Off", "Tri 90", "Square 90", "Exp saw", "Log tri",
-                                                    "2x Saw", "2x Pattern", "4x Exp", "Rnd glide", "AND 5", "OR 5"};
+                                                    "2x Saw", "2x Pattern", "4x Exp", "Rnd glide", "AND 5", "OR 5", "Audio in"};
 
 const dr_param_t *dr_param_info(int i) { return (i >= 0 && i < DR_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -902,6 +902,7 @@ float dr_shift_semi(int g)
 }
 static const float CHORD_T[DR_NWSCALE][2] = {
     {3.15641f, 10.17596f}, {3.86314f, 8.84359f}, {7.01955f, 12.0f}, {4.0f, 8.0f}, {3.15641f, 8.84359f}, {3.86314f, 9.68826f}};
+static float fo_semi[DR_NGROUPS];                  /* AUDIO IN's Follow: the drone's note, semitones from its pitch */
 static float mac_p[DR_NGROUPS];                   /* each drone's pitch move, semitones: Shift's, Wander's, Age's */
 static float mac_gp[DR_NGROUPS];                  /* ... the gestures' share (Shift's): the pitch card shows it */
 /* FEEDBACK: the finished sound (mono, after the effects), kept for a fixed 256 samples (5.8 ms) and fed
@@ -1790,8 +1791,14 @@ static float lfo_logic(int tap, int shape, float ph)
     return (2.0f * a + b) * (1.0f / 3.0f);
 }
 
+/* AUDIO IN as a shape: the recording's loudness, up and down from its own average (ai_level), whatever the LFO's rate; 0 with no
+ * drone on Audio in */
+static float ai_lfo;
+static void ai_lfo_at(float t);              /* ... at t (0..1) of the block ahead (drone_plaits.c) */
 static float lfo_shape(int tap, int shape, float ph)
 {
+    if (shape == DR_LFO_AUDIO)
+        return ai_lfo;
     if (shape == DR_LFO_RANDOM)
         return rnd_shape(tap, 1, fr(ph));
     if (shape >= DR_LFO_AND)
@@ -1842,15 +1849,16 @@ static inline float lfo_at_now(int src)
 }
 
 /* RATE MOD's scale: the mean over a cycle of the time each bit takes, 2^(-rm * wave), so the modded cycle
- * lasts as long as a plain one. pub: through dr_lfo_wave (the screen) rather than this cycle's shapes */
+ * lasts as long as a plain one. AUDIO IN isn't a wave of the cycle: it counts as 0, or its value now would cancel itself
+ * out of the speed. pub: through dr_lfo_wave (the screen) rather than this cycle's shapes */
 static float rmod_k(float rm, int src, const int *w, int pub)
 {
     float k = 0.0f;
     int i;
     for (i = 0; i < 32; i++) {
         float ph = ((float)i + 0.5f) * (1.0f / 32.0f);
-        float a = pub ? dr_lfo_wave(0, w[0], ph) : lfo_shape(0, w[0], ph);
-        float b = pub ? dr_lfo_wave(1, w[1], ph) : lfo_shape(1, w[1], ph);
+        float a = w[0] == DR_LFO_AUDIO ? 0.0f : pub ? dr_lfo_wave(0, w[0], ph) : lfo_shape(0, w[0], ph);
+        float b = w[1] == DR_LFO_AUDIO ? 0.0f : pub ? dr_lfo_wave(1, w[1], ph) : lfo_shape(1, w[1], ph);
         float v = src == DR_LFO_BOTH ? fm_clampf(a + b, -1.0f, 1.0f) : src == DR_LFO_II ? b : a;
         k += fm_exp2f(-rm * v);
     }
@@ -1904,6 +1912,7 @@ static void lfo_run(uint32_t n)
     for (t = 0; t < nt; t++) {
         float inc;
         uint32_t q0 = lfo_q;
+        ai_lfo_at((float)t / (float)nt);
         for (i = 0; i < 2; i++) {
             float a = lfo_shape(i, lfo_wc[i], lfo_ph);
             if (lfo_wx[i] < 1.0f) {
@@ -2025,7 +2034,7 @@ static void morph_snap(int g)                    /* all of a drone's switches wh
     int i;
     for (i = 0; i < 3; i++)
         v->wm[i] = p[GP_MODE] == i ? 1.0f : 0.0f;
-    v->pg = p[GP_PARTNER] ? 1.0f : 0.0f;
+    v->pg = p[GP_PARTNER] && par[P_PL_ENG_0 + g] != PL_AUDIO ? 1.0f : 0.0f;   /* (AUDIO IN: no partner beside it) */
     v->ovon = 0;
     v->ov = 0.0f;
     v->ig = 1.0f;
@@ -2056,7 +2065,7 @@ static void morph_tick(int g, float step)        /* one control tick of the swit
     int i;
     for (i = 0; i < 3; i++)
         v->wm[i] = toward(v->wm[i], p[GP_MODE] == i ? 1.0f : 0.0f, step);
-    v->pg = toward(v->pg, p[GP_PARTNER] ? 1.0f : 0.0f, step);
+    v->pg = toward(v->pg, p[GP_PARTNER] && par[P_PL_ENG_0 + g] != PL_AUDIO ? 1.0f : 0.0f, step);
     v->nc = pfs[DR_GP(g, GP_NCOLOR)] * 0.01f;    /* the colour, a blend white .. pink, gliding as a knob does */
     if (v->ovon != chord_on[g] || (chord_on[g] && fm_fabsf(v->ov - chord_t[g]) > 1e-3f)) {
         v->ig -= 2.0f * step;                    /* a gesture's interval for the partner (CHORD, v0.3): down, swap, up */
@@ -2181,7 +2190,8 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
 #if OM_PLAITS
     const int16_t *plr = pl_ring[g];
     const uint32_t plp = pl_r[g];
-    const float plt = pl_sel(g) && pl_ok ? 1.0f : 0.0f, pls = pl_fs[g], plg = PL_GMAX / 32768.0f;
+    const float plt = pl_sel(g) && pl_ok ? 1.0f : 0.0f, pls = pl_fs[g];
+    pl_plg_now = pl_plg[g];
 #endif
     float plx = pl_ok ? pl_x[g] : 0.0f, pln = pl_note[g];
 #if OM_PLAITS
@@ -2294,7 +2304,7 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
      * Drift's wanders don't beat them. Any Detune lets it go. */
     const int plock = !v->ovon && iv == DR_IV_UNISON && pv[GP_DETUNE] < 0.5f;
     const float tune = 12.0f * fm_log2f(1.0f + (float)par[P_TUNE] * (1.0f / 4400.0f)),   /* A in Hz, as semitones */
-                target = (float)p[GP_PITCH] * 0.01f;
+                target = (float)p[GP_PITCH] * 0.01f + fo_semi[g];
     /* the cutoff, 0..1000 = log2 20 .. log2 18000 */
     const float cut_t = 4.32192809f + pv[GP_CUTOFF] * 0.00981378f;
     /* the links, on drone II: hard sync, pitch link, cross-mod (12 octaves a unit of drone I's sound, at
@@ -2387,7 +2397,7 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
         v->linked = (uint8_t)link;
         /* then two one-pole smoothers of 8 ms: round the corners where one slide meets the next, and
          * keep a jump (a MIDI note) from clicking. 1 - exp(-CR / (0.008 s * SR)) = 0.0443. */
-        v->ps1 += (v->pitch - v->ps1) * 0.0443f;
+        v->ps1 += (v->pitch + ai_bend[g] - v->ps1) * 0.0443f;
         v->ps2 += (v->ps1 - v->ps2) * 0.0443f;
         v->dcount += CR;
         if (v->dcount >= FRAMES_PER_DRIFT) {
@@ -2613,7 +2623,7 @@ static DR_RAM_CODE void render_group(int g, uint32_t n)
                 const float xp = v->pg > 0.0f ? v->pg * v->ig * plk * xosc(wi, wf, pph, cp, pw) * og : 0.0f;
                 x *= og * mlk;
                 plx = plt > plx ? fm_minf(plx + pls, 1.0f) : fm_maxf(plx - pls, 0.0f);
-                x += ((float)plr[(plp + j) & (PL_RING - 1u)] * plg * og * mlk - x) * plx;
+                x += ((float)plr[(plp + j) & (PL_RING - 1u)] * pl_plg_now * og * mlk - x) * plx;
                 x += xp;
             } else
 #endif
@@ -2959,6 +2969,19 @@ static void clean_hold(float *l, float *r, uint32_t k)
         }
 }
 
+/* (flash) drone g has rendered: on AUDIO IN, what cross-mod takes from it is its loudness (ai_follow): in cutoff mode it
+ * opens drone II's filter, in pitch mode it bends the other drone up (for its next block) */
+static void ai_xmod(int g, uint32_t k)
+{
+    const float a = pl_last[g] == PL_AUDIO ? pl_x[g] : 0.0f, d = depth_amtf(pfs[P_XMOD_AMT]);
+    float *const b = g ? ybuf : xbuf, e = ai_env[g][0], s = (ai_env[g][1] - e) / (float)k;
+    uint32_t j;
+    ai_bend[1 - g] = a * grp[1 - g].xp * d * 12.0f * ai_env[g][1];
+    if (a > 0.0f)
+        for (j = 0; j < k; j++, e += s)
+            b[j] = b[j] * (1.0f - a) + (g ? 0.0f : a * grp[1].xm * 0.6f * e);
+}
+
 static void rec_run(uint32_t k, int fresh, float gain, float mout, float gain0, float mout0, float d)
 {                                            /* (flash) the USB recording's block, its frames to dr_rec_sink */
     void (*const sink)(int32_t, int32_t) = dr_rec_sink;
@@ -3152,8 +3175,10 @@ void dr_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             sbuf[j] = 0;
         }
         if (fade > 0.0f || fade_target > 0.0f) {
-            for (g = 0; g < DR_NGROUPS; g++)
+            for (g = 0; g < DR_NGROUPS; g++) {
                 DR_FAR(render_group)(g, k);
+                ai_xmod(g, k);
+            }
             sc_clk += k;
         } else {                                 /* stopped: the pitches go straight where they're set, */
             pulse_a = par[P_PULSE] ? 1.0f : 0.0f;    /* and the switches are where they're set */

@@ -15,6 +15,7 @@
  *   master N                     MASTER pot 0..4096
  *   midi B0 B1 B2                incoming USB MIDI message (hex bytes)
  *   wav FILE | wavstop           start / stop recording the output
+ *   playin FILE [loop] | off     play a 44.1 kHz 16-bit WAV into the FM-1 (the drones' AUDIO IN)
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
  *   bank N                       bank N (1-8) at once, in no time
  *   shot FILE.png                save the screen
@@ -372,6 +373,68 @@ static double jit_rand(void)                      /* -1 .. 1 */
     x ^= x >> 17;
     x ^= x << 5;
     return (double)x / 2147483648.0 - 1.0;
+}
+
+/* AUDIO IN: "playin FILE.wav [loop]" plays a 44.1 kHz 16-bit WAV (stereo summed to mono) into the FM-1 from now, as a
+ * phone on its USB would; "playin off" pulls the cable */
+static int16_t *ain;
+static uint32_t ain_n, ain_at;
+static int ain_loop;
+static int host_audio_in(int16_t *d, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (ain_at >= ain_n) {
+            if (!ain_loop || !ain_n)
+                break;
+            ain_at = 0;
+        }
+        d[i] = ain[ain_at++];
+    }
+    return (int)i;
+}
+static int playin(const char *path, int loop)
+{
+    uint8_t h[12], c[8], f[16];
+    uint32_t len, ch = 0, i;
+    FILE *w;
+    ain_n = ain_at = 0;
+    dr_audio_in = 0;
+    if (!strcmp(path, "off"))
+        return 0;
+    if (!(w = fopen(path, "rb")) || fread(h, 1, 12, w) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) {
+        printf("  playin: %s is not a WAV file\n", path);
+        if (w)
+            fclose(w);
+        return 1;
+    }
+    while (fread(c, 1, 8, w) == 8) {
+        len = (uint32_t)c[4] | (uint32_t)c[5] << 8 | (uint32_t)c[6] << 16 | (uint32_t)c[7] << 24;
+        if (!memcmp(c, "fmt ", 4) && len >= 16 && fread(f, 1, 16, w) == 16) {
+            const uint32_t rate = (uint32_t)f[4] | (uint32_t)f[5] << 8 | (uint32_t)f[6] << 16;
+            ch = f[2];
+            if (rate != 44100 || f[14] != 16 || ch < 1 || ch > 2) {
+                printf("  playin: %s: %u Hz, %u bits, %u channels: 44100 Hz, 16 bits, 1 or 2 wanted\n", path, rate, f[14], ch);
+                fclose(w);
+                return 1;
+            }
+            fseek(w, (long)(len - 16 + (len & 1u)), SEEK_CUR);
+        } else if (!memcmp(c, "data", 4) && ch) {
+            int16_t s[2];
+            free(ain);
+            ain = malloc((len / (2 * ch) + 1) * sizeof *ain);
+            for (i = 0; ain && i < len / (2 * ch) && fread(s, 2, ch, w) == ch; i++)
+                ain[i] = ch == 2 ? (int16_t)((s[0] + s[1]) >> 1) : s[0];
+            ain_n = i;
+            break;
+        } else
+            fseek(w, (long)(len + (len & 1u)), SEEK_CUR);
+    }
+    fclose(w);
+    ain_loop = loop;
+    dr_audio_in = host_audio_in;
+    printf("  playin: %s, %.1f s\n", path, ain_n / 44100.0);
+    return ain_n == 0;
 }
 
 static void run_ms(uint32_t ms)
@@ -774,7 +837,9 @@ int main(int argc, char **argv)
         } else if (!strcmp(cmd, "wav")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);
             wav_open(out);
-        } else if (!strcmp(cmd, "wavstop"))
+        } else if (!strcmp(cmd, "playin"))          /* playin FILE.wav [loop] | playin off */
+            fails += playin(a, !strcmp(b, "loop"));
+        else if (!strcmp(cmd, "wavstop"))
             wav_close();
         else if (!strcmp(cmd, "restoreask"))       /* the safe restore's question, as a backup staged over USB asks it */
             ui_restore_ask();

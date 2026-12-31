@@ -2,7 +2,7 @@
 # the same-samples check (tools/same_samples.py): the drones' engines (0.4, Figma 510:2). On Osc, SEL + KNOB 1 takes
 # drone I round the seven in their order (Wave, Analog, Wavetable, Additive, Formant, String machine, Swarm), a pick a few
 # seconds: each starts 0.6 s after the turn, crossfading over 1 s, at its own starting settings; drone II on Swarm (the
-# round back one). Then drone I's LFO on its engine's first control (LFO sends: "peak" on Additive), and back to Wave
+# round back two, past AUDIO IN). Then drone I's LFO on its engine's first control (LFO sends: "peak" on Additive), and back to Wave
 # (its saw again). Not a test of its own beyond its expectations.
 plainstart   # a new FM-1 on the defaults, as before 0.4 started on P1 (scenarios/start-p1.omni tests that)
 notips
@@ -13,6 +13,7 @@ wav engines.wav
 wait 2000
 shot osc-wave.png
 press SEL
+spin K3 -1
 spin K3 -1
 release SEL
 wait 400

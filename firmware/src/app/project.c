@@ -91,6 +91,11 @@ static void room_blank(void)
 
 static uint32_t proj_h;                    /* a hash of the project as on the flash, 0 = unknown: a save that
                                             * would write the same bytes skips it (each write is a late block) */
+/* the current sound on Audio in is stored as the drone's own oscillator and this mark in a byte Niagara Drift clears
+ * unread: one without Audio in would find the engine out of range and drop the whole project, every scene in it. A
+ * scene on Audio in is stored as it is: there that version drops the scene alone */
+#include "../dsp/drone_plaits.h"
+#define AUDIO_MARK 0xA0u                       /* | 1 drone I on it, | 2 drone II; | 4 LFO I's shape Audio in, | 8 LFO II's */
 static uint32_t proj_hash(void)
 {
     const uint8_t *p = (const uint8_t *)&proj;
@@ -2013,6 +2018,13 @@ int project_load(void)
         proj.bank = 0;
     if (from <= 25u || proj.mtime > 100u)    /* the byte was the macro PRESETS played */
         proj.mtime = MTIME_DEF;
+    for (i = 0; i < 2; i++)
+        if (from == PROJ_FORMAT && (proj.gkey_old[0] & 0xF0u) == AUDIO_MARK) {
+            if ((proj.gkey_old[0] >> i & 1u) && proj.par[P_PL_ENG_0 + i] == PL_OURS)
+                proj.par[P_PL_ENG_0 + i] = PL_AUDIO;
+            if ((proj.gkey_old[0] >> i & 4u) && proj.par[P_LFO_W1 + i] == DR_LFO_RANDOM)
+                proj.par[P_LFO_W1 + i] = DR_LFO_AUDIO;
+        }
     memset(proj.gkey_old, 0, sizeof proj.gkey_old);
     if (!in_range(proj.par)) {
         project_defaults();
@@ -2040,6 +2052,16 @@ static int store_kept(uint32_t obj, const void *ram, uint32_t ram_n, uint32_t fu
         *used &= (uint16_t)((1u << NPLAY) - 1u);
     }
     memcpy(ld.raw, ram, ram_n);
+    for (n = 0; n < 2; n++)                    /* (AUDIO_MARK, above) */
+        if (obj == OBJ_PROJ && ld.p.par[P_PL_ENG_0 + n] == PL_AUDIO) {
+            ld.p.par[P_PL_ENG_0 + n] = PL_OURS;
+            ld.p.gkey_old[0] |= (uint8_t)(AUDIO_MARK | 1u << n);
+        }
+    for (n = 0; n < 2; n++)
+        if (obj == OBJ_PROJ && ld.p.par[P_LFO_W1 + n] == DR_LFO_AUDIO) {
+            ld.p.par[P_LFO_W1 + n] = DR_LFO_RANDOM;
+            ld.p.gkey_old[0] |= (uint8_t)(AUDIO_MARK | 4u << n);
+        }
     if (obj == OBJ_PROJ && !(*used >> NPLAY))  /* keys 9-12 empty: the room there (THE ROOM, above) */
         memcpy(ld.raw + ram_n, &room, sizeof room);
     return plat_store_save(obj, ld.raw, full);

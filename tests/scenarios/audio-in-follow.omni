@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# AUDIO IN's FOLLOW and its LFO shape: SEL + KNOB 2 picks what the drone's pitch follows (off, Tone, Bright, Events,
+# round); the partner can't be switched on beside it; the LFO's last shape is the recording's loudness. All of it is
+# kept through a restart and in a scene
+plainstart
+notips
+phones 1
+master 3000
+tap EDIT
+wait 300
+press SEL
+spin K1 -1
+wait 200
+# (at once, before the pick has settled)
+spin K2 1
+wait 1500
+expect par117 7
+expect par119 1
+shot audio-in-follow-tone.png
+expect par119 1
+spin K2 1
+spin K2 1
+wait 100
+shot audio-in-follow-events.png
+expect par119 3
+spin K2 1
+expect par119 0
+spin K2 -1
+expect par119 3
+release SEL
+wait 2500
+expect par119 3
+shot audio-in-follow-osc.png
+set 48 11
+set 49 11
+wait 300
+bank 7
+press SAVE
+tapkey w0
+wait 700
+tapkey w7
+release SAVE
+wait 1500
+reboot
+wait 500
+expect par117 7
+expect par119 3
+expect par48 11
+expect par49 11
+set 117 0
+set 48 1
+set 49 8
+wait 2500
+press SAVE
+tapkey w0
+wait 700
+tapkey w2
+release SAVE
+wait 1500
+tapkey w7
+wait 12000
+expect par117 7
+expect par48 11
+expect par49 11
+tapkey w2
+wait 12000
+expect par117 0
+expect par48 1
+expect par49 8

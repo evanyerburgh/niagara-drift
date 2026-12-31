@@ -126,6 +126,8 @@ Everything the LFO can reach, on the three pages. Each key picks LFO I, II or bo
 
 - **Cross-mod's modes,** as the screen names them: *cutoff* (drone I's sound moves drone II's filter); *pitch* (each
   drone bends the other's pitch, from rough to metallic); *snarl* (the finished sound bends both: a growl).
+- **Cross-mod from a drone on [Audio in](osc.md#audio-in)** follows the recording's loudness: louder opens drone II's
+  filter (cutoff, from drone I), or bends the other drone up (pitch).
 - **Cross-mod** bends around the pitches you set; they stay where they are.
 
 ### Pictures

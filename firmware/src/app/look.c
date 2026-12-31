@@ -1140,6 +1140,7 @@ static void lk_osc_keep(void)
 }
 
 #define LK_OSC_RUN 2000.0f                   /* ms a cycle: Wave's shape running along */
+static void lk_note(float m, char *t);
 static void lk_pic_osc(void)
 {
     const int32_t top = 2 + (int32_t)LK_F_DRONE.h + 4,
@@ -1173,6 +1174,11 @@ static void lk_pic_osc(void)
             }
             cv_text(nx, 2 + LK_B(LK_F_DRONE) - lk_fbase(nf), nf, nm, LK_DRONE[g]);
             cv_track = 0;
+            if (sh == PL_AUDIO && en == PL_AUDIO && proj.par[P_PL_HARM_0 + g] > DR_FO_OFF && proj.par[P_PL_HARM_0 + g] < DR_NFO) {
+                char f[12];                    /* AUDIO IN's Follow: the note it has now, at the half's right */
+                lk_note(dr_pitch[g] + dr_mac_pitch(g), f);
+                cv_text(rx - 2 - text_w(&LK_F_SMALL, f), 2 + LK_B(LK_F_DRONE) - LK_B(LK_F_SMALL), &LK_F_SMALL, f, LK_INK);
+            }
             if (en > PL_OURS && en < PL_NENG) {   /* an engine: its wave as heard (the capture Pitch reads: two
                                                    * cycles), as a bundle as X-Wave's; out or silent, the last wave
                                                    * heard, thin and gray (the capture goes flat) */
@@ -1916,6 +1922,17 @@ static const char *lk_rung_at(float s)       /* a rung's name: close, by its dis
     return fm_fabsf(s + lk_woc - fm_floorf(s + lk_woc + 0.5f)) >= 0.3f ? 0 : k == 0 ? "root" : k == 5 ? "4th" : k == 7 ? "5th" : 0;
 }
 
+#if OM_PLAITS
+static int8_t lk_ftrail[LK_WN];              /* AUDIO IN's Follow on drone I: its line, quarter semitones from its Pitch */
+static int lk_follows(int g)                 /* drone g on Audio in, its pitch following the recording */
+{
+    const int v = proj.par[P_PL_HARM_0 + g];
+    return proj.par[P_PL_ENG_0 + g] == PL_AUDIO && v > DR_FO_OFF && v < DR_NFO;
+}
+#else
+static int lk_follows(int g) { (void)g; return 0; }
+#endif
+
 static void lk_pic_moves(void)
 {
     const int32_t top = (int32_t)LK_F_SMALL.h + 6, bot = LK_PIC_H - 4;
@@ -1926,17 +1943,28 @@ static void lk_pic_moves(void)
     int i, o, k, nd;
     int32_t y, ly = -99;
     char t[12];
+    const int fol = lk_follows(0);             /* both lines from drone I's Pitch then, not from where Follow has it: a
+                                                * linked drone II moves with it, and the line stayed flat */
     {   /* the trail: drone II from drone I's root, sampled so LK_WN points hold four jumps */
         if (proj.par[P_WANDER] > 0) {
             const float a = (float)(proj.par[P_WANDER] - 1) * (1.0f / 99.0f);
             wgap = 0.5f * (25.0f * fm_exp2f(-5.643856f * a) + 30.0f * fm_exp2f(-3.906891f * a));   /* wander_gap's */
         }
+        if (fol || lk_follows(1))
+            wgap = fm_minf(wgap, 4.0f);        /* (a note a second: 16 s across) */
         if (now - lk_wtrail_ms >= (uint32_t)(4.0f * wgap * 1000.0f / (float)LK_WN)) {
             lk_wtrail_ms = now;
             for (i = 0; i < LK_WN - 1; i++)
                 lk_wtrail[i] = lk_wtrail[i + 1];
+#if OM_PLAITS
+            for (i = 0; i < LK_WN - 1; i++)
+                lk_ftrail[i] = lk_ftrail[i + 1];
+#endif
         }
-        lk_wtrail[LK_WN - 1] = dr_pitch[1] + dr_mac_pitch(1) - dr_pitch[0] - dr_mac_pitch(0);   /* with Wander;
+#if OM_PLAITS
+        lk_ftrail[LK_WN - 1] = !fol ? 0 : (int8_t)fm_clampf(4.0f * (dr_pitch[0] - (float)proj.par[DR_GP(0, GP_PITCH)] * 0.01f), -127.0f, 127.0f);
+#endif
+        lk_wtrail[LK_WN - 1] = dr_pitch[1] + dr_mac_pitch(1) - (fol ? (float)proj.par[DR_GP(0, GP_PITCH)] * 0.01f : dr_pitch[0]) - dr_mac_pitch(0);   /* with Wander;
                                                                                 * Shift moves both: it cancels */
         for (i = 0; i < LK_WN - 1; i++)          /* a point three octaves or more from now is from before a pitch knob
                                                   * moved the drones apart or together (Wander reaches an octave each
@@ -1947,6 +1975,12 @@ static void lk_pic_moves(void)
         for (i = 0; i < LK_WN; i++) {
             hi = fm_maxf(hi, lk_wtrail[i]);
             mn = fm_minf(mn, lk_wtrail[i]);
+#if OM_PLAITS
+            if (fol) {
+                hi = fm_maxf(hi, (float)lk_ftrail[i] * 0.25f);
+                mn = fm_minf(mn, (float)lk_ftrail[i] * 0.25f);
+            }
+#endif
         }
         /* drones far apart (Evan, 2026-12-10: drone I at 2 Hz, drone II seven octaves up, its Wander working since
          * 0.4.1): past the rungs' -2 .. +3 octaves the trail drops whole octaves, so the picture keeps its size
@@ -1977,6 +2011,11 @@ static void lk_pic_moves(void)
     {   /* the note's name, then a quarter note at the right edge, so it stays put (Evan, 2026-11-02) */
         const int32_t nb = 1 + LK_B(LK_F_SMALL), nx = 226;
         cv_text(nx - 4 - text_w(&LK_F_SMALL, t), 1, &LK_F_SMALL, t, LK_DRONE[1]);
+        if (fol) {                             /* drone I's beside it: where Follow has it */
+            char f[12];
+            lk_note(dr_pitch[0] + dr_mac_pitch(0), f);
+            cv_text(nx - 14 - text_w(&LK_F_SMALL, t) - text_w(&LK_F_SMALL, f), 1, &LK_F_SMALL, f, LK_DRONE[0]);
+        }
         cv_round(nx - 1, nb - 4, 6, 5, 2, LK_LABEL);
         cv_rect(nx + 3, nb - 14, 2, 12, LK_LABEL);
     }
@@ -2027,6 +2066,13 @@ static void lk_pic_moves(void)
                 ly = y;
             }
         }
+#if OM_PLAITS
+    if (fol)                                   /* drone I's, Follow's notes: three strands, behind drone II's */
+        for (k = 2; k >= 0; k--)
+            for (i = 1; i < LK_WN; i++)
+                cv_line(80 + 2 * (i - 1), LK_SY((float)lk_ftrail[i - 1] * 0.25f - lk_woc) + 2 * k, 80 + 2 * i,
+                        LK_SY((float)lk_ftrail[i] * 0.25f - lk_woc) + 2 * k, lk_ramp(0, 1.0f - (float)k * 0.4f));
+#endif
     {   /* drone II's trail, six 1 px strands 2 px apart (Evan, 2026-11-02: a pixel apart they blended), the light
          * one on top */
         for (k = LK_STRANDS - 1; k >= 0; k--) {
@@ -2118,8 +2164,8 @@ static int lk_wave_on(int route, int w)        /* a route (DR_LFO_*) takes wave 
  * rate at the right; under the routes the SEL row: the Swell lock's state at the left, the noise sends' SEL at the right
  * (0.4). Words at 18 as every page, the arrow 12 px to fit */
 static const char *const LK_LFO_SHORT[2][DR_LFO_NSHAPES] = {
-    {"Off", "Tri", "Sqr", "Saw", "Round", "2x Tri", "2x Exp", "4x Pat", "Rnd", "AND 3", "OR 3"},
-    {"Off", "Tri 90", "Sqr 90", "Exp", "Log tri", "2x Saw", "2x Pat", "4x Exp", "Rnd", "AND 5", "OR 5"}};
+    {"Off", "Tri", "Sqr", "Saw", "Round", "2x Tri", "2x Exp", "4x Pat", "Rnd", "AND 3", "OR 3", "Audio"},
+    {"Off", "Tri 90", "Sqr 90", "Exp", "Log tri", "2x Saw", "2x Pat", "4x Exp", "Rnd", "AND 5", "OR 5", "Audio"}};
 static void lk_pic_lfo(void)
 {
     static const int32_t RY[4] = {21, 41, 63, 83};    /* the routes' tops: drone I's two, a gap, drone II's (under
@@ -3182,12 +3228,16 @@ static void lk_pic(void)
             const int en = pl_shown(g), p = P_PL_HARM_0 + g;
             char t[24], *q;
             lk_sel_col(2 * g, held ? "" : "eng", held, g ? 128 : 8, g ? 232 : 112);   /* (row 128) */
-            if (en == PL_OURS)                 /* X-Wave: no Harmonics */
+            if (!pl_harm(en))                  /* X-Wave: no Harmonics */
                 continue;
-            q = scopy(t, PL_KNOB[en][2]);
+            q = t;
+            if (en != PL_AUDIO || !proj.par[p] || proj.par[p] >= DR_NFO)
+                q = scopy(t, PL_KNOB[en][2]);
+            if (en != PL_AUDIO)
+                *q++ = ' ';
+            if (en != PL_AUDIO || q == t)      /* (AUDIO IN: "follow" when it's off, else what: "events") */
+                lk_text(p, proj.par[p], q);
             t[0] = (char)(t[0] + 32);          /* lower case, as Strings' "hollow 60" */
-            *q++ = ' ';
-            lk_text(p, proj.par[p], q);
             lk_sel_col(2 * g + 1, held ? "" : t, held, g ? 128 : 8, g ? 232 : 112);
         }
     }
@@ -3404,15 +3454,17 @@ static void lk_text(int p, int v, char *t)
 #if OM_PLAITS
     if (p == P_PL_ENG_0 || p == P_PL_ENG_1) {  /* the engine, short to fit its card */
         static const char *const SHORT[PL_NENG] = {"Wave", "Additive", "Str. m.", "Analog", "Swarm", "Wavetbl",
-                                                    "Formant"};
+                                                    "Formant", "Audio in"};
         scopy(t, SHORT[v >= 0 && v < PL_NENG ? v : 0]);
         return;
     }
     if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {   /* the Harmonics: 0..100, none on X-Wave (Wavetable's Bank too:
                                                     * Plaits glides through its four banks over the first half, then
                                                     * steps through them, lo-fi, over the second) */
-        if (pl_shown(p - P_PL_HARM_0) == PL_OURS)
+        if (!pl_harm(pl_shown(p - P_PL_HARM_0)))
             scopy(t, "-");
+        else if (pl_shown(p - P_PL_HARM_0) == PL_AUDIO)   /* AUDIO IN: Follow's choice */
+            scopy(t, DR_FO_NAME[v >= 0 && v < DR_NFO ? v : 0]);
         else
             itoa_u((uint32_t)(v < 0 ? 0 : v), t);
         return;
@@ -3941,7 +3993,7 @@ static void lk_values(void)
                 fs = SMALL[k];
                 wb = text_w(fb, big);
                 ws = *unit ? sep + text_w(fs, unit) : 0;
-                if (wb + ws <= (f == 0 ? 50 : tun ? 52 : 58) || f == (tun ? 5 : 3))   /* 26 inside the outline; 21
+                if (wb + ws <= (f == 0 || p == P_PL_HARM_0 || p == P_PL_HARM_1 ? 50 : tun ? 52 : 58) || f == (tun ? 5 : 3))   /* 26 inside the outline; 21
                                                                  * may touch the column's edges (a note and its cents,
                                                                  * "Ab3 +17") */
                     break;
@@ -3990,7 +4042,9 @@ static void lk_values(void)
             if (p == P_PL_ENG_0 || p == P_PL_ENG_1)   /* the engine: one of seven */
                 lk_one_of(cx, 70, PL_NENG, pl_pos(v), g);
             else if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {   /* the Harmonics: none on X-Wave */
-                if (pl_shown(p - P_PL_HARM_0) != PL_OURS)
+                if (pl_shown(p - P_PL_HARM_0) == PL_AUDIO)
+                    lk_one_of(cx, 70, DR_NFO, v < DR_NFO ? v : 0, g);
+                else if (pl_harm(pl_shown(p - P_PL_HARM_0)))
                     lk_dots(cx, 70, frac, g, 0);
             } else
 #endif

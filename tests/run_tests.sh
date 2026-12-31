@@ -26,6 +26,7 @@ run taps sh -c "$CC -O2 -Wall -Wextra -Werror -Ifirmware/hal -o $OUT/taps_test t
 run encoder sh -c "$CC -O2 -w -Ifirmware/hal -o $OUT/encoder_test tests/host/encoder_test.c && $OUT/encoder_test"
 run encoder-10k sh -c "$CC -O2 -w -DFM1_INPUT_HZ=10000u -Ifirmware/hal -o $OUT/encoder_test_10k tests/host/encoder_test.c && $OUT/encoder_test_10k"
 run uac sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/uac_test tests/host/uac_test.c -lm && $OUT/uac_test"
+run uac-play sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/uac_play_test tests/host/uac_play_test.c -lm && $OUT/uac_play_test"
 run trs sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/trs_test tests/host/trs_test.c && $OUT/trs_test"
 # the project's format change from 0.1: a 0.1 project loads, its scenes kept, the Colour converted
 run project sh -c "$CC -O2 -std=c99 -Wall -Wextra -Werror -DOM_HOST -o $OUT/project_test tests/host/project_test.c \

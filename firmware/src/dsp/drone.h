@@ -231,10 +231,11 @@ int dr_shift_step(int t, int p1, int ct, int n);   /* ... n of its notes on, wit
 int dr_heard(int p);                           /* a value as heard: the sound's own plus the macros (tests) */
 float dr_mac_pitch(int g);                     /* drone g's pitch move by the macros now, semitones (tests) */
 float dr_gest_pitch(int g);                    /* ... by the gestures alone (Shift's; the screen) */
-#define DR_LFO_NSHAPES 11                               /* each tap: off and ten shapes */
+#define DR_LFO_NSHAPES 12                               /* each tap: off and eleven shapes */
 #define DR_LFO_RANDOM 8                                 /* the eighth: random (I: steps, II: a glide) */
 #define DR_LFO_AND 9                                    /* the Lyra-8's: two squares, both up (AND) .. */
 #define DR_LFO_OR 10                                    /* .. or added (OR), 2 or 4 steps (v0.3) */
+#define DR_LFO_AUDIO 11                                 /* AUDIO IN's loudness against its own average, -1..1 */
 extern const char *const DR_LFO_W1_NAME[DR_LFO_NSHAPES];
 extern const char *const DR_LFO_W2_NAME[DR_LFO_NSHAPES];
 #define DR_PITCH_LO (-2400)                    /* 2 Hz, in cents over MIDI note 0 (v0.3, the Lyra-8's: under ~20 Hz a
@@ -265,7 +266,13 @@ extern volatile uint32_t dr_ext_seq, dr_ext_start;
 #define DR_NSUBW 4                             /* the sub's waves */
 enum { DR_SUBW_SQUARE, DR_SUBW_SINE, DR_SUBW_TRI, DR_SUBW_SAW };
 extern const char *const DR_SUBW_NAME[DR_NSUBW];
-#define DR_NENG 7                              /* the drones' oscillators: ours and six Plaits engines (drone_plaits.h) */
+/* AUDIO IN's FOLLOW (its Harmonics, P_PL_HARM_0 + g: this engine has none): the drone's pitch, which its oscillator would
+ * play, follows the recording instead: what the sub, the tuned noises, the strings' root, a linked drone II, Wander's
+ * root and Feedback hear. Off, its clearest pitch, how bright it is, or each sudden sound */
+enum { DR_FO_OFF, DR_FO_TONE, DR_FO_BRIGHT, DR_FO_EVENTS, DR_NFO };
+extern const char *const DR_FO_NAME[DR_NFO];
+#define DR_NENG 8                              /* the drones' oscillators: ours, six Plaits engines (drone_plaits.h), and
+                                                * AUDIO IN, last */
 extern const char *const DR_ENG_NAME[DR_NENG];
 #define DR_NNZ 3                               /* the noise sources: ours, Filtered, Particle (P_NZ_SRC) */
 enum { DR_NZ_OURS, DR_NZ_FILTERED, DR_NZ_PARTICLE };
@@ -389,6 +396,9 @@ float dr_root_note(void);                      /* the note the strings follow (M
                                                * pitch (no Wander) while drone I is out */
 extern int (*dr_pl_hand)(void);                /* the platform: hand the Plaits job to the second core (1 handed) */
 void dr_pl_job(uint32_t arg);                  /* the job */
+/* AUDIO IN: the platform's incoming audio (USB; the simulator: a file). Up to n mono samples into d; returns how many
+ * there were (fewer: the stream ran short; 0: none). NULL: no input, silence. Called in the audio interrupt */
+extern int (*volatile dr_audio_in)(int16_t *d, uint32_t n);
 #ifndef OM_PL_EARLY
 #define OM_PL_EARLY 1                          /* 1: the engines' job handed over at the block's start, after the strings'
                                                * in one job, so the second core works beside all of CPU0's block (the

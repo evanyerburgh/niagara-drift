@@ -64,6 +64,8 @@ A black key switches each partner: [[F#3]] for drone I, [[F#4]] for drone II.
 - **Shift's move** goes a note of the Tuning a click ("+5th", "+m3"); with [[SEL]], a cent a click.
 - **Wander** stays within an octave of drone II's pitch and comes home now and then: 25–30 s apart at the bottom of
   the knob, 0.5–2 s at the top. Pitch glide slides its notes.
+- **Follow** ([Audio in](osc.md#audio-in)) uses the Scale too. With it on drone I, the picture shows drone I's notes in
+  orange, and Wander's notes for drone II start from them.
 - **Just** (on the Scale) is drone I's harmonics 1–8. The Scale's notes follow the Tuning.
 
 ### Pictures

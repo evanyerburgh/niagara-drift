@@ -105,6 +105,7 @@ static const knob_t VIEW_KNOB[NVIEWS][4] = {
  * into the reverb; Sub · Drive's Osc mix knobs: each drone's sub wave (Evan, 2026-10-28) */
 #if OM_PLAITS
 static int pl_shown(int g);
+static int pl_harm(int en);
 #endif
 static int sel_job(int v, int i)
 {
@@ -135,7 +136,7 @@ static int sel_job(int v, int i)
                                                 * (Evan, 2026-11-22: "Harm. -" was confusing) */
         if (!(i & 1))
             return P_PL_ENG_0 + i / 2;
-        return pl_shown(i / 2) ? P_PL_HARM_0 + i / 2 : -1;
+        return pl_harm(pl_shown(i / 2)) ? P_PL_HARM_0 + i / 2 : -1;
     }
 #endif
     return -1;
@@ -287,7 +288,8 @@ static struct {
     int16_t ls_p;                      /* the list popup: 1 + the parameter it shows (0: none) ... */
     uint32_t ls_until;                 /* ... until then */
     const char *ls_n1, *ls_n2;         /* ... and why it isn't heard, under its name (0: nothing to say) */
-    uint8_t pl_keep[2][7][3];          /* each drone's engines' Harmonics, Wave and Width as last left (+1; 0: never
+    uint8_t pl_ai[2][2];               /* each drone's partner and Osc/Sub as they were before AUDIO IN (+1; 0: not on it) */
+    uint8_t pl_keep[2][8][3];          /* each drone's engines' Harmonics, Wave and Width as last left (+1; 0: never
                                         * played, its start), X-Wave's wave and width too, until power-off (Evan,
                                         * 2026-11-30: "Keep my settings") */
     uint32_t filt_t[2];                /* each drone's filter key: Pitch shows its type and key, and its filter's
@@ -723,6 +725,11 @@ static void list_note(int p, int v)
         n1 = "needs Wave";                     /* drone II on an engine (its engine: SEL + KNOB 3 on Osc): sync restarts X-Wave's wave, not an engine's
                                                 * (Evan, 2026-11-22: say so) */
         n2 = "on drone II";
+    } else if ((p == P_LFO_W1 || p == P_LFO_W2) && v == DR_LFO_AUDIO && pl_shown(0) != 7 && pl_shown(1) != 7) {   /* (7: PL_AUDIO) */
+        n1 = "needs Audio in";
+        n2 = "on a drone";
+    } else if (p < P_XMOD && p % GP_N == GP_PARTNER && pl_shown(p / GP_N) == 7) {
+        n1 = "not with Audio in";
 #endif
     }
     ui.ls_n1 = n1;
@@ -766,11 +773,13 @@ static const char *const PL_KNOB[PL_NENG][3] = {
     {"Density", "Overlap", "Scatter"}, /* Swarm: how dense, each saw's length, how far they scatter in pitch */
     {"Row", "Column", "Bank"},         /* Wavetable: across the 8 x 8 grid, which of 4 banks */
     {"Freq", "Shape", "Ratio"},        /* Formant: the formant's frequency, its width and shape, the two formants' ratio */
+    {"Level", "Low cut", "Follow"},    /* AUDIO IN: how loud, the lows out, what its pitch follows (DR_FO_*) */
 };
 /* the round SEL + Wave turns through (Evan, 2026-11-22: from simple to many): one oscillator (Wave, Analog, Wavetable),
  * built from harmonics (Additive, Formant), many voices (String machine, Swarm), Swarm's saws round to Wave again. The
  * saved values are the engines' own numbers (PL_*), so the order is the screen's alone */
-static const uint8_t PL_ROUND[PL_NENG] = {PL_OURS, PL_VA, PL_WAVETABLE, PL_ADDITIVE, PL_FORMANT, PL_STRINGMACH, PL_SWARM};
+static const uint8_t PL_ROUND[PL_NENG] = {PL_OURS, PL_VA, PL_WAVETABLE, PL_ADDITIVE, PL_FORMANT, PL_STRINGMACH, PL_SWARM,
+                                         PL_AUDIO};
 static int pl_pos(int en)                       /* an engine's place in the round */
 {
     int i;
@@ -784,6 +793,7 @@ static int pl_shown(int g)                      /* drone g's engine as Osc shows
     const int e = ui.pl_pend[g & 1] ? ui.pl_pend[g & 1] - 1 : proj.par[P_PL_ENG_0 + (g & 1)];
     return e < 0 || e >= PL_NENG ? PL_OURS : e;
 }
+static int pl_harm(int en) { return en != PL_OURS; }   /* an engine with a third control */
 static const char *pl_card_name(int p)          /* a Wave or Width card's name on an engine; 0: the usual */
 {
     int en, gp;
@@ -801,7 +811,7 @@ static const char *pl_sel_name(int p)           /* Osc's SEL cards: "Engine", th
         return "Engine";
     if (p == P_PL_HARM_0 || p == P_PL_HARM_1) {
         const int en = pl_shown(p - P_PL_HARM_0);
-        return en ? PL_KNOB[en][2] : "Harm.";
+        return pl_harm(en) ? PL_KNOB[en][2] : "Harm.";
     }
     return 0;
 }
@@ -813,6 +823,7 @@ static const int8_t PL_START[PL_NENG][3] = {
     {70, 40, 40},                       /* Additive */
     {0, 50, 30},                        /* String machine: octaves */
     {50, 50, 50}, {50, 50, 50}, {50, 50, 50}, {50, 50, 50},   /* Analog, Swarm, Wavetable, Formant */
+    {0, 50, 0},                         /* AUDIO IN: 0 dB, no low cut */
 };
 static void pl_commit(void)                     /* (every frame) a pick the hand has rested on starts */
 {
@@ -831,6 +842,16 @@ static void pl_commit(void)                     /* (every frame) a pick the hand
             }
             dr_pl_fade(g, 1000);
             param_set(P_PL_ENG_0 + g, en);   /* saved with the sound */
+            if (en == PL_AUDIO) {               /* the audio alone: the partner and the sub out, back when it's left */
+                ui.pl_ai[g][0] = (uint8_t)(proj.par[DR_GP(g, GP_PARTNER)] + 1);
+                ui.pl_ai[g][1] = (uint8_t)(proj.par[DR_GP(g, GP_MIX)] + 1);
+                param_set(DR_GP(g, GP_PARTNER), 0);
+                param_set(DR_GP(g, GP_MIX), 0);
+            } else if (was == PL_AUDIO && ui.pl_ai[g][0]) {
+                param_set(DR_GP(g, GP_PARTNER), ui.pl_ai[g][0] - 1);
+                param_set(DR_GP(g, GP_MIX), ui.pl_ai[g][1] - 1);
+                ui.pl_ai[g][0] = ui.pl_ai[g][1] = 0;
+            }
             {                                   /* the one landed on: as last left, else its start (X-Wave: its
                                                  * own, as it is) */
                 const uint8_t *k = ui.pl_keep[g][en];
@@ -857,12 +878,21 @@ static void pl_turn(int i, int32_t e)           /* SEL + a knob on Osc: the engi
         ui.pl_pend[g] = (uint8_t)(en + 1);
         ui.pl_t[g] = plat_ms();
         list_say(P_PL_ENG_0 + g, en);
-    } else if (pl_shown(g) != PL_OURS)          /* X-Wave has no Harmonics */
+    } else if (pl_shown(g) == PL_AUDIO) {       /* AUDIO IN's Follow: a choice a detent, round */
+        int v;
+        if (ui.pl_pend[g]) {                    /* just picked: it starts now, or its start would undo this turn */
+            ui.pl_t[g] = plat_ms() - PL_PICK_MS;
+            pl_commit();
+        }
+        v = proj.par[P_PL_HARM_0 + g];
+        param_set(P_PL_HARM_0 + g, ((v < DR_NFO ? v : 0) + (int)e + 16 * DR_NFO) % DR_NFO);
+    } else if (pl_harm(pl_shown(g)))            /* X-Wave has no Harmonics */
         param_set(P_PL_HARM_0 + g, proj.par[P_PL_HARM_0 + g] + (int)accel(EN_K1 + i, e, 100));
 }
 #else
 static const char *pl_sel_name(int p) { (void)p; return 0; }
 static int pl_shown(int g) { (void)g; return 0; }
+static int pl_harm(int en) { (void)en; return 0; }
 #endif
 
 static void hands_on(int p);
@@ -1196,7 +1226,7 @@ static void sw_flip(sw_t w)
         return;
     }
     switch (w.s) {                             /* the rest are on / off: at once (nothing to play through) */
-    case S_PARTNER: kp = base + GP_PARTNER; param_set(kp, on); break;
+    case S_PARTNER: kp = base + GP_PARTNER; param_set(kp, on && proj.par[P_PL_ENG_0 + w.g] != PL_AUDIO); break;
     case S_PLOCK: kp = P_PLOCK; param_set(kp, on); break;
     case S_ODEST: kp = base + GP_OLFO_DEST; param_set(kp, on); break;
     case S_FDEST: kp = base + GP_FLFO_DEST; param_set(kp, on); break;

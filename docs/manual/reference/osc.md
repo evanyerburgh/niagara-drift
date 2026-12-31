@@ -27,7 +27,7 @@ Each drone's engine and waveform, its sub-oscillator and its drive.
 |---|---|
 | **Wave** | Blends sine → triangle → saw → square |
 | **Width** | The square's pulse width |
-| **Engine** | Hold [[SEL]] and turn Wave: Wave, or one of six engines from Mutable Instruments Plaits |
+| **Engine** | Hold [[SEL]] and turn Wave: Wave, one of six engines from Mutable Instruments Plaits, or [Audio in](#audio-in) |
 | **Harmonics** | Hold [[SEL]] and turn Width: the engine's third control, named for what it does |
 
 ### Engines
@@ -51,6 +51,38 @@ back as you left it, each drone its own, until the FM-1 is switched off.
 The LFO moves both: with a drone's pitch send on the wave ([[G#3]], [[G#4]] on the LFO pages), it moves Wave, and Width a
 quarter cycle apart from it, so the two circle (Row and Column go round Wavetable's grid; Additive's peak changes its
 shape as it sweeps). The LFO pages call this "osc". Harmonics stays where you set it: it steps.
+
+### Audio in {#audio-in}
+
+USB audio from a phone or a computer can take the place of a drone's engine: a field recording, say. It goes through that
+drone's filter, then the delay and the reverb. Choose the FM-1 as the sound output, then hold [[SEL]] and turn KNOB 1
+(drone I) or KNOB 3 (drone II) one click back from Wave. Either drone can play it, or both.
+
+| Wave | Width | Harmonics (+ SEL) |
+|---|---|---|
+| **Level**, how loud the recording is | **Low cut**, takes out rumble and wind | **Follow**, what the drone's pitch follows |
+
+The recording also becomes information that moves other things, as a drone would. After Low cut it goes three ways:
+
+- **Its sound:** Level, then the drone's drive, filter and effects.
+- **A note:** Follow picks notes for the drone from the recording.
+- **Its loudness:** the LFO's shape [Audio in](lfo.md#shapes-oct-and-oct), and X-mod.
+
+Only the first goes through Level. At Level 0 the recording is silent and still plays the rest.
+
+| Follow | The note comes from | Good for |
+|---|---|---|
+| **Off** | The Pitch knob | |
+| **Tone** | The recording's clearest pitch | Birds, voices, bells |
+| **Bright** | Its brightness: brighter plays higher | Wind, waves, rain |
+| **Events** | Each sudden sound moves to another note | Footsteps, drips |
+
+Follow sets a "ghost pitch": the recording itself isn't retuned, but whatever reacts to the drone's pitch reacts to it.
+That's the drone's sub, the most direct way to hear it, and its tuned noise. For drone I it's also the Strings, a linked
+drone II ([[C#5]]), Wander's root and Feedback.
+
+The notes are the Scale's ([Pitch moves](partner.md#pitch-moves)). They start from the drone's Pitch ([[HOME]]) and stay
+within an octave of it, at most one a second. After 8 seconds with nothing to follow, the drone goes back to its Pitch.
 
 ## Sub · Drive
 
@@ -80,6 +112,8 @@ A black key steps each drone's sub through octaves and subharmonics: [[G#3]] for
 - **The String machine's chords** land on the Tuning's notes, as the Strings do: on Just, a just major third.
 - **The engines run on the FM-1's second core**, beside the strings. On an FM-1 that started on one core, the drones
   play Wave.
+- **On Audio in,** the partner is kept off, because it drowns out the recording. The sub still plays. The note Follow
+  has shows beside the drone's name. The first tenth of a second after the phone starts playing isn't heard.
 - **On an engine, the partner and the sub stay**, and everything after them (noise, filter, drive, the LFO, Swell).
   The LFO's wave send moves the engine's Wave and Width, a quarter cycle apart ("→ osc" on the LFO page):
   [Engines](#engines).

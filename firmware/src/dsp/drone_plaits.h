@@ -2,7 +2,9 @@
 /* The drones' Plaits engines (drone_plaits.cc, C++), called from drone_plaits.c (C) */
 #pragma once
 #include <stdint.h>
-enum { PL_OURS, PL_ADDITIVE, PL_STRINGMACH, PL_VA, PL_SWARM, PL_WAVETABLE, PL_FORMANT, PL_NENG,
+enum { PL_OURS, PL_ADDITIVE, PL_STRINGMACH, PL_VA, PL_SWARM, PL_WAVETABLE, PL_FORMANT,
+       PL_AUDIO,                           /* AUDIO IN (either drone, or both): USB audio in place of the oscillator; no engine */
+       PL_NENG,
        PL_NOISE = PL_NENG, PL_PARTICLE, PL_NALL };   /* after the drones' list: the noise source's two (slot 2) */
 #define PL_RING 512u                       /* each drone's samples ahead, and the noise source's: two blocks (a
                                             * power of two) */
@@ -25,8 +27,15 @@ typedef struct {                           /* what one drone's job renders */
 } pl_req_t;
 #if OM_PLAITS
 void pl_eng_render(int g, const pl_req_t *q, int16_t *ring, uint32_t w, uint32_t n);
+int16_t *pl_eng_borrow(int g);
 void pl_eng_reset(int g);
 #else
+static inline int16_t *pl_eng_borrow(int g)       /* (AUDIO IN's Follow: 1024 samples) */
+{
+    static int16_t b[2][1024];
+    return b[g & 1];
+}
+static inline void pl_eng_reset(int g) { (void)g; }
 static inline void pl_eng_render(int g, const pl_req_t *q, int16_t *ring, uint32_t w, uint32_t n)
 {
     (void)g, (void)q, (void)ring, (void)w, (void)n;

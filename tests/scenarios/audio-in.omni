@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# AUDIO IN: USB audio in place of a drone's oscillator. Picked on Osc with SEL + KNOB 1 or 3 (last in the round: one
+# click back from Wave); the partner and the sub go out and come back; the file is heard, the
+# Level and the drone's own out silence it, no input is silence (never the oscillator); it's saved with the project.
+plainstart
+notips
+phones 1
+master 3000
+tap EDIT
+wait 300
+# drone I: one click back from Wave is AUDIO IN too, its partner and sub out, and back when it's left
+press SEL
+spin K1 -1
+release SEL
+wait 2500
+expect par117 7
+expect par1 50
+expect par2 0
+expect par12 0
+expect par5 0
+press SEL
+spin K1 1
+release SEL
+wait 2500
+expect par117 0
+# drone II: one click back is AUDIO IN, at 0 dB with no low cut, the partner and sub out
+press SEL
+spin K3 -1
+wait 100
+shot audio-in-pick.png
+release SEL
+wait 2500
+expect par118 7
+expect par22 50
+expect par23 0
+expect par33 0
+expect par26 0
+shot audio-in-osc.png
+# drone II, no input (drone I's level at 0): silence from the start, not the oscillator
+set 11 0
+wait 200
+press SEL
+tap PLAY
+peakreset
+release SEL
+wait 3000
+expect peak_db_max -60
+# left again: the partner and the sub as they were
+press SEL
+spin K3 1
+release SEL
+wait 2500
+expect par118 0
+expect par33 1
+expect par26 15
+press SEL
+spin K3 -1
+release SEL
+wait 2500
+expect par118 7
+# stored in a scene: another scene is two drones again, this one brings the audio back, after a restart too
+bank 7
+press SAVE
+tapkey w0
+wait 700
+tapkey w7
+release SAVE
+wait 1500
+reboot
+wait 500
+expect par118 7
+set 118 0
+wait 2500
+press SAVE
+tapkey w0
+wait 700
+tapkey w2
+release SAVE
+wait 1500
+tapkey w7
+wait 12000
+expect par118 7
+tapkey w2
+wait 12000
+expect par118 0
+# both drones on it at once, and kept through a restart; no input: silence, never an oscillator
+set 11 0
+set 117 7
+set 118 7
+wait 3000
+press SAVE
+tapkey w0
+wait 700
+tapkey w3
+release SAVE
+wait 1500
+reboot
+wait 500
+expect par117 7
+expect par118 7

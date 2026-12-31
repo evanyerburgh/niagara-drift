@@ -273,6 +273,13 @@ extern "C" IN_RAM void pl_eng_render(int g, const pl_req_t *q, int16_t *ring, ui
 extern "C" void __cxa_pure_virtual(void) { for (;;) {} }   /* (Engine's pure virtuals: never called) */
 #endif
 
+extern "C" int16_t *pl_eng_borrow(int g)   /* drone g on AUDIO IN: no engine lives in its area, 1024 samples of it are lent
+                                         * (its next engine is built anew: pl_eng_reset) */
+{
+    static_assert(kArena >= 1024 * sizeof(int16_t), "Follow's samples fit a drone's engines' area");
+    return reinterpret_cast<int16_t *>(pl_area[g & 1]);
+}
+
 extern "C" void pl_eng_reset(int g)    /* the next render builds its engine anew */
 {
     for (int i = 0; i < 2; i++) {

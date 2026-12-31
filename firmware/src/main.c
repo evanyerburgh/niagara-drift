@@ -66,6 +66,11 @@ static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ?
 #define OM_UAC 1                  /* USB audio input: the master output, recordable over the cable */
 #endif
 #define FELUCCA_UAC OM_UAC
+#ifndef OM_AUDIO_IN
+#define OM_AUDIO_IN 1             /* USB audio output: what a phone or a computer plays, for the drones' AUDIO IN */
+#endif
+#define FW_USB_PLAY OM_AUDIO_IN
+#define PB_POOL OM_POOL           /* its ring (2 KB): the pool, main RAM is full */
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_800"     /* package identity (tools/build.py) */
 #endif

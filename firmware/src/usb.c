@@ -20,6 +20,12 @@
 #ifndef FELUCCA_UAC
 #define FELUCCA_UAC 0
 #endif
+#ifndef FW_USB_PLAY
+#define FW_USB_PLAY 0              /* 1: the host can play audio to the FM-1 (needs FELUCCA_UAC, not FELUCCA_CDC: EP3) */
+#endif
+#if FW_USB_PLAY && (FELUCCA_CDC || !FELUCCA_UAC)
+#error "FW_USB_PLAY: beside the recording (FELUCCA_UAC), without the serial console (FELUCCA_CDC has EP3)"
+#endif
 enum { S_FADDR = 0, S_POWER = 1, S_INTRTX1 = 2, S_INTRTX2 = 3, S_INTRRX1 = 4, S_INTRRX2 = 5, S_INTRUSB = 6,
        S_INTRTX1E = 7, S_INTRTX2E = 8, S_INTRRX1E = 9, S_INTRRX2E = 10, S_INTRUSBE = 11, S_FRAME1 = 12,
        S_FRAME2 = 13, S_INDEX = 14,
@@ -96,6 +102,52 @@ static struct {
 } uac;
 #endif
 
+#if FW_USB_PLAY
+/* USB AUDIO IN (a phone or a computer plays to the FM-1: the drones' AUDIO IN), from FM1_AudioBase 0.1 (stevexfer,
+ * GPL-3.0-only; after FM1_FjordLead's FELUCCA_UAC_OUT), here at 44.1 kHz and mono. The host's packets (44 or 45 frames
+ * a ms, by its clock) go to a ring, summed to mono; the audio ISR reads it at the codec's rate, which is not locked to
+ * USB (~44,145 Hz measured), so the reader resamples: PB_STEP0 ring frames per output frame, a little more or less by
+ * how far the ring's fill is from PB_TARGET (4 points, Catmull-Rom: no drop, no repeat). The fill is taken when a
+ * render starts and smoothed over 64 renders. Renders start up to a block late (main_fm1.c renders a block ahead): the fill
+ * swings by as much about PB_TARGET, which leaves it room both ways */
+#define PB_RATE 44100u
+#define PB_MAXF 46u                                      /* frames in the largest packet: 45 + 1 */
+#define PB_MAXP (PB_MAXF * 4u)
+#ifndef PB_N
+#define PB_N 1024u                                       /* the ring, mono frames; a power of two (23 ms, 2 KB) */
+#endif
+#define PB_TARGET 512u                                   /* the fill a render starts with (11.6 ms; AudioBase's 416 left
+                                                          * 7 frames when blocks ran up to a block late: uac_play_test) */
+#define PB_HIGH 880u                                     /* over this the reader was held up: back to PB_TARGET */
+#define PB_K 2                                           /* the step: PB_STEP0 + PB_K * (fill - PB_TARGET), Q16 */
+#define PB_QUIET 6u                                      /* TIMER5 ticks (3 ms) without a packet: the host has stopped */
+#define PB_SETTLE 100u                                   /* packets (100 ms) in a row before a stream is heard: a phone that
+                                                          * wakes opens and closes it a few times, each one a click */
+#define PB_STEP0 65469                                   /* 44,100 / 44,145 */
+_Static_assert(PB_TARGET > UA_HALF + 2u * PB_MAXF && PB_HIGH + 3u * PB_MAXF < PB_N, "the ring holds a render and the packets around it");
+#ifndef PB_POOL
+#define PB_POOL                                          /* (main.c: the pool; the tests: anywhere) */
+#endif
+static int16_t pb_ring[PB_N] PB_POOL;
+static uint8_t pbrx[PB_MAXP + 4] __attribute__((aligned(4)));   /* the EP3 OUT packet */
+static volatile uint32_t pb_w, pb_r;                     /* writer: TIMER5 (pb_w); reader: the audio ISR (pb_r) */
+static struct {
+    volatile uint8_t alt;        /* the streaming interface's setting: 1 = the host plays */
+    volatile uint8_t want;       /* AUDIO IN is chosen (usb_play_enable) */
+    volatile uint8_t on;         /* EP3 is read: alt and want (TIMER5 sets it) */
+    uint8_t pend;                /* a packet waits on EP3 */
+    uint8_t play;                /* the reader is primed */
+    volatile uint8_t quiet;      /* ticks since the last packet, to PB_QUIET */
+    volatile uint8_t run;        /* packets in a row, to PB_SETTLE */
+    uint16_t fade;               /* > 0: the stream has stopped, this render's first `fade` samples end it */
+    int16_t y[4];                /* the reader's frames: it is between [1] and [2] */
+    uint32_t frac;               /* ... this far, Q16 */
+    int32_t fill_q8;             /* the fill when a render starts, smoothed */
+    int32_t step;                /* this render's step, Q16 ring frames per output frame */
+    uint32_t starts, pkts, drops, ovr, dry, skips;   /* streams; packets; ring full; RXCSR1 overrun; dry; held up */
+} pb;
+#endif
+
 static struct {
     uint8_t up, config, pend_addr, has_pend_addr, e0_tx, e0_zlp;
     const uint8_t *e0_src;
@@ -145,11 +197,26 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 
 /* ------------------------------------------------------- descriptors --- */
 /* interfaces: 0 audio control, 1 MIDI streaming, 2 audio streaming (FELUCCA_UAC), then CDC's two.
- * bcdDevice: 3.00 MIDI, +0.01 CDC, +0.10 the audio input (hosts cache descriptors per version) */
+ * With FW_USB_PLAY: 0 audio control, 1 the playback stream, 2 the recording, 3 MIDI. MIDI last: macOS 13 to 15 show no
+ * audio at all from a device whose MIDI interface is numbered between audio control and the audio streams.
+ * bcdDevice: 3.00 MIDI, +0.01 CDC, +0.10 the audio input, +0.44 the audio output (hosts cache descriptors per version) */
 #define CDC_IF (2 + FELUCCA_UAC)
-#define UAC_AS_IF 2u
-#define CFG_LEN (101 + 74 * FELUCCA_CDC + 74 * FELUCCA_UAC)
-#define USB_NIF (2 + FELUCCA_UAC + 2 * FELUCCA_CDC)
+#define PLAY_IF 1u
+#define UAC_AS_IF 2u                                     /* the recording, either way */
+#define MIDI_IF (FW_USB_PLAY ? 3u : 1u)
+#define CFG_LEN (101 + 74 * FELUCCA_CDC + 74 * FELUCCA_UAC + 74 * FW_USB_PLAY)
+#define USB_NIF (2 + FELUCCA_UAC + 2 * FELUCCA_CDC + FW_USB_PLAY)
+#define MIDI_STREAMING                   \
+    9, 4, MIDI_IF, 0, 2, 1, 3, 0, 0,     \
+    7, 0x24, 1, 0x00, 0x01, 0x41, 0x00,  \
+    6, 0x24, 2, 1, 1, 0,                 \
+    6, 0x24, 2, 2, 2, 0,                 \
+    9, 0x24, 3, 1, 3, 1, 2, 1, 0,        \
+    9, 0x24, 3, 2, 4, 1, 1, 1, 0,        \
+    9, 5, 0x01, 2, 64, 0, 0, 0, 0,       \
+    5, 0x25, 1, 1, 1,                    \
+    9, 5, 0x81, 2, 64, 0, 0, 0, 0,       \
+    5, 0x25, 1, 1, 3,
 #if FELUCCA_CDC
 static const uint8_t DEV_DESC[18] = {18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00,
                                      0x01 + 0x10 * FELUCCA_UAC, 0x03, 1, 2, 0, 1};   /* misc/IAD */
@@ -161,37 +228,48 @@ static const uint8_t CFG_DESC[] = {
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
 static const uint8_t DEV_DESC[18] = {18, 1, 0x10, 0x01, 0, 0, 0, 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF,
-                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * FELUCCA_UAC, 0x03,
+                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * FELUCCA_UAC + 0x44 * FW_USB_PLAY, 0x03,
                                      1, 2, 0, 1};
 static const uint8_t CFG_DESC[] = {
     9, 2, CFG_LEN & 0xFF, CFG_LEN >> 8, USB_NIF, 1, 0, 0x80, 50,
 #endif
     9, 4, 0, 0, 0, 1, 1, 0, 0,
-#if FELUCCA_UAC
+#if FW_USB_PLAY
+    11, 0x24, 1, 0x00, 0x01, 53, 0, 3, PLAY_IF, UAC_AS_IF, MIDI_IF,   /* AC header 1.00: both audio streams, then MIDI */
+    12, 0x24, 2, 1, 0x01, 0x01, 0, 2, 0x03, 0x00, 0, 0, /* input terminal 1: USB streaming, 2 ch (L R) */
+    9, 0x24, 3, 2, 0x01, 0x03, 0, 1, 0,                 /* output terminal 2: speaker, from 1 */
+    12, 0x24, 2, 3, 0x03, 0x06, 0, 2, 0x03, 0x00, 0, 0, /* input terminal 3: line, 2 ch (L R) */
+    9, 0x24, 3, 4, 0x01, 0x01, 0, 3, 0,                 /* output terminal 4: USB streaming, from 3 */
+#elif FELUCCA_UAC
     10, 0x24, 1, 0x00, 0x01, 31, 0, 2, 1, UAC_AS_IF,    /* AC header 1.00: MIDI + audio streaming */
     12, 0x24, 2, 1, 0x03, 0x06, 0, 2, 0x03, 0x00, 0, 0, /* input terminal 1: line, 2 ch (L R) */
     9, 0x24, 3, 2, 0x01, 0x01, 0, 1, 0,                 /* output terminal 2: USB streaming, from 1 */
 #else
     9, 0x24, 1, 0x00, 0x01, 9, 0, 1, 1,
 #endif
-    9, 4, 1, 0, 2, 1, 3, 0, 0,
-    7, 0x24, 1, 0x00, 0x01, 0x41, 0x00,
-    6, 0x24, 2, 1, 1, 0,
-    6, 0x24, 2, 2, 2, 0,
-    9, 0x24, 3, 1, 3, 1, 2, 1, 0,
-    9, 0x24, 3, 2, 4, 1, 1, 1, 0,
-    9, 5, 0x01, 2, 64, 0, 0, 0, 0,
-    5, 0x25, 1, 1, 1,
-    9, 5, 0x81, 2, 64, 0, 0, 0, 0,
-    5, 0x25, 1, 1, 3,
+#if !FW_USB_PLAY
+    MIDI_STREAMING
+#endif
+#if FW_USB_PLAY
+    9, 4, PLAY_IF, 0, 0, 1, 2, 0, 0,                    /* IF1 audio streaming (playback), alt 0: no bandwidth */
+    9, 4, PLAY_IF, 1, 1, 1, 2, 0, 0,                    /* alt 1: the stream */
+    7, 0x24, 1, 1, 1, 0x01, 0x00,                       /* AS general: terminal 1, delay 1, PCM */
+    11, 0x24, 2, 1, 2, 2, 16, 1, PB_RATE & 0xFF, (PB_RATE >> 8) & 0xFF, PB_RATE >> 16,
+                                                        /* type I: 2 ch, 16 bit, 44.1 kHz only */
+    9, 5, 0x03, 0x09, PB_MAXP & 0xFF, PB_MAXP >> 8, 1, 0, 0,   /* EP3 OUT isochronous adaptive, 1 ms */
+    7, 0x25, 1, 0x00, 0, 0, 0,                          /* CS endpoint: one rate, no controls */
+#endif
 #if FELUCCA_UAC
-    9, 4, UAC_AS_IF, 0, 0, 1, 2, 0, 0,                  /* IF2 audio streaming, alt 0: no bandwidth */
+    9, 4, UAC_AS_IF, 0, 0, 1, 2, 0, 0,                  /* audio streaming (recording), alt 0: no bandwidth */
     9, 4, UAC_AS_IF, 1, 1, 1, 2, 0, 0,                  /* alt 1: the stream */
-    7, 0x24, 1, 2, 1, 0x01, 0x00,                       /* AS general: terminal 2, delay 1, PCM */
+    7, 0x24, 1, FW_USB_PLAY ? 4 : 2, 1, 0x01, 0x00,     /* AS general: terminal 2 (4), delay 1, PCM */
     11, 0x24, 2, 1, 2, 2, 16, 1, UAC_RATE & 0xFF, (UAC_RATE >> 8) & 0xFF, UAC_RATE >> 16,
                                                         /* type I: 2 ch, 16 bit, one rate */
     9, 5, 0x84, 0x05, UAC_MAXP & 0xFF, UAC_MAXP >> 8, 1, 0, 0,   /* EP4 IN isochronous async, 1 ms */
     7, 0x25, 1, 0x01, 0, 0, 0,                          /* CS endpoint: sampling frequency control */
+#endif
+#if FW_USB_PLAY
+    MIDI_STREAMING
 #endif
 #if FELUCCA_CDC
     8, 0x0B, CDC_IF, 2, 2, 2, 1, 0,                     /* IAD: CDC ACM (IF 2-3, 3-4) */
@@ -313,6 +391,37 @@ static void uac_stream(uint32_t alt)                    /* SET_INTERFACE, config
 }
 #endif
 
+#if FW_USB_PLAY
+/* TIMER5: EP3 is read while the host streams (alt 1) and the app wants the audio. Turned on (or `again`: a new
+ * SET_INTERFACE), the endpoint starts empty and isochronous, and the reader starts over; off, its packets are left
+ * where they land (the next one overruns the last: no code runs for them). */
+static void usb_play_gate(int again)
+{
+    const uint8_t on = (uint8_t)(pb.alt && pb.want);
+    if (on == pb.on && !again)
+        return;
+    pb.pend = 0;
+    pb.run = 0;                                         /* (what the ring still has is faded out: usb_play_begin) */
+    pb.quiet = PB_QUIET;
+    RING_PUBLISH();
+    pb.on = on;
+    if (on) {
+        pb.starts++;
+        sie_wr(S_INDEX, 3);
+        sie_wr(S_RXMAXP, PB_MAXP);
+        sie_wr(S_RXCSR1, 0x90);                         /* ClrDataTog + FlushFIFO (as EP1's RX) */
+        sie_wr(S_RXCSR2, 0x40);                         /* ISO */
+    }
+    sie_wr(S_INTRRX1E, usb.config == 1u ? (on ? 0x0Au : 0x02u) : 0u);   /* EP1 RX, + EP3 RX */
+}
+
+static void usb_play_stream(uint32_t alt)               /* SET_INTERFACE, configuration, bus reset */
+{
+    pb.alt = (uint8_t)(alt && usb.config == 1u);
+    usb_play_gate(1);
+}
+#endif
+
 static void ep1_config(void)
 {
     fm1_usb_ep_txbuf(1, ep1tx);
@@ -352,6 +461,11 @@ static void ep1_config(void)
     uac_ep4_reset();
     fm1_usb_ep_enable(1u << 4);
     uac_stream(0);
+#endif
+#if FW_USB_PLAY
+    fm1_usb_ep_rxbuf(3, pbrx);
+    fm1_usb_ep_enable(1u << 3);
+    usb_play_stream(0);
 #endif
 }
 
@@ -475,6 +589,10 @@ static void ep0_service(void)
         if (usb.config != 1u)
             uac_stream(0);
 #endif
+#if FW_USB_PLAY
+        if (usb.config != 1u)
+            usb_play_stream(0);
+#endif
         goto ack;
     case 0x8008:
         e0_send(&usb.config, 1, wlength);
@@ -492,6 +610,12 @@ static void ep0_service(void)
             goto ack;
         }
 #endif
+#if FW_USB_PLAY
+        if (s[4] == PLAY_IF && wvalue <= 1u && usb.config) {
+            usb_play_stream(wvalue);
+            goto ack;
+        }
+#endif
         if (wvalue == 0)
             goto ack;
         goto stall;
@@ -500,6 +624,14 @@ static void ep0_service(void)
         if (s[4] == UAC_AS_IF) {
             static uint8_t alt;
             alt = uac.alt;
+            e0_send(&alt, 1, wlength);
+            return;
+        }
+#endif
+#if FW_USB_PLAY
+        if (s[4] == PLAY_IF) {
+            static uint8_t alt;
+            alt = pb.alt;
             e0_send(&alt, 1, wlength);
             return;
         }
@@ -515,6 +647,10 @@ static void ep0_service(void)
 #if FELUCCA_UAC
         if (wvalue == 0 && s[4] == 0x84u)
             goto ack;                                   /* isochronous: no halt, no toggle */
+#endif
+#if FW_USB_PLAY
+        if (wvalue == 0 && s[4] == 0x03u)
+            goto ack;
 #endif
         if (wvalue != 0 || ep > last)
             goto stall;                                 /* not an endpoint we have */
@@ -973,6 +1109,162 @@ static void uac_service(void)
 }
 #endif
 
+#if FW_USB_PLAY
+/* EP3 OUT: one packet (16-bit L, R, little endian) into the ring, summed to mono; dropped
+ * when the ring is full */
+static void usb_play_rx(void)
+{
+    uint32_t csr, n, i, w = pb_w;
+    sie_wr(S_INDEX, 3);
+    csr = sie_rd(S_RXCSR1) | (sie_rd(S_RXCSR2) << 8);
+    if (!(csr & 1u)) {
+        pb.pend = 0;
+        return;
+    }
+    if (csr & 0x04u)                                    /* the packet before was not read in time */
+        pb.ovr++;
+    n = sie_rd(S_RXCOUNT1) | (sie_rd(S_RXCOUNT2) << 8);
+    n = (n > PB_MAXP ? PB_MAXP : n) / 4u;
+    fm1_usb_rx_sync();
+    pb.pend = 0;
+    pb.pkts++;
+    pb.quiet = 0;
+    if (pb.run < PB_SETTLE)
+        pb.run++;
+    if (PB_N - (w - pb_r) >= n) {
+        for (i = 0; i < n; i++) {
+            const uint8_t *q = pbrx + 4u * i;
+            const int32_t l = (int16_t)(q[0] | q[1] << 8), r = (int16_t)(q[2] | q[3] << 8);
+            pb_ring[(w + i) & (PB_N - 1u)] = (int16_t)((l + r) >> 1);
+        }
+        RING_PUBLISH();
+        pb_w = w + n;
+    } else {
+        pb.drops++;
+    }
+    csr = (csr & ~0x164u) | 0x10u;
+    sie_wr(S_RXCSR1, csr & 0xFFu);
+    sie_wr(S_RXCSR2, csr >> 8);
+}
+
+static inline void usb_play_tick(void)                  /* TIMER5, every tick */
+{
+    if (pb.quiet < PB_QUIET)
+        pb.quiet++;
+    else
+        pb.run = 0;
+}
+
+/* TIMER5 while the audio ISR runs (main_fm1.c): usb_poll waits for the render's end then, and a packet a ms comes
+ * meanwhile, each over the one before. This takes the one that waits. */
+static void usb_play_nested(void)
+{
+    if (!usb.up || !pb.on)
+        return;
+    usb_play_tick();
+    sie_wr(S_INDEX, 3);
+    if (sie_rd(S_RXCSR1) & 1u)
+        usb_play_rx();
+}
+
+static void usb_play_enable(int on) { pb.want = (uint8_t)(on != 0); }   /* the main loop */
+
+static void usb_play_prime(void)                        /* the reader: PB_TARGET frames behind the writer */
+{
+    uint32_t i, r = pb_w - PB_TARGET;
+    for (i = 0; i < 4u; i++)
+        pb.y[i] = pb_ring[r++ & (PB_N - 1u)];
+    RING_PUBLISH();
+    pb_r = r;
+    pb.frac = 0;
+    pb.fill_q8 = (int32_t)(PB_TARGET << 8);
+}
+
+/* audio ISR, before a render: 1 when this render has the host's audio (usb_play_take gives it) */
+static int usb_play_begin(void)
+{
+    uint32_t fill;
+    fill = pb_w - pb_r;
+    pb.fade = 0;
+    if (pb.play && (pb.quiet >= PB_QUIET || fill < 262u)) {   /* the host has stopped: out over what's left (~3 ms or more),
+                                                         * not cut where the sound happens to be */
+        pb.fade = (uint16_t)(fill > 264u ? 256u : fill > 24u ? fill - 8u : 16u);
+        return 1;
+    }
+    if (!pb.play) {
+        if (pb.run < PB_SETTLE || fill < PB_TARGET) {   /* not yet: only the newest is kept */
+            if (fill > PB_TARGET + 2u * PB_MAXF || !pb.run)
+                pb_r = pb.run ? pb_w - PB_TARGET : pb_w;
+            return 0;
+        }
+        usb_play_prime();
+        pb.play = 1;
+    } else if (fill > PB_HIGH) {                        /* renders were skipped (a save, an overload) */
+        pb.skips++;
+        usb_play_prime();
+    }
+    fill = pb_w - pb_r + 4u;
+    pb.fill_q8 += ((int32_t)(fill << 8) - pb.fill_q8) >> 6;
+    pb.step = PB_STEP0 + PB_K * ((pb.fill_q8 - (int32_t)(PB_TARGET << 8)) >> 8);
+    return 1;
+}
+
+/* Catmull-Rom between y1 and y2 at t (Q11), its coefficients doubled */
+static inline int16_t pb_cubic(int32_t y0, int32_t y1, int32_t y2, int32_t y3, int32_t t)
+{
+    int32_t v = y3 - y0 + 3 * (y1 - y2);
+    v = ((v * t) >> 11) + 2 * y0 - 5 * y1 + 4 * y2 - y3;
+    v = ((v * t) >> 11) + y2 - y0;
+    v = y1 + ((v * t) >> 12);
+    return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+}
+
+/* audio ISR: the next n mono samples at the codec's rate into d; how many there were. Fewer than n: the ring ran dry
+ * (the host stopped, or its packets were lost); the reader then waits for PB_TARGET frames again */
+static int usb_play_take(int16_t *d, uint32_t n)
+{
+    uint32_t i, r = pb_r, frac = pb.frac;
+    const uint32_t w = pb_w, step = (uint32_t)pb.step;
+    int32_t y0 = pb.y[0], y1 = pb.y[1], y2 = pb.y[2], y3 = pb.y[3];
+    if (!pb.play)
+        return 0;
+    if (pb.fade && pb.fade < n)
+        n = pb.fade;
+    for (i = 0; i < n; i++) {
+        d[i] = pb_cubic(y0, y1, y2, y3, (int32_t)(frac >> 5));       /* Q11 */
+        frac += step;
+        if (frac >= 65536u) {                           /* (the step stays under 2) */
+            frac -= 65536u;
+            if (r == w) {
+                pb.dry++;
+                pb.play = 0;
+                return (int)i + 1;
+            }
+            y0 = y1;
+            y1 = y2;
+            y2 = y3;
+            y3 = pb_ring[r++ & (PB_N - 1u)];
+        }
+    }
+    pb.y[0] = (int16_t)y0;
+    pb.y[1] = (int16_t)y1;
+    pb.y[2] = (int16_t)y2;
+    pb.y[3] = (int16_t)y3;
+    pb.frac = frac;
+    RING_PUBLISH();
+    pb_r = r;
+    if (pb.fade) {
+        for (i = 0; i < n; i++) {                       /* 1 .. 0, rounded at both ends (Q12) */
+            const int32_t x = (int32_t)(((n - 1u - i) << 12) / n), g = (((x * x) >> 12) * (3 * 4096 - 2 * x)) >> 12;
+            d[i] = (int16_t)((d[i] * g) >> 12);
+        }
+        pb.fade = 0;
+        pb.play = 0;
+    }
+    return (int)n;
+}
+#endif
+
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
@@ -1037,6 +1329,9 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
         uac.e0_rx = 0;
         uac_stream(0);
 #endif
+#if FW_USB_PLAY
+        usb_play_stream(0);
+#endif
         fm1_usb_ep0_buf(ep0buf);
         sie_wr(S_INTRUSBE, 0x07);
         sie_wr(S_INTRTX1E, 0x01);
@@ -1060,6 +1355,16 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 #endif
 #if FELUCCA_UAC
     uac_service();
+#endif
+#if FW_USB_PLAY
+    usb_play_gate(0);                                   /* AUDIO IN chosen, or left */
+    usb_play_tick();
+    if (pb.on) {
+        if (ir & 0x08u)
+            pb.pend = 1;
+        if (pb.pend)
+            usb_play_rx();
+    }
 #endif
 }
 

@@ -49,6 +49,7 @@ LFO I's and LFO II's wave: tap for the next. The LFO takes the shape you stop on
 | Random | Rnd glide |
 | AND 3 | AND 5 |
 | OR 3 | OR 5 |
+| Audio in | Audio in |
 
 ## Good to know
 
@@ -58,6 +59,10 @@ LFO I's and LFO II's wave: tap for the next. The LFO takes the shape you stop on
 - **Shapes:** [[SEL]] + OCT steps back; each light pulses with its wave.
 - **AND and OR** are two square waves together, one 3 times as fast (LFO I) or 5 times (LFO II). AND steps between 2
   levels, OR 4: on a drone's pitch, a pattern of 2 or 4 notes.
+- **Audio in** follows the loudness of a recording played into a drone ([Audio in](osc.md#audio-in)), compared
+  to its own recent average, not the Rate: louder than its last 10 seconds or so moves one way from the knob, quieter
+  the other. A recording's volume doesn't
+  matter. With no drone on Audio in it does nothing.
 
 ### Movement and the other knob
 

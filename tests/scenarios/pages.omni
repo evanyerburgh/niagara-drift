@@ -196,10 +196,11 @@ page 15
 spin K1 60
 wait 6000
 shot strings.png
-# Osc again, last (so the pages before keep their timing): drone II on an engine, Swarm (SEL + KNOB 3 back one: the round's last; it
+# Osc again, last (so the pages before keep their timing): drone II on an engine, Swarm (SEL + KNOB 3 back two: past AUDIO IN; it
 # starts 0.6 s after the turn); the manual's picture
 page 4
 press SEL
+spin K3 -1
 spin K3 -1
 release SEL
 wait 2500

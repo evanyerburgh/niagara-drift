@@ -428,7 +428,7 @@ int main(void)
         printf("    LFO rate 121: %.2f Hz (want %.2f)\n", (double)hz, (double)want);
         check("LFO rate (Wave I triangle at 2.6 Hz)", fabsf(hz - want) < 0.3f);
         for (tap = 0; tap < 2; tap++)
-            for (sh = 1; sh < DR_LFO_NSHAPES; sh++) {
+            for (sh = 1; sh < DR_LFO_AUDIO; sh++) {
                 float mn = 9.0f, mx = -9.0f;
                 dr_set(tap ? P_LFO_W2 : P_LFO_W1, sh);
                 for (i = 0; i < secs(1.0f); i++) {
@@ -451,7 +451,7 @@ int main(void)
         int tap, sh, off = 0, ups[2] = {0, 0}, k;
         float jump = 0.0f, last;
         for (tap = 0; tap < 2; tap++)
-            for (sh = 1; sh < DR_LFO_NSHAPES; sh++) {
+            for (sh = 1; sh < DR_LFO_AUDIO; sh++) {
                 double m = 0.0;
                 if (sh == DR_LFO_RANDOM)
                     continue;

@@ -144,7 +144,7 @@ tap OCT+
 tap OCT+
 release SEL
 wait 700
-expect par49 10
+expect par49 11
 tap OCT+
 tap OCT+
 wait 700
